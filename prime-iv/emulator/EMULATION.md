@@ -11,7 +11,7 @@ How this file is organised: [Common to every body](#common-to-every-body) covers
 - [Status](#status)
 - [Common to every body](#common-to-every-body)
   - [Why QEMU needs a custom board](#why-qemu-needs-a-custom-board) · [Build](#build) · [Machines and adding a body](#machines-and-adding-a-body) · [Run](#run) · [Board options](#board-options) · [The k1hle plugin](#the-k1hle-plugin)
-  - [Rear LCD](#rear-lcd) · [Buttons (host keyboard)](#buttons-host-keyboard) · [Power-off and the main switch](#power-off-and-the-main-switch) · [SD card](#sd-card) · [Playback](#playback) · [Live view](#live-view) · [Capture (shutter)](#capture-shutter) · [Live view development](#live-view-development) · [AE/AWB statistics](#aeawb-statistics) · [AE metering sensor (K-1 II)](#ae-metering-sensor-k-1-ii) · [Exposure](#exposure) · [Histograms](#histograms) · [NAND (`nand-image=`)](#nand-nand-image) · [E000](#e000) · [What the adjust data covers](#what-the-adjust-data-covers-and-whether-defaults-are-adequate)
+  - [Rear LCD](#rear-lcd) · [Buttons (host keyboard)](#buttons-host-keyboard) · [Power-off and the main switch](#power-off-and-the-main-switch) · [SD card](#sd-card) · [Playback](#playback) · [Live view](#live-view) · [Capture (shutter)](#capture-shutter) · [Live view development](#live-view-development) · [AE/AWB statistics](#aeawb-statistics) · [AE metering sensor (K-1 II)](#ae-metering-sensor-k-1-ii) · [Exposure](#exposure) · [Histograms](#histograms) · [Live-view zoom](#live-view-zoom) · [Face detection (AHIP)](#face-detection-ahip) · [NAND (`nand-image=`)](#nand-nand-image) · [E000](#e000) · [What the adjust data covers](#what-the-adjust-data-covers-and-whether-defaults-are-adequate)
   - [What the board models](#what-the-board-models) · [Debugging](#debugging) · [Capturing what the firmware programs](#capturing-what-the-firmware-programs-into-the-imaging-pipeline) · [Performance](#performance) · [Open problems (common)](#open-problems-common)
 - [PENTAX K-1 Mark II 2.51](#pentax-k-1-mark-ii-251): [Status (K-1 II)](#status-k-1-ii) · [Boot (K-1 II)](#boot-k-1-ii) · [Buttons (K-1 II)](#buttons-k-1-ii) · [SD card and playback (K-1 II)](#sd-card-and-playback-k-1-ii) · [Live view (K-1 II)](#live-view-k-1-ii) · [Capture (K-1 II)](#capture-k-1-ii) · [Development and statistics (K-1 II)](#development-and-statistics-k-1-ii) · [Exposure (K-1 II)](#exposure-k-1-ii) · [E000 (K-1 II)](#e000-k-1-ii) · [Resolved: the self-shutdown at 19.5 s](#resolved-the-self-shutdown-at-195-s) · [Open problems (K-1 II)](#open-problems-k-1-ii)
 - [PENTAX KP 1.31](#pentax-kp-131): [Boot and screens (KP)](#boot-and-screens-kp) · [Buttons (KP)](#buttons-kp) · [Live view (KP)](#live-view-kp) · [Capture (KP)](#capture-kp) · [KP with `sensor-raw`](#kp-with-sensor-raw) · [Exposure (KP)](#exposure-kp) · [What differs from the K-1 II](#what-differs-from-the-k-1-ii-and-the-fix-for-each) · [LCD off after a viewfinder shot](#lcd-off-after-a-viewfinder-shot) · [Open problems (KP)](#open-problems-kp)
@@ -35,6 +35,8 @@ What runs today on each body. Evidence and numbers are in each body's section; t
 | AE/AWB statistics | MakerNote 0x0405 equal in 4096/4096 blocks | equal in 3968/3968 blocks |
 | Exposure (`sensor-raw` or the host scene) | LV and stills follow Tv, Av, ISO and EV compensation; LV AE settles ([Exposure (K-1 II)](#exposure-k-1-ii)) | the same ([Exposure (KP)](#exposure-kp)) |
 | Histograms | LV and playback Y histograms drawn; RGB histogram wrong | the same |
+| Live-view zoom | OK: x2, the magnified crop, the 4-way pad pans ([Live-view zoom](#live-view-zoom)) | OK, rear dial: x2, x4, x8, x16 |
+| Face detection | the firmware's FD loop runs once per LV frame and finds no face ([Face detection (AHIP)](#face-detection-ahip)) | the same |
 | NAND (`nand-image=`) | `E000` gone; settings saved at shutdown and restored | `E000` gone; settings saved and restored |
 | Main switch (Q), power-off | done | done |
 | Auto power off | skipped by `k1hle` | skipped by `k1hle` |
@@ -477,14 +479,16 @@ flowchart TB
       iza["IZA LV job (IZACTL1 bit 15):<br/>YW0 bank 0 to the 720x480 Vram"]
       tri["LV 3A: AWB (K-1 II gains to<br/>LiveViewService +0x8508) and AE"]
       hcp["Histogram Display on: CPU copies<br/>256 bins from MPI RAM A after the job"]
+      fdt["Face detection task + AHFD library:<br/>waits for an AHIP frame (flag 8)"]
     end
     subgraph brd["Board"]
       vd["VD clock: virtual timer, about 15 fps<br/>(PRO VHDINTFLG, GIC 0x41)"]
-      pix["Frame into IZA port 1 at the job start:<br/>sensor-image or bars, or developed from sensor-raw<br/>with the programmed WB, CC, tone, gamma and exposure"]
+      pix["Frame into IZA port 1 at the job start:<br/>sensor-image or bars, or developed from sensor-raw<br/>with the programmed WB, CC, tone, gamma and exposure;<br/>the part the job's AFFINE matrix picks (zoom)"]
       cis["CIS register file: shutter (SHR, SVR) and gain<br/>written over the link; with sensor-raw scales<br/>the picture and the statistics"]
       hst["IZA Monitor (slot 9): Y bytes of port 1<br/>counted into MPI RAM A 0x24110000"]
       st["AE/AWB statistics (PWCH6, started once at LV start,<br/>runs free): at each VD while TRG bit 0 is set"]
       lcd["LCD scan-out: NV12 main layer<br/>+ OSD0, OSD1, 720x480 console"]
+      ahip["AHIP (GIC 0x50): capture at the frame end =<br/>Y of the picture at 320x208; search finds nothing"]
     end
   end
   sens -.->|"inferred"| ppu -.->|"LVDS, inferred"| lvds --> b2yd --> yw0 --> iza
@@ -497,6 +501,7 @@ flowchart TB
   tri -->|"shutter and gain (CIS link)"| cis
   cis --> pix & st
   pix -->|"Monitor loaded"| hst --> hcp
+  pix -->|"capture started"| ahip --> fdt
 
   classDef qemu fill:#1f4e8c,stroke:#0b2545,stroke-width:2px,color:#ffffff
   classDef board fill:#2e7d32,stroke:#1b4d1f,stroke-width:2px,color:#ffffff
@@ -506,8 +511,8 @@ flowchart TB
   classDef mem fill:#dbe9f7,stroke:#1f4e8c,stroke-width:2px,color:#000000
   classDef real fill:#e6e6e6,stroke:#555555,stroke-width:2px,stroke-dasharray:5 3,color:#000000
   class sens,ppu,lvds,b2yd,yw0 real
-  class step,iza,tri,hcp fw
-  class vd,pix,st,lcd,cis,hst board
+  class step,iza,tri,hcp,fdt fw
+  class vd,pix,st,lcd,cis,hst,ahip board
   style lvf fill:#f2f2f2,stroke:#000000,stroke-width:2px,color:#000000
   style cam fill:#ffffff,stroke:#000000,stroke-width:2px,color:#000000
   style fwb fill:#ffffff,stroke:#000000,stroke-width:2px,color:#000000
@@ -678,6 +683,31 @@ Board, both bodies. Neither needs `sensor-raw`; both run only while a histogram 
 - The RGB view's bars are still wrong: its interleaved RGB buffer comes from an IZA colour conversion the board does not model.
 
 Each body's results: [Exposure (K-1 II)](#exposure-k-1-ii), [Exposure (KP)](#exposure-kp).
+
+### Live-view zoom
+
+Board, both bodies, with the host scene or `sensor-raw`. In live view **Return (OK)** magnifies and Return again goes back (the KP's LV screen shows `OK LV🔍`); the arrows pan. On the KP the rear e-dial (`,`) steps x2, x4, x8, x16. On the K-1 II only x2 was seen: neither e-dial changed it (open).
+
+What the firmware does (FACT, MMIO logs and QMP dumps of the IZA unit lists, both bodies):
+- The IZA LV job is an **AFFINE** pass (unit slot 5, its command list word 20 points to a 16.16 matrix, the same as playback's rotate) from the B2Y frame in port 0 to the 720x480 Vram in port 1: source x = m0 + m2·x, source y = m1 + m5·y.
+- Plain LV: m0 = m1 = 0, m2 = 3.3931 and m5 = 2.0354 on the K-1 II (720 and 480 pixels = the B2Y window PDIHSIZ x PDIVSIZ 0x20061140/44 = 2444 x 978, a 1/3 H x 1/5 V readout); KP 2.7764 / 1.6646 (2000 x 800).
+- OK switches the sensor to another readout mode and sets a crop: K-1 II x2 = a 2444 x 1630 frame (1/3 x 1/3, the whole picture), matrix origin 611, 408 and m2 = m5 = 1.6958 (the centre half). KP x2 and x4: 2000 x 1334, m2 = m5 = 1.3875 / 0.6931; x8 and x16: a 1:1 band of 6000 x 1200 lines, 1.0403 / 0.5194. Each arrow press moves the origin (K-1 II 54 px, KP 44 px at x2, 33 px at x8). No register except the matrix changes on a pan.
+- The zoom modes have their own frame length, from the firmware's readout-mode tables in RAM (records {HMAX, ..., VMAX}): K-1 II LV mode 11 = 640 / 1404, zoom mode 5 = 640 / 2808. KP LV mode 10 = 758 / 1586, x2/x4 mode 12 = 758 / 3174, x8/x16 mode 13 = 1620 / 1482. The CIS mode register 0 reads 0x84 / 0x64 (K-1 II LV / zoom) and 0x24 / 0x1C / 0x0C (KP).
+
+What the board does (`pentax_lv_window`, [`sensor.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/sensor.c)): at the IZA LV job start it reads the matrix and the B2Y window and shows that part of the picture, the scene (nearest neighbour) or the `sensor-raw` frame (box-averaged quads over the window, one quad per pixel past 1:1). The window's lines cover band = PDIVSIZ / PDIHSIZ x m2 / m5 x 3/2 of the picture height (INF: the matrix keeps the picture's aspect, so the vertical subsampling is m2 / m5 times the horizontal; this gives 1.0 for every full-picture mode and 0.30 for the KP's 1200-line band). The exposure uses the mode's VMAX and line time (`PentaxCis.modes`, chosen by CIS register 0), so zoom is as bright as LV. Before, the zoom picture was the whole scene and nearly black (the exposure clamped to one line). `ponytail:` the KP's x8/x16 band is taken as centred (its origin, INF CIS registers 0x0A/0x0B = 1442 at x8, is not decoded), the picture is 3:2, and a window within 1% of the whole picture is the whole picture (LV's matrix maps to 2443 of 2444 columns), so plain LV is unchanged.
+
+Verified (sensor-image and `sensor-raw`, both bodies): x2 shows the centre half and the guide box; two Right presses move the view right; KP x4, x8, x16 show the expected crops (with the KP raw, x8 is 1:1 sharp); OK again gives back the full picture. The K-1 II regression (no `sensor-raw`) is byte-identical to the previous milestone and the KP capture is unchanged.
+
+### Face detection (AHIP)
+
+FACT (static and traced, K-1 II; the KP runs the same driver): live-view face detection (FaceDetectionService, contrast AF mode Face Detection, the default) waits for each frame from the **AHIP** unit 0x24140000. Its interrupt is GIC **0x50**: ImageInterruptService posts it as event 0x80000049 without reading a register, and the AHIP listener (FUN_404495ec) runs the ISR FUN_402ef920, which reads status +0x418 & enable +0x410 and clears it at +0x414. Three engines, each started by bit 0 of its control register:
+- **capture** +0x200 (FUN_402f1204): the LV frame reduced to +0x210 = 320 x 208, Y at [+0x458] (ring of 3, with 160 x 104 planes after it) -> status 0x100000;
+- **search** +0x010, started by the ISR's tail on a captured frame -> 0x20000: the frame goes to the waiting FD task (flag 8, FUN_4028d544) with a count [+0x58] + [+0x5C] and a 0x2000-byte list at [+0x470], and on to the AHFD library (FUN_405a11fc). Its window registers +0x1C-0x30 and the cascade-like table RAM +0x1000-0x8FFF the driver loads make it the face-candidate detector (INF);
+- **block search** +0x100 (FUN_402f002c), used by MovieShakeReductionService (FUN_404188f8), not by FD: up to 5 windows with a search range -> 0x80000 (results +0x11C + 0x28 n) and 0x40000.
+
+Before, nothing ended a capture: the FD task slept until LV stopped and then printed `[FDS] FD ERROR! (-6)` / `FAIL STOP`. The board now models the status register and IRQ; a capture ends at the next LV frame end and copies the Y of the last LV picture; the other engines end 2 ms after their start with zero counts. The FD loop then runs once per LV frame (292 library calls in about 15 s of K-1 II LV) and the library returns 100 (no face) every time, so no face frame is drawn. `ponytail:` the capture takes the Vram (zoomed when LV is) instead of the B2Y frame, and no candidate is ever reported: the list format is not decoded, so even a scene with a face (tested with a portrait) finds none. Reporting faces needs that format (open).
+
+Other live-view features (Rec menu 5 > Live View on the K-1 II: Grid Display, Electronic Level, Histogram Display, Highlight Alert, Flicker Reduction): the histogram works (see [Histograms](#histograms)); the electronic level is on by default and draws its gauges at level (the shake-reduction IC that measures the tilt is not modelled); grid display and highlight alert were not tested.
 
 ### NAND (`nand-image=`)
 
@@ -872,6 +902,7 @@ The device windows from the page table are covered by a RAM-like register file: 
 | 0x20044904 / 0x2004491C / 0x20044920 and +0x100 (PWCH0/1 PWS / PWSA / PWLSIZE), 0x20044150 / 0x20044158 / 0x2004415C and +0x100 (trim units 0/1 PTRMVS / PTRMVW / PTRMHW), 0x200E0044-0x200E0060 (RAW codec HSIZE, VSIZE, MSA, MDA, DEFINIT, CLMT, CCNT) | With `sensor-raw`: a PWCH0/1 start copies its rows of the file (every k-th from PTRMVS mod k, k = PWLSIZE / (2 x PTRMHW)) to PWSA, PTRMVW lines of PTRMHW u16 at pitch PWLSIZE, when the k-line frame is the file's size; an encode start (RCTL1 bit 10 = 0) compresses HSIZE x VSIZE u16 from MSA to MDA, PEF or lossless-JPEG style by RCTL1 bits 7:6 (both set = DNG), seeded with DEFINIT, cut at CLMT, length to CCNT bits [28:0] | Readout: MMIO logs of a K-1 II and a KP still (FACT); PWS = trim unit and the line interleave (INF; the KP's DNG strip and both bodies' dcraw round trips are exact). CCNT: FUN_40285BD0 via FUN_403000AC (FACT). Predictors: dcraw's PEF and DNG decoders, and the byte-identical DNG strip (FACT for this frame); the meaning of each of bits 7 and 6 (INF) |
 | 0x20080260-0x20080268 (IZA port 1), LV job | An IZA start with IZACTL1 bit 15 set (the LV job; set from the job's first parameter byte by FUN_40636740, never by playback) skips the playback jobs and writes the scene as NV12 to port 1 (Y +0x264 pitch +0x250, CbCr +0x268 pitch +0x254, size +0x260); with a `sensor-raw` file of a known size (K-1 II 7392x4950, KP 6112x4060) it writes the raw developed with the B2Y registers 0x2006004C-58, 0x20060080, 0x200600A0-B0, 0x20060810, 0x20060840-50 and the tables at 0x24120800 / 0x24123500 instead (Live view development). At each frame end while IZACTL1 bit 0 is set, INTIZ1 \|= INTEN1 & 0x44 and INTIZ0 \|= 1. Scene: `sensor-image` (libjpeg, YCbCr 4:4:4, nearest neighbour) or colour bars plus a moving white block | Port 1 of the LV job is the Vram the firmware flips right after the start (0x200C4210 at lr 0x4056C718; 0xA0F01000 / 0xA0B04C00 / 0xA12FD400), so its own OSD stays on top. Dynamic: LV starts are IZACTL1 = 0x48005, playback's 0x40005, both at lr 0x403037A8. PRO, B2Y and YW buffers stay garbage |
 | 0x24140400 bit 8 | reads 0 | AHIP reset done; LV start spins on it |
+| 0x24140000 AHIP | status +0x418 / enable +0x410 / clear +0x414 on GIC 0x50; a capture (+0x200 bit 0) ends at the next LV frame with the LV picture's Y, the search (+0x010) and block search (+0x100) 2 ms after their start with nothing found | Live-view face detection ([Face detection (AHIP)](#face-detection-ahip)) |
 | 0x1F000000-0x1F00000F (board mock, no firmware access) | Mechanism mailbox `k1hle` writes: +0 still shutter time (us), +4 still f-number x 100, +8 the LV AE's lens f-number x 100; 0 = none. With `sensor-raw` they scale the still readout and the LV picture (see [Exposure](#exposure)) | k1hle job 7: CaptureBayer recipe Tv/Av, LV AE cfg +0x88 / +0x84 |
 | K-1 II: 0xD000203C bit 7, 0xD0002028 bits 2-3 (GPIO); KP: 0xD0005000 bit 30, 0xD0005004.., 0xD0005018 (SPI unit) | The image sensor's register link (body data `PentaxCis`): K-1 II bit-banged frames `02 reg val` (CE low, data LSB first on CLK rising), KP SPI frames `81 regHi regLo val` (count write starts it) land in a 4 KB register file. With `sensor-raw` its shutter, frames and gain registers scale the LV picture, the LV statistics and the still readout (see [Exposure](#exposure)) | K-1 II FUN_405024f0 -> FUN_4046a030; KP FUN_40606bac -> FUN_409fa850; traced in expo/exp |
 | 0x2008092C (IZA Monitor slot 9 list), 0x24110000-0x24110BFF (MPI histogram RAM A/B/C) | At an IZA start with the Monitor loaded, each histogram enabled in list word 1 (bits 0/4/8) gets 256 u32 counts of the Y bytes of write port 1 (see [Histograms](#histograms)) | LV histogram: FUN_402e17a8 copies RAM A at 0x402E1F18 (expo/hist) |
@@ -948,7 +979,7 @@ Most important first; body-specific ones are in [Open problems (K-1 II)](#open-p
 - **After a capture.**
    - Without `sensor-raw` the review and the JPEG show the host scene written by the encoder, at the still's exposure (see [Exposure](#exposure)). With it they are the board's model of the firmware's development, about 0.5 EV darker than the camera's own on the K-1 II and about 1.5-2 EV on the KP (see Capture and the KP section); no sharpness, NR or chroma-suppress stages; the AE/AWB statistics are the hardware's (see AE/AWB statistics), but the still's exposure does not come from them; the same frame, scaled by the still's ISO, Tv and Av; Tv and Av reach no modelled bus and come from `k1hle`'s report (see [Exposure](#exposure)). The thumbnail takes a thin pad band. The APP7 preview is encoded at the lowest quality (also without raw). On the K-1 II, `k1hle` replays only port 0x7e of the skipped shutter-close / mirror-down branches (not their Mtos/Stom handshake or state +0x12C). Drive-task flag 0x40000 also clears bit 7 and then waits for the 0x96 pulse (static), so it would hang on the board's edge-armed ack; when it runs is unknown.
    - **What is HLE or missing in a shot.** DspState is HLE (see Capture); AF is not modelled; AE and AWB run on the board's statistics (see AE/AWB statistics); without `sensor-raw` the JPEG is encoded from the scene; with it, from the guest's development. RAW capture works with `sensor-raw` (PEF and DNG, verified by a dcraw round trip on both bodies), with developed previews. The K-1 II also needs the release gate, mirror, exposure and ShootingInformation HLE (see [Open problems (K-1 II)](#open-problems-k-1-ii)).
-   - **Live view AE** settles: the `sensor-raw` frame or the host scene follows the shutter and gain the firmware writes over the CIS link (see [Exposure](#exposure)). With `scene-exposure=0` and no `sensor-raw` the scene ignores the exposure, so LV AE moves with `scene-ev` but drifts at a fixed scene (KP Av at 0 EV: ISO 3200 -> 6400; K-1 II P at +2 / -2, see [Development and statistics (K-1 II)](#development-and-statistics-k-1-ii)). The aperture is the one the firmware believes it drove (`k1hle` reports it; no lens). Not modelled: LV modes other than the default one (zoom, movie), the frames field in long exposures, the sensor's latch delay.
+   - **Live view AE** settles: the `sensor-raw` frame or the host scene follows the shutter and gain the firmware writes over the CIS link (see [Exposure](#exposure)). With `scene-exposure=0` and no `sensor-raw` the scene ignores the exposure, so LV AE moves with `scene-ev` but drifts at a fixed scene (KP Av at 0 EV: ISO 3200 -> 6400; K-1 II P at +2 / -2, see [Development and statistics (K-1 II)](#development-and-statistics-k-1-ii)). The aperture is the one the firmware believes it drove (`k1hle` reports it; no lens). Not modelled: the movie LV modes, the frames field in long exposures, the sensor's latch delay (zoom: see [Live-view zoom](#live-view-zoom)).
 1. **SRIC (SAMBA-Z shake-reduction IC).** Its firmware (`A:\kb597s.bin` on the K-1 II, `A:\KB581s.bin` on the KP) is in the update package (served by `k1hle`), but there is no SRIC device model; the plugin only forces the result OK, the board holds sensor-ready high, and SricCommunication traffic is unanswered.
 2. **NAND contents.** `nand-image=` now gives the Denali controller a chip (see NAND). With
    [`prime-iv/emulator/mknand.py`](mknand.py)'s image, partition 0 ("drive J": user data, camera log, WiFi, adjust
@@ -1069,7 +1100,7 @@ Verified (60 s runs, keys from the status screen):
 - Fixed: the first version drew the picture only at frame end and let the IZA start run the playback rotate (the LV job also loads unit slots 5 and 12), which copied the empty B2Y output into the Vram the firmware then showed; about 1 screendump in 5 was solid green under the OSD.
 - **L** again: `k1hle: drive event 400008 (shutter close)`, `New Mode Id 1`, and a screendump byte-identical to the status screen before LV. P then plays the DNG, byte-identical to the playback baseline.
 - L, L, L, L (4-5 s apart): modes 3, 1, 3, 1, events 400007 400008 400007 400008, [`pbcheck.py`](pbcheck.py) OK on both LV screens, both exits byte-identical to the status screen, then P byte-identical to the playback baseline. Before the port 0x7e fix the second LV entry hung the same way as LV after a capture (see Capture).
-- After `New Mode Id 3` the console has no `PPU_*TIMEOUT`, `[LVS] VSYNC ERROR`, `LV TIME OUT`, `_RING_BUFFER_FULL` or `.cpp:` lines. Known noise, left as is: `[FDS] FD ERROR! (-6)` / `FAIL STOP` every frame (face detection gets no picture), and, before the AE-sensor model, the periodic `[ASS] AFE VSYNC ERROR`.
+- After `New Mode Id 3` the console has no `PPU_*TIMEOUT`, `[LVS] VSYNC ERROR`, `LV TIME OUT`, `_RING_BUFFER_FULL` or `.cpp:` lines. Known noise, left as is: before the AE-sensor model, the periodic `[ASS] AFE VSYNC ERROR`; before the AHIP model, `[FDS] FD ERROR! (-6)` / `FAIL STOP` when LV stopped (face detection got no frame).
 
 - K-1 II LV needed two more fixes to run its 3A: the PPU's OB read (register 0x50, 32-byte reply) returns R, Gr, Gb, B = 0x205 x 0x100 at +0..+12 (before: zeros, `AbnormalObB2 0`, LV restarted every frame and reset the 3A), and the aperture ack on command 7 (see the 0xD0002044 GPIO row in What the board models; before, the second LV aperture drive waited forever, the 3A hold LiveViewService+0xEAC4 never cleared and L could not leave LV: no `drive event 400008`).
 
@@ -1260,7 +1291,7 @@ Mocks the KP needs on top of the K-1 II's (fields of its body description in [`k
 Verified (60-80 s runs, keys from the status screen):
 - **L** gives `New Mode Id 2` and then `New Mode Id 3`, with the colour bars (moving block in the bottom quarter; two screendumps 1 s apart differ) or the `sensor-image` under the KP's LV OSD (`M`, AWB, the level gauges, the EV scale, `1/125 F8.0 ISO 100` in red, `OK LV🔍`). [`pbcheck.py`](pbcheck.py) prints `median |diff| [2, 2, 1]; mean |diff| 9.2 upright vs 113.6 turned` and `OK` on every screendump (IMK12675 preview; IMK12691 OK too).
 - **L again** gives `New Mode Id 1` and the status screen. It is byte-identical to the one before LV once the exposure values are drawn again: in 3 runs at once they were blank for the first 2-6 s after the key, then identical.
-- L, L, L, L (modes 2 3 1 2 3 1), then MENU (74) or P (190, the DNG, [`pbcheck.py`](pbcheck.py) OK) work as before. 3 runs at once and 1 alone all pass. The consoles have no asserts, `.cpp:` lines or timeouts. Known noise, left as is: `Frame Drop by Apetrure 1 2` twice at the start, one `[LVS3A] Live View ISO400 Gain Unadjusted!` and `[FDS] FD ERROR! (-6)` / `FAIL STOP` at the exit.
+- L, L, L, L (modes 2 3 1 2 3 1), then MENU (74) or P (190, the DNG, [`pbcheck.py`](pbcheck.py) OK) work as before. 3 runs at once and 1 alone all pass. The consoles have no asserts, `.cpp:` lines or timeouts. Known noise, left as is: `Frame Drop by Apetrure 1 2` twice at the start and one `[LVS3A] Live View ISO400 Gain Unadjusted!`. `[FDS] FD ERROR! (-6)` / `FAIL STOP` at the exit is gone with the AHIP model, except once after a zoom (INF: the stop cancels a capture that is waiting for a frame).
 
 ### Capture (KP)
 

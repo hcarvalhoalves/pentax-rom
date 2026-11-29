@@ -57,7 +57,12 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Blue cast on bright high-ISO stills (suspected per-channel highlight clipping)
 - [ ] RGB playback histogram (its colour-converted buffer is not produced)
 - [x] Exposure feedback without `sensor-raw`: the host scene follows the CIS shutter / gain in LV and the still's Tv / Av / ISO (`scene-exposure`, default on), so LV AE settles and EV compensation / M-mode changes show on both bodies ([Exposure](prime-iv/emulator/EMULATION.md#exposure))
-- [ ] Live-view modes other than the default (zoom, movie timing); the sensor's latch delay
+- [x] Live-view zoom: OK magnifies, the IZA crop and the zoom readout modes' frame timing are followed, the 4-way pad pans; KP x2-x16 ([Live-view zoom](prime-iv/emulator/EMULATION.md#live-view-zoom))
+- [ ] K-1 II LV zoom beyond x2 (neither e-dial changed it); the KP's x8/x16 band origin (CIS 0x0A/0x0B, taken as centred)
+- [x] AHIP unit (GIC 0x50): live-view face detection gets a frame each LV frame, no more `[FDS] FD ERROR! (-6)` ([Face detection (AHIP)](prime-iv/emulator/EMULATION.md#face-detection-ahip))
+- [ ] Faces in live view: decode the AHIP search engine's candidate list and fill it from a detector on the captured frame, so the face frame draws
+- [ ] Live-view grid display and highlight alert: test
+- [ ] Movie live-view modes' timing; the sensor's latch delay
 - [ ] IZA jobs beyond playback's (180° rotation, flips, free angles); JPEG decode-time scaling
 - [ ] Second card slot
 - [ ] Shell input on the serial console (re-test)

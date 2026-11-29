@@ -24,7 +24,7 @@ Later runs start at once (after a `qemu/` change, ninja rebuilds only what chang
 
 Then use the keyboard as the camera's buttons:
 - M opens the menu, and the arrows and Enter move around it.
-- L turns live view on and off.
+- L turns live view on and off; in live view Enter magnifies and the arrows pan.
 - Space takes a picture, and P plays it back.
 - `[` `]` and `,` `.` turn the front and rear dials.
 - Q switches the camera off and saves its settings.
@@ -42,7 +42,7 @@ These are screendumps of the emulators started with the line above, firmware unm
 
 - Boot to the status screen, the menus, and every body button and dial, on both bodies.
 - **SD card:** it is mounted, and playback shows the photos on it, DNGs included.
-- **Live view and capture:** a mock image sensor feeds live view, and the shutter takes a picture that the firmware writes to the card as a JPEG, PEF or DNG.
+- **Live view and capture:** a mock image sensor feeds live view, and the shutter takes a picture that the firmware writes to the card as a JPEG, PEF or DNG. The magnified view (OK) shows the crop the firmware asks for, and the face-detection loop runs on each frame (it finds no face yet).
 - **Development:** given the raw data of one of the body's own DNGs (`sensor-raw=`), the firmware develops the shots and live view itself. White balance, Custom Image and D-Range settings change the picture, and the firmware's AE/AWB statistics are computed from the raw. A DNG shot's raw data is byte-identical to the camera's own file.
 - **Internal flash:** a NAND image (`nand-image=`) clears the `E000` warning and keeps settings across runs. Host key Q is the main switch: the camera shuts down and saves its settings.
 
