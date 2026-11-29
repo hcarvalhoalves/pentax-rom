@@ -20,7 +20,7 @@ You need a firmware update zip from Ricoh's site and, optionally, any DNG shot o
 - an SD card, holding the DNG if one was given on that first run;
 - the DNG's raw frame as the image sensor, its preview as the live-view scene, and its EXIF exposure. Without a DNG, live view and shots show moving colour bars.
 
-Later runs start at once (after a `qemu/` change, ninja rebuilds only what changed). It needs python3, unzip, cc, pkg-config with glib, git and ninja, plus exiftool and dcraw for a DNG; the SD card step uses macOS's `hdiutil`. `QEMU_DIR=` reuses a tree of the fork you already built.
+Later runs start at once (after a `qemu/` change, ninja rebuilds only what changed). It needs python3, unzip, cc, pkg-config with glib, git and ninja, plus exiftool and dcraw for a DNG; the SD card step uses macOS's `hdiutil`. `QEMU_DIR=` reuses a tree of the fork you already built. `MACHINE_OPTS=` adds machine options, for example `MACHINE_OPTS=af=1,scene-focus=300 ./launch.sh k1II_v251.zip` (the options are listed in [EMULATION.md](emulator/EMULATION.md)). After `git pull`, run `git submodule update --depth 1 qemu` so the launcher's ninja step builds the new board.
 
 Then use the keyboard as the camera's buttons:
 - M opens the menu, and the arrows and Enter move around it.

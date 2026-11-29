@@ -18,6 +18,7 @@
 # env: QEMU_DIR  an already built tree of the fork (or its build dir) to use instead of building
 #      DISPLAY_OPT  display (default: -display cocoa on macOS, -vnc :0 elsewhere)
 #      PENTAX_CACHE  cache directory
+#      MACHINE_OPTS  extra machine options, e.g. af=1,scene-ev=2
 set -e
 [ $# -eq 1 ] || [ $# -eq 2 ] || { sed -n '2,6p' "$0"; exit 2; }
 for f in "$@"; do [ -f "$f" ] || { echo "launch: $f: no such file"; exit 1; }; done

@@ -62,6 +62,6 @@ mkdir -p "$B"
 [ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 $DNG >/dev/null
 
 echo "launch: $NAME, sensor $DESC; console: $B/console.txt"
-exec "$QEMU" -M "$MACH$SENS,nand-image=$B/nand.img" \
+exec "$QEMU" -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_OPTS}" \
     -bios "$F/plain.bin" $DISPLAY_OPT -monitor none -serial file:"$B/console.txt" \
     -plugin "$PLUGIN,model=$BODY,dir=$F/drives" -drive if=sd,format=raw,file="$B/sd.img"
