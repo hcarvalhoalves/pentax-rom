@@ -118,6 +118,7 @@ The host keyboard is the camera's buttons and dials; QMP `sendkey` works too.
 | S | Shutter half press |
 | Space | Shutter full press (also half) |
 | A | AF button |
+| J | AF/MF lever, a toggle (starts at AF); AF needs the `af=1` machine option |
 | E / G | EV compensation / green button |
 | Backspace, Delete | Erase (delete in playback; on the KP also Fx2 when shooting) |
 | `[` `]` | Front e-dial, one detent down / up |
