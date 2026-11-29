@@ -761,7 +761,7 @@ pentax-af: 66.167 s motor stops: lens 144, moved +40 pulses, commanded
 pentax-af: 66.168 s sensor reads: lens 144, subject 200, phase -2.81 blocks (-51 px)
 ```
 
-What AF-S does today (K-1 II, viewfinder, Spot, lens starting at 600, half-press 3 s; `scene-focus` = subject; F, the board's `pentax-af` lens log, one run each):
+What AF-S does today (K-1 II, viewfinder, Spot, lens starting at 600, half-press 3 s; `scene-focus` = subject; F, the lens position from the `pentax-af` lines, one run each):
 
 | Subject | Lens path | Lens at the end |
 |---|---|---|
