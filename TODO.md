@@ -72,7 +72,9 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Live-view zoom: OK magnifies, the IZA crop and the zoom readout modes' frame timing are followed, the 4-way pad pans; KP x2-x16 ([Live-view zoom](prime-iv/emulator/EMULATION.md#live-view-zoom))
 - [ ] K-1 II LV zoom beyond x2 (neither e-dial changed it); the KP's x8/x16 band origin (CIS 0x0A/0x0B, taken as centred)
 - [x] AHIP unit (GIC 0x50): live-view face detection gets a frame each LV frame, no more `[FDS] FD ERROR! (-6)` ([Face detection (AHIP)](prime-iv/emulator/EMULATION.md#face-detection-ahip))
-- [ ] Faces in live view: decode the AHIP search engine's candidate list and fill it from a detector on the captured frame, so the face frame draws
+- [x] Faces in live view: the AHIP search engine's candidate list decoded, the capture's histograms; `scene-faces` rectangles are reported, the firmware verifies them on the picture and draws the face frame (`af=1`) ([Face detection (AHIP)](prime-iv/emulator/EMULATION.md#face-detection-ahip))
+- [ ] Face detection from the picture itself (a detector on the captured Y instead of `scene-faces`); the 160 x 240 capture of LV's first seconds (portrait search?); the capture's 160 x 104 planes
+- [ ] KP `[FDS] FD ERROR! (-6)` when zooming in LV: the stop's 40 ms wait for an idle capture times out on the zoom's longer frames
 - [ ] Live-view grid display and highlight alert: test
 - [ ] Movie live-view modes' timing; the sensor's latch delay
 - [ ] IZA jobs beyond playback's (180° rotation, flips, free angles); JPEG decode-time scaling
