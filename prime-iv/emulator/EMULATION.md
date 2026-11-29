@@ -748,6 +748,19 @@ Today's default body has no AF: the M100 AF sensor reads as absent (image A prin
 - **AF motor:** an H-bridge on PWM ch1 / ch2 drives the lens at up to 4000 pulses/s; the pulses count down reload timer ch2 (event-count mode) and UDC3 (x2), which AfMotor reads on its control tick, timer ch5 (GIC 0x85). Each pulse also latches EXIU ch 0x10, the encoder edge AfMotor's stall check polls: without it every drive stopped after 20 ms, about 40 pulses, whatever AfControl asked for. UDC3 counts towards zero while the motor turns the commanded way (AfMotor loads +2N for direction 1, -2N for direction 0, and re-drives |count| / 2); counting the other way made AfMotor re-drive its 0x17-pulse backlash take-up for ever. The lens follows the motor through 23 pulses of gear backlash and stops at 0 and 1200. AfMotor's drives now run their whole length (F: a 0x1A4-pulse drive moves the lens about 400 pulses at 4000 pulses/s) and end normally (no `PWM_DRIVE_ERROR`).
 - **AF/MF lever (J):** set, the status screen shows MF and a half-press drives nothing; cleared, AF.S again (both bodies; F).
 
+**AF log:** with `af=1` the board prints `pentax-af:` lines on stderr (the launcher's terminal; no flag, `-D` sends them to a file), in virtual seconds: one per line-sensor readout whose lens position or subject changed (the lens it saw, `scene-focus` and the phase difference d it shows, in blocks and pixels), and the AF motor's drive starts (near is towards closest focus), speed changes and stops (lens, pulses moved, commanded or stalled at a hard stop). Idle prints nothing; a half-press about 20-35 lines. `af=0` prints none. From a half-press (subject 200, lens at 504):
+
+```
+pentax-af: 66.034 s motor drives far at 2000 pulses/s from lens 504
+pentax-af: 66.036 s sensor reads: lens 500, subject 200, phase +15.00 blocks (+270 px)
+pentax-af: 66.070 s motor speed 4000 pulses/s at lens 431
+pentax-af: 66.126 s sensor reads: lens 206, subject 200, phase +0.31 blocks (+6 px)
+pentax-af: 66.147 s motor stops: lens 127, moved -378 pulses, commanded
+pentax-af: 66.147 s motor drives near at 2000 pulses/s from lens 127
+pentax-af: 66.167 s motor stops: lens 144, moved +40 pulses, commanded
+pentax-af: 66.168 s sensor reads: lens 144, subject 200, phase -2.81 blocks (-51 px)
+```
+
 What AF-S does today (K-1 II, viewfinder, Spot, lens starting at 600, half-press 3 s; `scene-focus` = subject; F, the board's `pentax-af` lens log, one run each):
 
 | Subject | Lens path | Lens at the end |
