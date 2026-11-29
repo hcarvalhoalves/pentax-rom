@@ -67,7 +67,7 @@ The fork adds [`hw/arm/pentax/`](https://github.com/hcarvalhoalves/qemu/tree/pen
   - a few quirk flags.
 
   The core never tests which body it is running. Every difference is data in the description.
-- **Both machines** take the same options: `sensor-image`, `sensor-raw`, `sensor-raw-exposure`, `scene-ev`, `nand-image`, `mmio-log`, `osd-top` and `honor-force`.
+- **Both machines** take the same options: `sensor-image`, `sensor-raw`, `sensor-raw-exposure`, `scene-ev`, `scene-exposure`, `nand-image`, `mmio-log`, `osd-top` and `honor-force`.
 
 A new body on the same chip (K-70, KF, ...) needs only a new body file, its description filled in from that body's firmware, plus a table for the plugin. EMULATION.md, "Machines and adding a body", has the recipe.
 

@@ -56,7 +56,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Remaining development brightness gap to the camera's own JPEG
 - [ ] Blue cast on bright high-ISO stills (suspected per-channel highlight clipping)
 - [ ] RGB playback histogram (its colour-converted buffer is not produced)
-- [ ] Exposure feedback without `sensor-raw` (the host-scene path ignores exposure)
+- [x] Exposure feedback without `sensor-raw`: the host scene follows the CIS shutter / gain in LV and the still's Tv / Av / ISO (`scene-exposure`, default on), so LV AE settles and EV compensation / M-mode changes show on both bodies ([Exposure](prime-iv/emulator/EMULATION.md#exposure))
 - [ ] Live-view modes other than the default (zoom, movie timing); the sensor's latch delay
 - [ ] IZA jobs beyond playback's (180° rotation, flips, free angles); JPEG decode-time scaling
 - [ ] Second card slot
