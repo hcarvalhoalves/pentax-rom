@@ -1,0 +1,132 @@
+FUN_40223228 | param_1 + 8,0x15,0x1000,10,param_4 | H264ContentsEditService.cpp
+FUN_4022617c | param_1 + 4,0x14,0x2000,10,param_4 | H264ContentsReadService.cpp
+FUN_40227eb0 | param_1 + 8,0x15,0x1000,10,param_4 | H264ContentsWriteService.cpp
+FUN_402477e8 | param_1 + 4,0x14,0x1000,10 | BuiltInGpsManagementService.cpp
+FUN_402480a8 | param_1 + 4,0x14,0x800,10 | MovieRemainTimeInformationService.cpp
+FUN_4025d700 | param_1 + 4,0x10,0x1000,10 | 
+FUN_4025d9c0 | param_1 + 0x1c,0xb,0x1000,10,param_4 | IntervalTimerService.cpp
+FUN_40260760 | param_1 + 8,9,0x800,10 | AsynchronousFlashService.cpp
+FUN_402632cc | param_1,0xf,0x400,10 | AudioTimer.cpp
+FUN_4026408c | param_1 + 8,0xb,0x1000,10,param_4 | SelfTimerService.cpp
+FUN_40269f8c | param_1 + 0xc,7,0x800,10 | SricSendMessageService.cpp
+FUN_40270bd4 | param_1,0x11,0x2000,10 | 
+FUN_40295520 | param_1 + 8,param_2,0x1000,10 | AdvancedNrPipeService.cpp
+FUN_4029580c | param_1 + 8,param_2,0x1000,10 | AffineConvertPipeService.cpp
+FUN_40295b34 | param_1 + 8,param_2,0x1000,10 | BackResizePipeService.cpp
+FUN_40296ffc | param_1 + 8,param_2,0x1000,10 | BayerOperationPipeService.cpp
+FUN_4029ce74 | param_1 + 8,param_2,0x1000,10 | BlockAlignmentPipeService.cpp
+FUN_4029d164 | param_1 + 8,param_2,0x1000,10 | ColorSpaceConvertPipeService.cpp
+FUN_4029d4ac | param_1 + 0x10,param_2,0x1800,10 | ColorProcessPipeService.cpp
+FUN_4029e6bc | param_1 + 4,param_2,0x1000,10 | DefectPixelCorrectPipeService.cpp
+FUN_4029e908 | param_1 + 8,param_2,0x1000,10 | 
+FUN_4029eaa0 | param_1 + 8,param_2,0x1000,10 | FrontResizePipeService.cpp
+FUN_4029fa08 | param_1 + 8,param_2,0x1000,10 | FringeCorrectPipeService.cpp
+FUN_4029fe64 | param_1 + 8,param_2,0x1000,10 | FrameOperationPipeService.cpp
+FUN_402a0890 | param_1 + 8,param_2,0x1000,10 | FwhmCalcPipeService.cpp
+FUN_402a0aec | param_1 + 8,param_2,0x1000,10 | ImageTuningPipeService.cpp
+FUN_402a0df8 | param_1 + 8,param_2,0x1000,10 | JpegCodecPipeService.cpp
+FUN_402a243c | param_1 + 0x10,param_2,0x1800,10 | ProPipeService.cpp
+FUN_402a34e0 | param_1 + 8,param_2,0x1000,10 | RawCodecPipeService.cpp
+FUN_402a3ee0 | param_1 + 8,param_2,0x1000,10 | ResizePipeService.cpp
+FUN_402a4f9c | param_1 + 8,param_2,0x1000,10 | RotateRectPipeService.cpp
+FUN_402a529c | param_1 + 8,param_2,0x1000,10,param_4 | TrackObjectPipeService.cpp
+FUN_402a5924 | param_1 + 8,param_2,0x1000,10 | TransRectPipeService.cpp
+FUN_402a6460 | param_1 + 8,param_2,0x1000,10 | TransRectSubPipeService.cpp
+FUN_402a7484 | param_1 + 8,param_2,0x1000,10 | YCbCrOperationPipeService.cpp
+FUN_402aa3c0 | param_1 + 8,param_2,0x4000,10 | WhiteBalanceCalcPipeService.cpp
+FUN_402aa9a0 | param_1 + 8,param_2,0x1000,10 | NoiseExtractPipeService.cpp
+FUN_402ab914 | param_1 + 8,param_2,0x1000,10 | LensComPipeService.cpp
+FUN_402abb10 | param_1 + 8,param_2,0x1000,10 | 
+FUN_402bb204 | param_1 + 8,4,0x1800,10,param_4 | ReleaseCheckService.cpp
+FUN_402da978 | param_1 + 0xc,7,0x800,10,param_4 | DspCoreInstructionService.cpp
+FUN_402faf34 | param_1 + 0xc,8,0x800,10 | SricSendPeriodicMessageService.cpp
+FUN_402fb390 | param_1 + 0x38,4,0x800,10 | CpuLedControlInformationService.cpp
+FUN_4030d0fc | param_1 + 8,0x11,0x2000,10 | WlanService.cpp
+FUN_4030f058 | param_1 + 8,9,0x800,10 | WlanService.cpp
+FUN_4030f3b0 | param_1 + 4,0x1a,0x1000,10,param_4 | WlanService.cpp
+FUN_4032943c | param_1 + 4,7,0x1000,10 | CoreCommunicationService.cpp
+FUN_4032aebc | param_1 + 4,3,0x800,10 | CoreCommunicationService.cpp
+FUN_4032b6f4 | param_1 + 4,8,0x800,10,param_4 | CpuSendPeriodicMessageService.cpp
+FUN_40330d14 | param_1 + 8,0x14,0x2000,10 | EyeFiService.cpp
+FUN_40353018 | param_1 + 4,0x11,0x800,10 | WlanLoadImageService.cpp
+FUN_40354e48 | param_1 + 4,0x15,0x2000,10,param_4 | WlanImageReadService.cpp
+FUN_40355518 | param_1 + 4,0x15,0x2000,10,param_4 | WlanMovieReadService.cpp
+FUN_40364e9c | param_1 + 0xc,0xb,0x1000,10,param_4 | PreFlashSequence.cpp
+FUN_4036ce38 | param_1 + 0x10,0x14,0x1000,10,param_4 | CameraContentsCopyService.cpp
+FUN_4036df48 | param_1 + 0xc,0x14,0x800,10 | TemporaryContentsControlService.cpp
+FUN_4036e780 | param_1 + 0x10,0x14,0x800,10 | VendorContentsControlService.cpp
+FUN_40373018 | param_1 + 8,param_2,0x1000,10 | StoreImagePipeService.cpp
+FUN_403841ec | param_1 + 0x14,6,0x1000,10 | CaptureBayerService.cpp
+FUN_403933b4 | param_1 + 4,0x14,0x800,10 | HttpRequestCameraStatus.cpp
+FUN_403aae34 | param_1 + 4,7,0x1000,10 | CpuCommunicationService.cpp
+FUN_403abb6c | param_1 + 4,8,0x1000,10 | SricCommunicationControlService.cpp
+FUN_403ad664 | param_1 + 8,0x13,0x1000,10,param_4 | StoreImageQueue.cpp
+FUN_403ae0c8 | param_1 + 4,0x14,0x800,10,param_4 | StoreImageQueue.cpp
+FUN_403aed00 | param_1 + 0xc,0x14,0x1800,10 | CameraContentsControlService.cpp
+FUN_403b5870 | param_1 + 8,0x14,0x1000,10 | EyeFiStatusMonitor.cpp
+FUN_403c4908 | param_1 + 4,0x12,0x800,10,param_4 | SensorTempGuardService.cpp
+FUN_403cd178 | param_1 + 4,0x12,0x1000,10 | 
+FUN_403f4190 | param_1 + 4,0xb,0x1000,10,param_4 | AutoExposureSwitchDial.cpp
+FUN_403f7918 | param_1 + 0x1c,0xe,0x1000,10,param_4 | CameraUiService.cpp
+FUN_404093f4 | param_1 + 8,0x14,0x1000,10 | TetherFileSequencer.cpp
+FUN_40409aa4 | param_1 + 0xc,0x10,0x1000,10 | 
+FUN_40413384 | param_1 + 8,0xb,0x1000,10 | MovieService.cpp
+FUN_4041872c | param_1 + 8,0xb,0x1000,10 | MovieShakeReductionService.cpp
+FUN_40419d38 | param_1 + 0xc,0xb,0x1000,10,param_4 | SwitchService.cpp
+FUN_4041c35c | param_1 + 4,0x14,0x800,10 | WlanTemperatureMonitor.cpp
+FUN_4046e678 | param_1 + 0x14,6,0x800,10 | CpuSendMessageService.cpp
+FUN_4046ebc4 | param_1 + 8,0x14,0x800,10 | DspTemperatureToCpuService.cpp
+FUN_4046f6a4 | param_1,0x12,0x2000,10 | 
+FUN_40470558 | param_1 + 4,9,0x800,10 | CardControl.cpp
+FUN_404767c0 | param_1 + 0xc,0x14,0x1000,10,param_4 | ImageContentsEditService.cpp
+FUN_40477038 | param_1 + 8,0x14,0x2000,10,param_4 | ImageContentsReadService.cpp
+FUN_40485630 | param_1 + 0xc,0x15,0x1000,10,param_4 | ImageContentsWriteService.cpp
+FUN_404927fc | param_1 + 4,0x14,0x2000,10,param_4 | VideoContentsReadService.cpp
+FUN_40494a1c | param_1 + 8,0x15,0x1000,10,param_4 | VideoContentsWriteService.cpp
+FUN_4049b7a0 | param_1 + 8,0x16,0x1000,10 | FaceDetectionService.cpp
+FUN_404b39d8 | param_1 + 0x14,9,0x2000,10 | Scheduler.cpp
+FUN_404bf1ac | param_1 + 8,0xf,0x1800,10 | AeSensorPipeService.cpp
+FUN_404c13f4 | param_1 + 0xc,8,0x1000,10 | FocusService.cpp
+FUN_404c9938 | param_1 + 4,0x14,0x800,10 | CardTemperatureMonitor.cpp
+FUN_404d6468 | param_1 + 8,8,0x1000,10 | ContrastAfService.cpp
+FUN_40504ad0 | param_1 + 4,0xf,0x800,10,param_4 | AudioService.cpp
+FUN_405183a4 | param_1 + 4,0x10,0x4000,10 | PlaybackService.cpp
+FUN_40532464 | param_1 + 4,0x10,0x3000,10 | PlaybackMovService.cpp
+FUN_40554814 | param_1 + 4,10,0x2000 | CaptureProcessService.cpp
+FUN_405773c4 | param_1 + 0xc,2,0x2000,10,param_4 | ReleaseDriveService.cpp
+FUN_40581b70 | param_1 + 0x30,0xb,0x2000,10 | AeSensorService.cpp
+FUN_405a6f6c | param_1 + 0x14,9,0x2000,10 | LiveViewService.cpp
+FUN_405d25b0 | param_1 + 8,0xb,0x1000,10,param_4 | AutoExposureFlashDataAssist.cpp
+FUN_405feb94 | param_1 + 4,0xe,0x800,10,param_4 | 
+FUN_4061792c | param_1 + 4,0x10,0x4000,10 | 
+FUN_40623870 | param_1 + 0x14,0xc,0x1800,10 | BackEndProcessService.cpp
+FUN_40669ed4 | param_1 + 0x10,0xe,0x800,10 | 
+FUN_40684380 | param_1 + 8,param_2,0x2000,10 | 
+FUN_40686ef0 | param_1,0xe,0x800,10 | 
+FUN_406af378 | param_1 + 0x20,0x10,0x2000,10,param_4 | GuiApplicationBase.cpp
+FUN_406d70e8 | param_1 + 4,9,0x1000,10 | 
+FUN_406db924 | param_1 + 8,0x10,0x1000,10,param_4 | SchedulerGui.cpp
+FUN_406dd034 | param_1 + 0x10,0x11,0x800,10 | SchedulerUiControl.cpp
+FUN_406e6698 | param_1 + 4,0x12,0x4000,10 | 
+FUN_406f2050 | param_1 + 8,param_2,0x1000,10 | HighResolutionPipeService.cpp
+FUN_40894b74 | param_1 + 0x20,0xe,0x1800,10 | 
+FUN_4089580c | param_1 + 0x20,0xe,0x1000,10,param_4 | ScriptApplication.cpp
+FUN_408b9854 | param_1 + 0x20,0x10,0x2000,10 | 
+FUN_408bc02c | puVar1,0x1f,0x1000,10 | 
+FUN_408bc138 | puVar1,0xe,0x1000,10 | 
+FUN_408bc4f8 | puVar1,0xe,0x1000,10 | 
+FUN_408bcb04 | param_1 + 0x10,0xf,0x1000,10 | 
+FUN_408ca770 | param_1 + 8,param_2,0x2000,10 | 
+FUN_40901d6c | iVar1 + -0x20,0x10,0x1000,10 | 
+FUN_40903750 | param_1,0x10,0x800,10,param_4 | MediaTest.cpp
+FUN_40903cd4 | iVar1 + -0x31,0x10,0x1000,10 | 
+FUN_40907540 | iVar1 + -0x20,0x10,0x1000,10 | 
+FUN_409077fc | iVar1 + -0x20,0x10,0x1000,10 | 
+FUN_409258a0 | param_1,0x13,0x1000,10,param_4 | PtpBackgroundFileAccess.cpp
+FUN_40928938 | param_1 + 4,0x16,0x2000,10 | 
+FUN_40930afc | param_1 + 4,0x10,0x3000,10 | PlaybackAviEditService.cpp
+FUN_409336c0 | param_1 + 4,0x10,0x3000,10 | PlaybackAviService.cpp
+FUN_40941c6c | iVar1 + -0x20,0x10,0x1000,10 | 
+FUN_40952f40 | param_1 + 4,0xf,0x1000,10 | PlaybackMovieFrameService.cpp
+FUN_409a12e8 | param_1,0x10,0x400,10 | 
+FUN_409f4604 | param_1,0x11,0x800,10 | WlanLoadImageTest.cpp

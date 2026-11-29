@@ -1,0 +1,5 @@
+[submodule "qemu"]
+	path = qemu
+	url = https://github.com/hcarvalhoalves/qemu.git
+	branch = pentax
+	shallow = true

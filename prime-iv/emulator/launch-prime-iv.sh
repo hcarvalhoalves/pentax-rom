@@ -1,0 +1,67 @@
+#!/bin/sh
+# PRIME IV part of the repository's launch.sh (K-1 Mark II, KP); run by it,
+# not by hand (use ../../launch.sh FIRMWARE.zip [SAMPLE.DNG]).
+#   launch-prime-iv.sh UPDATE.BIN [SAMPLE.DNG]
+# UPDATE.BIN: the zip's update file, in its own cache directory (fw-*/), where
+# the flat image (plain.bin) and the A: drive (drives/) are cached next to it.
+# SAMPLE.DNG: absolute path, optional. env (set by launch.sh):
+#   PENTAX_CACHE  cache directory (per-body k1/ kp/, per-DNG dng-*/)
+#   QEMU          qemu-system-arm with the pentax-k1ii / pentax-kp machines
+#   PLUGIN        the k1hle plugin
+#   DISPLAY_OPT   QEMU display options
+# Decompresses the firmware, picks the body, prepares the DNG as the sensor,
+# makes the NAND and SD images, and execs QEMU.
+set -e
+[ $# -eq 1 ] || [ $# -eq 2 ] || { sed -n '2,13p' "$0"; exit 2; }
+F=$(dirname "$1"); DNG=$2
+R=$(cd "$(dirname "$0")/.." && pwd)
+C=$PENTAX_CACHE
+
+# ---- firmware: flat image, A: drive, which body ---------------------------
+if [ ! -f "$F/plain.bin" ]; then
+    python3 -I "$R/firmware/pdecomp.py" "$1" "$F/plain.bin" >/dev/null
+    python3 -I "$R/firmware/respkg.py" "$1" "$F/drives" >/dev/null
+fi
+if grep -aq 'PENTAX KP' "$F/plain.bin"; then
+    BODY=kp; MACH=pentax-kp; NAME="PENTAX KP"
+elif grep -aq 'PENTAX K-1 Mark II' "$F/plain.bin"; then
+    BODY=k1; MACH=pentax-k1ii; NAME="PENTAX K-1 Mark II"
+else
+    echo "launch: not a K-1 Mark II or KP firmware (PRIME IV, other body?)"; exit 1
+fi
+
+# ---- the DNG (optional): same body, raw frame, scene, exposure -----------
+SENS=; DESC="colour bars"
+if [ -n "$DNG" ]; then
+MODEL=$(exiftool -s3 -Model "$DNG")
+[ "$MODEL" = "$NAME" ] || { echo "launch: $DNG is from a $MODEL, the firmware is a $NAME"; exit 1; }
+D=$C/dng-$(shasum "$DNG" | cut -c1-12)
+if [ ! -f "$D/sensor.raw" ]; then
+    mkdir -p "$D"
+    # dcraw -E: the stored frame untouched (masked pixels kept, no black
+    # subtraction or scaling), as a big-endian PGM; the board wants u16 LE.
+    dcraw -E -4 -t 0 -c "$DNG" | python3 -I -c '
+import sys, array
+d = sys.stdin.buffer.read()
+f = d.split(None, 4)                 # P5, width, height, maxval, pixels
+w, h = int(f[1]), int(f[2])
+a = array.array("H", d[-w * h * 2:]); a.byteswap()
+open(sys.argv[1], "wb").write(a.tobytes())' "$D/sensor.raw"
+    exiftool -q -b -PreviewImage "$DNG" > "$D/scene.jpg"
+    set -- $(exiftool -n -s3 -ExifIFD:ExposureTime -ExifIFD:ISO -ExifIFD:FNumber "$DNG")
+    echo "$1:$2:${3:-8}" > "$D/exposure"
+fi
+SENS=",sensor-image=$D/scene.jpg,sensor-raw=$D/sensor.raw,sensor-raw-exposure=$(cat "$D/exposure")"
+DESC="$(basename "$DNG") ($(cat "$D/exposure"))"
+fi
+
+# ---- per-body state: NAND (settings) and SD card -------------------------
+B=$C/$BODY
+mkdir -p "$B"
+[ -f "$B/nand.img" ] || python3 -I "$R/emulator/mknand.py" "$B/nand.img" >/dev/null
+[ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 $DNG >/dev/null
+
+echo "launch: $NAME, sensor $DESC; console: $B/console.txt"
+exec "$QEMU" -M "$MACH$SENS,nand-image=$B/nand.img" \
+    -bios "$F/plain.bin" $DISPLAY_OPT -monitor none -serial file:"$B/console.txt" \
+    -plugin "$PLUGIN,model=$BODY,dir=$F/drives" -drive if=sd,format=raw,file="$B/sd.img"

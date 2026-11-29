@@ -1,0 +1,150 @@
+# TODO
+
+Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by processor generation. A new emulated architecture plugs into the root [`launch.sh`](launch.sh) as `<arch>/emulator/launch-<arch>.sh` (it already recognises the K-3 II, K-5 II and K10D update files). Details and evidence are in [EMULATION.md](prime-iv/emulator/EMULATION.md) and [ARCHITECTURE.md](prime-iv/firmware/ARCHITECTURE.md) for PRIME IV, in [ARCHITECTURE.md](prime-iii/firmware/ARCHITECTURE.md) for PRIME III, in [ARCHITECTURE.md](prime-ii/firmware/ARCHITECTURE.md) for PRIME II, and in [ARCHITECTURE.md](prime/firmware/ARCHITECTURE.md) for PRIME.
+
+## PRIME IV (K-1 Mark II, KP)
+
+### Firmware analysis
+
+- [x] Decompress the update files ([`pdecomp.py`](prime-iv/firmware/pdecomp.py)) and extract the A:/B:/E: drive files ([`respkg.py`](prime-iv/firmware/respkg.py))
+- [x] Map images A and B, the boot, REALOS, the AMP split and the inter-core mailboxes (K-1 II 2.51)
+- [x] Map the memory map, the peripheral windows and the imaging pipeline hardware
+- [x] Document the KP 1.31 differences
+- [x] Explain the `E000` warning (adjustment record ADJUST_GENERAL not marked "adjusted")
+- [x] Find how exposure reaches the hardware (the image sensor's register link on each body)
+- [ ] Decode the formats of the 73 other factory adjustment records (defect maps, black level, gains, AF and AE calibration)
+- [ ] Trace who advances the boot-stage words at 0x416A0000 / 0x416A3000
+- [ ] Work out the meaning of the board ID and what a real KP reads
+
+### Emulator: shared core
+
+- [x] QEMU 11 machines `pentax-k1ii` and `pentax-kp` on one shared core, body differences as data in `PentaxBody`
+- [x] Both cores boot their RTOS; console on the emulated UART
+- [x] Rear LCD scan-out (main layer and OSD planes)
+- [x] Host keyboard as body buttons and dials; QMP `sendkey`
+- [x] Body sub-MCU link (start-up information, switches, power monitor)
+- [x] SD card (SDHCI/ADMA2), mounted by the firmware; card writes
+- [x] JPEG decode and encode, RAW (PEF/DNG) encode
+- [x] Playback with the photo, overlay and info views
+- [x] Live view from a mock sensor (colour bars or `sensor-image`)
+- [x] Still capture: release, development, Exif, card file, instant review
+- [x] `sensor-raw`: a body's DNG raw frame as the sensor readout; RAW captures byte-identical to the camera's own
+- [x] Development (B2Y) from the programmed registers: WB, Custom Image, tone, gamma; stills and live view
+- [x] AE/AWB statistics (PWCH6) computed from the raw, exact against the camera's own
+- [x] Exposure-following sensor: shutter, gain, aperture, EV compensation, LV AE settles (`sensor-raw-exposure`)
+- [x] Live-view and playback histograms
+- [x] NAND chip model: `E000` cleared, settings persist (sparse, inverted image file)
+- [x] Main switch (Q) runs the firmware's shutdown; "Camera off" screen
+- [x] High-ISO noise-reduction engines (IO_ELA, SPR) complete, so ISO 3200+ stills finish
+- [x] Auto power off skipped so long sessions stay up
+- [x] One-line launcher ([`launch.sh`](launch.sh), at the root for every architecture; PRIME IV part in [`launch-prime-iv.sh`](prime-iv/emulator/launch-prime-iv.sh)) from a firmware zip and a DNG
+- [x] Firmware time at wall-clock speed (0.98-0.995, was 0.47-0.79): precise main-loop waits on macOS, cached `sensor-raw` LV development, faster card writes and still development ([Performance](prime-iv/emulator/EMULATION.md#performance))
+- [ ] Shake-reduction IC (SRIC / SAMBA-Z) device model (today the plugin forces its result OK)
+- [ ] PPU accelerator chip: real replies, the 0xDA handshake interrupt, register reads
+- [ ] AE metering sensor and its VSYNC (`[ASS] AFE VSYNC ERROR`); image A's metering AD end
+- [ ] AF sensor (M100), so AF works (MF only today)
+- [ ] Lens: contacts, lens ROM, aperture and AF motor
+- [ ] GPS
+- [ ] Sub-MCU multi-segment commands 0x01/0x02/0x05/0x06 and byte-mode CpuCom
+- [ ] B: and E: FAT drives in the NAND image; factory data beyond ADJUST_GENERAL
+- [ ] Still shutter speed and aperture from modelled hardware instead of the plugin's report
+- [ ] Sharpness, noise-reduction and chroma-suppression stages of the development
+- [ ] Remaining development brightness gap to the camera's own JPEG
+- [ ] Blue cast on bright high-ISO stills (suspected per-channel highlight clipping)
+- [ ] RGB playback histogram (its colour-converted buffer is not produced)
+- [ ] Exposure feedback without `sensor-raw` (the host-scene path ignores exposure)
+- [ ] Live-view modes other than the default (zoom, movie timing); the sensor's latch delay
+- [ ] IZA jobs beyond playback's (180° rotation, flips, free angles); JPEG decode-time scaling
+- [ ] Second card slot
+- [ ] Shell input on the serial console (re-test)
+- [ ] Launcher SD-card step on Linux (it uses macOS `hdiutil` today)
+- [x] Board source files in the repository: QEMU is a submodule, `qemu/`, the project's [fork](https://github.com/hcarvalhoalves/qemu/tree/pentax) (was one patch, `prime-iv/qemu/pentax.patch`)
+- [ ] Host CPU: image A spins a core in menus, LV and capture; lock-free timer and B2YFLAG reads; JPEG encode and per-block card writes ([Performance](prime-iv/emulator/EMULATION.md#performance))
+
+### PENTAX K-1 Mark II 2.51
+
+- [x] Boot to the status screen and menus; buttons and dials
+- [x] Fix the 19.5 s self-shutdown (card-door switch, modelled sub-MCU)
+- [x] Live view, and resume after a shot
+- [x] Viewfinder and live-view capture
+- [x] Fix the live-view freeze (aperture-ack race)
+- [x] Fix the ISO 3200+ still hang
+- [ ] Viewfinder stills in P mode (Space does nothing; P stills from live view work)
+- [ ] Image A's own release sequence (its 0x71 reply)
+- [ ] Release gate, mirror, exposure and ShootingInformation as device models instead of plugin jobs
+- [ ] LCD switch-off after a shot (needs A's metering to end)
+- [x] Live view at 15 passes a second, no `FRAME DROP` every pass (B2Y busy window; it was 7/s on both bodies)
+- [ ] Name the mode-dial positions
+
+### PENTAX KP 1.31
+
+- [x] Boot to the status screen and menus; keys, mode, function and setting dials
+- [x] Playback
+- [x] Live view (timer IRQ, PPU training reply, frame pulse, aperture ack)
+- [x] Capture from the viewfinder and live view; Fx1 Check no longer hangs
+- [x] `sensor-raw` with a KP DNG: two-channel interleaved readout, development, statistics, RAW files byte-identical
+- [x] LCD switch-off after a viewfinder shot explained (firmware behaviour)
+- [ ] `m_PpuObReadComp` assertion on a capture from live view under host load
+- [ ] Check whether the KP uses the same high-ISO NR engines (no ISO 3200+ still tried)
+- [ ] Movie (`sw_movie` unmapped)
+- [ ] `Fx1 Check` shows a green background instead of the check picture
+- [ ] Shots-remaining line on the status screen with a card
+- [ ] Menus in English although the Japanese language files are loaded
+- [ ] What `sw_afmdsel` (F) and `sw_flpop` (X) do
+- [ ] Keys for USER3-5 on the mode dial
+- [x] `Frame Drop by Process` every LV pass (same B2Y timing fix as the K-1 II)
+- [ ] Occasional KP boot with no console output
+- [ ] Byte 4 of the sub-MCU 0x41 reply
+
+### More PRIME IV bodies
+
+- [ ] Another Milbeaut PRIME IV body (K-70, KF, ...): body description from its firmware, plugin table
+
+## PRIME III (K-3 II)
+
+- [x] Decrypt the 1.12 update file ([`pcrypt.py`](prime-iii/firmware/pcrypt.py)); re-encrypting gives back the original byte for byte
+- [x] Split the decrypted image into its segments with a manifest ([`split.py`](prime-iii/firmware/split.py))
+- [x] First notes: header, segment map, CPU set-up, T-Kernel/T-Monitor ([ARCHITECTURE.md](prime-iii/firmware/ARCHITECTURE.md))
+- [ ] Identify the SoC (part number or SDK path)
+- [ ] Memory map: decode the MMU table, the peripheral windows and the IRQ numbers
+- [ ] The second core and the body-control sub-image
+- [ ] Boot to a console (find the T-Monitor debug UART)
+- [ ] A QEMU machine for the K-3 II
+
+## PRIME II (K-5 II)
+
+- [x] Check whether the PRIME III tools read the 1.07 update file: `pcrypt.py` refuses it; the same keyed XOR works on big-endian words, with three IVs (main, second CPU, SR MCU trailer)
+- [x] Decrypt, check and split the update file with a manifest ([`split.py`](prime-ii/firmware/split.py)): model, markers and word sums pass, re-encryption and reassembly give back the input byte for byte
+- [x] First notes: header, IVs, segment map, FR main and second CPU, Cortex-M SR MCU, `INT #0x40` pattern, debug tokens ([ARCHITECTURE.md](prime-ii/firmware/ARCHITECTURE.md))
+- [ ] Confirm the OS from code: decode the `INT #0x40` handler 0x100F9442 and its 44 r12 targets
+- [ ] The extension at 0x800000: its header and the high-entropy blob
+- [ ] SR MCU: which Cortex-M, its link to the other CPUs
+- [ ] Header words: 0x14 (0x00012F70), the version's low half, the second header's +0x68
+- [ ] Where the `MODSET.TXT` name is stored
+- [ ] Other PRIME II bodies (K-5, K-7, K-r): same scheme?
+- [ ] Emulation: an FR machine, shared with the K10D work
+
+## PRIME (K10D)
+
+- [x] Check whether the PRIME III tools read the 1.31 update file: no, it is plain (not obfuscated), big-endian, with its own header and checksum
+- [x] Check and split the update file with a manifest ([`split.py`](prime/firmware/split.py)): updater checks pass, the segments give back the original byte for byte
+- [x] First notes: header, checks, segment map, the two FR CPUs, prior work ([ARCHITECTURE.md](prime/firmware/ARCHITECTURE.md))
+- [x] Integrate the Pentax Hacking Community pages: chip and ADC, model numbers, MODSET tokens (plain and XOR 0x29), SYSPARAM.TXT, the AUTORUN interpreter's tables, the K20D/GX20 encryption note, the contradictions ([ARCHITECTURE.md](prime/firmware/ARCHITECTURE.md))
+- [x] Boot RAM copies: boot-block stub, the three blocks from 04 and 05's initialised data, with sizes and destinations
+- [x] Vector table against pentax-hack's: 214 of 256 slots equal, handler stubs +0x3A and data tables +0x1C in 1.31
+- [x] `INT #0x40`: handler 0x1000D268; 67 of 77 calls pass a routine address in 04 in r12
+- [ ] Re-check what we take from Penth4x: the memory map, the CPU link protocol, the update path
+- [ ] Confirm the OS (REALOS/FR 4.0 per pentax-hack) from code: decode 0x1000D268 and the 42 r12 targets
+- [ ] Chip part: MB91680 (pentax-hack) or MB91683 (Penth4x)
+- [ ] Header words: 0x14, the version's low half, the second header's +0x68
+- [ ] What writes the sectors at 0x7D0000 / 0x7E0000
+- [ ] Second CPU ISA: which FR core, and whether one FR decoder runs both images
+- [ ] Ghidra project for both images (needs an FR processor module)
+- [ ] Emulation: evaluate Penth4x's QEMU fork ([qemu, `frn-publish` branch](https://github.com/Penth4x/qemu/tree/frn-publish), FR target and `k10d` machine) as the starting point before writing an FR target of our own
+- [ ] Emulation: the second CPU (not emulated anywhere yet; today a behavioural model answers the link)
+- [ ] Emulation: use `AUTORUN.421` (`PRINT`, `FILEOUT` to `CHKDAT.421`, enabled by `[SCRIPT_EN_MODE EN]` in `MODSET.TXT`) as a trace channel once the card works
+- [ ] K20D / GX20: encrypted update files (XOR from 0x100, per pentax-hack); a decryptor needs one of those files
+
+## Other generations
+
+- [ ] Older and newer PENTAX generations
