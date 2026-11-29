@@ -43,6 +43,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] PPU accelerator chip: real replies, the 0xDA handshake interrupt, register reads
 - [ ] AE metering sensor and its VSYNC (`[ASS] AFE VSYNC ERROR`); image A's metering AD end
 - [ ] AF sensor (M100), so AF works (MF only today)
+- [ ] Autofocus control and phase-detection (PDAF) sensor feedback, modelled from the hardware specifications: the AF module's readout as the firmware expects it, and the focus loop driving the lens, so AF-S/AF-C and focus confirmation work in the viewfinder and live view
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
 - [ ] GPS
 - [ ] Sub-MCU multi-segment commands 0x01/0x02/0x05/0x06 and byte-mode CpuCom
