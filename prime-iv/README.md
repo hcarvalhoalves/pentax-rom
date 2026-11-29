@@ -42,7 +42,7 @@ These are screendumps of the emulators started with the line above, firmware unm
 
 - Boot to the status screen, the menus, and every body button and dial, on both bodies.
 - **SD card:** it is mounted, and playback shows the photos on it, DNGs included.
-- **Live view and capture:** a mock image sensor feeds live view, and the shutter takes a picture that the firmware writes to the card as a JPEG, PEF or DNG. The magnified view (OK) shows the crop the firmware asks for, and the face-detection loop runs on each frame (it finds no face yet).
+- **Live view and capture:** a mock image sensor feeds live view, and the shutter takes a picture that the firmware writes to the card as a JPEG, PEF or DNG. The magnified view (OK) shows the crop the firmware asks for, and the face-detection loop runs on each frame (it finds no face yet). V switches to movie live view; recording stops at the H.264 codec, which is not emulated.
 - **Development:** given the raw data of one of the body's own DNGs (`sensor-raw=`), the firmware develops the shots and live view itself. White balance, Custom Image and D-Range settings change the picture, and the firmware's AE/AWB statistics are computed from the raw. A DNG shot's raw data is byte-identical to the camera's own file.
 - **Internal flash:** a NAND image (`nand-image=`) clears the `E000` warning and keeps settings across runs. Host key Q is the main switch: the camera shuts down and saves its settings.
 
@@ -114,6 +114,7 @@ The host keyboard is the camera's buttons and dials; QMP `sendkey` works too.
 | Arrows | 4-way pad |
 | P | Playback |
 | L | Live view on/off |
+| V | Movie switch (K-1 II still/movie lever, KP `sw_movie`): movie live view on/off. Recording does not work yet: Space in movie mode stops the GUI |
 | S | Shutter half press |
 | Space | Shutter full press (also half) |
 | A | AF button |

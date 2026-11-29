@@ -76,6 +76,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Face detection from the picture itself (a detector on the captured Y instead of `scene-faces`); the 160 x 240 capture of LV's first seconds (portrait search?); the capture's 160 x 104 planes
 - [ ] KP `[FDS] FD ERROR! (-6)` when zooming in LV: the stop's 40 ms wait for an idle capture times out on the zoom's longer frames; with `af=1` it also comes now and then on entering LV, with or without `scene-faces` (3 of 16 runs), cause not traced
 - [ ] Live-view grid display and highlight alert: test
+- [x] Movie live view on both bodies: V is the K-1 II's still/movie lever and the KP's `sw_movie`; the 16:9 band in the firmware's output window; AudioMacro DMA on HDMAC0, so a record start reaches the H.264 codec ([Movie](prime-iv/emulator/EMULATION.md#movie))
+- [ ] Movie recording: the H.264 codec's embedded CPU (encrypted microcode; mailbox 0xD0018000.., status 0xD0010034 on GIC 0xC2, RB_InfoTable / RB_Fifo tables in DDR). Unanswered, MovieService and the GUI wait for ever after Space in movie mode ([Movie](prime-iv/emulator/EMULATION.md#movie))
 - [ ] Movie live-view modes' timing; the sensor's latch delay
 - [ ] IZA jobs beyond playback's (180° rotation, flips, free angles); JPEG decode-time scaling
 - [ ] Second card slot
@@ -109,7 +111,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] LCD switch-off after a viewfinder shot explained (firmware behaviour)
 - [ ] `m_PpuObReadComp` assertion on a capture from live view under host load
 - [ ] Check whether the KP uses the same high-ISO NR engines (no ISO 3200+ still tried)
-- [ ] Movie (`sw_movie` unmapped)
+- [x] Movie (`sw_movie` on V): movie live view; recording stops at the H.264 codec (common item above)
 - [ ] `Fx1 Check` shows a green background instead of the check picture
 - [ ] Shots-remaining line on the status screen with a card
 - [ ] Menus in English although the Japanese language files are loaded
