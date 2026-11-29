@@ -51,8 +51,11 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Body AF motor: PWM H-bridge, pulse counters (timer ch2 event count, UDC3), AfMotor's control tick (timer ch5), gear backlash; no `PWM_DRIVE_ERROR`
 - [x] `EX_LIGHT_COM_ERROR` gone: an empty hot shoe reads 0 on MFS ch0 (the flash shares the lens channel)
 - [x] The body AF/MF lever: J (K-1 II DPU row 1 bit 2, KP row 1 bit 5, `sw_afmode`); MF shown, no AF drive
-- [ ] AF-S that focuses and confirms: today it steps about 14 pulses towards a far subject, stops after about 0.6 s short of it, and goes the wrong way for a near one. Next: the AF calibration (AfAdjustData 0x40183208 is blank 0xFF; neutral values by the firmware's own definition), the step-size choice in AfControl (FUN_400396DC / FUN_400394FC), the overlap log (AfDebug, enable +0x28 and its print in FUN_4002C0FC), focus confirmation and its observable (MakerNote AF points in focus, VF indicator)
-- [ ] KP AF readout: WaitAdEnd's AD-end interrupt (GIC 0xD8) and GPIO line
+- [x] AF motor runs AfControl's whole drives: encoder edges on EXIU ch 0x10 (AfMotor's stall check), UDC3 counting towards zero, a timer that never reads the same value twice ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
+- [ ] AF line-sensor picture in the firmware's block layout (18-pixel blocks = 2 halves x 9 sub-lines, one column per block; FUN_40087FD0): the per-area defocus is plausible only near d = 0 and 20 px today. Next: which rows and segments each AF area correlates (FUN_40076DFC and its callees), what line 1 holds, the black / OB pixels, the calibration the per-pixel and per-row factors expect (AfAdjustData 0x40183208 and the +0xB4 / +0xB8 tables are blank 0xFF)
+- [ ] AF-S that focuses and confirms (needs the picture above): focus confirmation and its observable (MakerNote AF points in focus, VF indicator)
+- [ ] `AF_SENSOR_READ_ERROR` / `AF_DMAC_TRANSFER_ERROR` once every 10-30 s during AF (every pixel counted, a DMA zone unfinished)
+- [ ] KP AF readout: KP A uses the ADC unit 0x2C010000 (polled), not UDC1 / HDMAC1; AD1's end is GPIO 0xD0002000 bit 4 set, AD0's a bit clear, or GIC 0xD8
 - [ ] AF-C, focus-priority release, live-view contrast AF
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
 - [ ] GPS
