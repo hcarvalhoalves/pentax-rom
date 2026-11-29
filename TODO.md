@@ -47,9 +47,13 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] K-1 II AE sensor: trace the firmware's per-readout-mode factor (today fitted: 2.07 / 5.38 / 8.44 for modes 0-2, not the table's 1 / 4 / 8)
 - [ ] KP AE metering sensor (AeSensorPPUControlService / AeSensorTransferService path)
 - [x] AF groundwork behind `af=1` (default off): the M100 AF sensor link (presence, register writes, link test), image A's 1 ms AF tick, and a K-AF lens from the firmware's own F 50mm F1.4 ROM vector, so the status screen shows AF.S and the AF engine runs ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
-- [ ] AF sensor (M100), so AF works (MF only today): next, the line-sensor readout chain (PWM pixel clock 0x2C012010/20, UDC1 pixel count and compare IRQ 0x5D, ADC units 0x2C010000/0x2C010400, HDMAC1 ch5/ch6 into 0x0100A000, DMA-end IRQ 0x99), then the 34-zone layout and pixel pairs per AF point, the `VMS` step and the `EX_LIGHT_COM_ERROR` wait ([ARCHITECTURE 4f](prime-iv/firmware/ARCHITECTURE.md#4f-autofocus-hardware-m100-phase-detection-sensor-and-lens-k-1-ii))
-- [ ] The body AF/MF lever: not the K-1 II's `afmode` bit (DPU row 1 bit 2) nor the KP's `sw_afmode` (row 1 bit 5)
-- [ ] Autofocus control and phase-detection (PDAF) sensor feedback, modelled from the hardware specifications: the AF module's readout as the firmware expects it, and the focus loop driving the lens, so AF-S/AF-C and focus confirmation work in the viewfinder and live view
+- [x] AF line-sensor readout (UDC1 pixel count, ADC to HDMAC1 ch5/ch6, compare IRQ 0x5D) and a phase-difference picture that follows `scene-focus`: image A computes per-area defocus from it ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
+- [x] Body AF motor: PWM H-bridge, pulse counters (timer ch2 event count, UDC3), AfMotor's control tick (timer ch5), gear backlash; no `PWM_DRIVE_ERROR`
+- [x] `EX_LIGHT_COM_ERROR` gone: an empty hot shoe reads 0 on MFS ch0 (the flash shares the lens channel)
+- [x] The body AF/MF lever: J (K-1 II DPU row 1 bit 2, KP row 1 bit 5, `sw_afmode`); MF shown, no AF drive
+- [ ] AF-S that focuses and confirms: today it steps about 14 pulses towards a far subject, stops after about 0.6 s short of it, and goes the wrong way for a near one. Next: the AF calibration (AfAdjustData 0x40183208 is blank 0xFF; neutral values by the firmware's own definition), the step-size choice in AfControl (FUN_400396DC / FUN_400394FC), the overlap log (AfDebug, enable +0x28 and its print in FUN_4002C0FC), focus confirmation and its observable (MakerNote AF points in focus, VF indicator)
+- [ ] KP AF readout: WaitAdEnd's AD-end interrupt (GIC 0xD8) and GPIO line
+- [ ] AF-C, focus-priority release, live-view contrast AF
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
 - [ ] GPS
 - [ ] Sub-MCU multi-segment commands 0x01/0x02/0x05/0x06 and byte-mode CpuCom
