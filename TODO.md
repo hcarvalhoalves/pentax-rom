@@ -43,9 +43,12 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] PPU accelerator chip: real replies, the 0xDA handshake interrupt, register reads
 - [x] K-1 II viewfinder AE sensor: its VSYNC (no more `[ASS] AFE VSYNC ERROR`), AFE registers and metering frames from the scene or `sensor-raw` ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii)); image A's `WaitNormalAdEnd` explained (its ADC averaging, ends since the tick fix)
 - [x] K-1 II AE metering that follows the scene: P / Av / Tv / Sv track `scene-ev` about 1:1, calibrated to the as-shot EV ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii))
+- [x] K-1 II AE sensor frames no longer reach the `sensor-raw` still copy (its `readout 152x40 pitch 608 ... not copied` line every ~30 s)
 - [ ] K-1 II AE sensor: trace the firmware's per-readout-mode factor (today fitted: 2.07 / 5.38 / 8.44 for modes 0-2, not the table's 1 / 4 / 8)
 - [ ] KP AE metering sensor (AeSensorPPUControlService / AeSensorTransferService path)
-- [ ] AF sensor (M100), so AF works (MF only today)
+- [x] AF groundwork behind `af=1` (default off): the M100 AF sensor link (presence, register writes, link test), image A's 1 ms AF tick, and a K-AF lens from the firmware's own F 50mm F1.4 ROM vector, so the status screen shows AF.S and the AF engine runs ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
+- [ ] AF sensor (M100), so AF works (MF only today): next, the line-sensor readout chain (PWM pixel clock 0x2C012010/20, UDC1 pixel count and compare IRQ 0x5D, ADC units 0x2C010000/0x2C010400, HDMAC1 ch5/ch6 into 0x0100A000, DMA-end IRQ 0x99), then the 34-zone layout and pixel pairs per AF point, the `VMS` step and the `EX_LIGHT_COM_ERROR` wait ([ARCHITECTURE 4f](prime-iv/firmware/ARCHITECTURE.md#4f-autofocus-hardware-m100-phase-detection-sensor-and-lens-k-1-ii))
+- [ ] The body AF/MF lever: not the K-1 II's `afmode` bit (DPU row 1 bit 2) nor the KP's `sw_afmode` (row 1 bit 5)
 - [ ] Autofocus control and phase-detection (PDAF) sensor feedback, modelled from the hardware specifications: the AF module's readout as the firmware expects it, and the focus loop driving the lens, so AF-S/AF-C and focus confirmation work in the viewfinder and live view
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
 - [ ] GPS
