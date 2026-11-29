@@ -42,7 +42,9 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Shake-reduction IC (SRIC / SAMBA-Z) device model (today the plugin forces its result OK)
 - [ ] PPU accelerator chip: real replies, the 0xDA handshake interrupt, register reads
 - [x] K-1 II viewfinder AE sensor: its VSYNC (no more `[ASS] AFE VSYNC ERROR`), AFE registers and metering frames from the scene or `sensor-raw` ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii)); image A's `WaitNormalAdEnd` explained (its ADC averaging, ends since the tick fix)
-- [ ] AE metering that follows the scene: the K-1 II's measured value sits at its clip limits (Bv conversion FUN_404B826C, AE_SENSOR calibration); the KP's AE sensor (AeSensorPPUControlService path)
+- [x] K-1 II AE metering that follows the scene: P / Av / Tv / Sv track `scene-ev` about 1:1, calibrated to the as-shot EV ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii))
+- [ ] K-1 II AE sensor: trace the firmware's per-readout-mode factor (today fitted: 2.07 / 5.38 / 8.44 for modes 0-2, not the table's 1 / 4 / 8)
+- [ ] KP AE metering sensor (AeSensorPPUControlService / AeSensorTransferService path)
 - [ ] AF sensor (M100), so AF works (MF only today)
 - [ ] Autofocus control and phase-detection (PDAF) sensor feedback, modelled from the hardware specifications: the AF module's readout as the firmware expects it, and the focus loop driving the lens, so AF-S/AF-C and focus confirmation work in the viewfinder and live view
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
