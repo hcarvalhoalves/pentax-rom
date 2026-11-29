@@ -635,7 +635,7 @@ What it gives (verified, K-1 II, scene JPEG and `sensor-raw`):
 - Space takes the still from the viewfinder in P (modes `281 4 1`, `IMGP0001.JPG`).
 - The M status screen shows the meter bar near 0 (1/125 F8 ISO 100), so the K-1 II status screenshots differ from the old baselines there (reg.sh: `s1`, `s3_back`, the menu run's `s1`); menus, playback, LV and capture are unchanged. The KP is unchanged (capture runs byte-identical).
 
-Not yet (open): the KP's AE sensor. The KP has the same GIC 0xD4 handler (0x40665244) but drives its AE sensor through AeSensorPPUControlService / AeSensorTransferService; pulsing the VSYNC alone did not start its metering (P stays blank). Not modelled.
+Not yet (open): the KP's AE sensor. The KP has the same GIC 0xD4 handler (0x40665244) but drives its AE sensor through AeSensorPPUControlService / AeSensorTransferService; pulsing the VSYNC alone did not start its metering (P stays blank). With the VSYNC pulsed every 67 ms from 300 ms on, the dispatch at 0x40665244 never runs, and neither do the KP's metering loop (FUN_4066EE54) nor its frame handlers: the KP never starts the service. What would start it (its power state `eIpStateCategory_AeSensorPower`, the PPU link) is not traced. Not modelled.
 
 ### Exposure
 
