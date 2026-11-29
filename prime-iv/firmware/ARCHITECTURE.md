@@ -1428,7 +1428,7 @@ Peripheral differences seen at run time (each body is a machine, `pentax-k1ii` /
 
 **periph-20**
 
-- The format of the AHIP search engine's candidate list ([+0x470], 0x2000 bytes, count [+0x58] + [+0x5C]) that the AHFD library (FUN_405a11fc) turns into faces; needed to report a face in emulation.
+- (Resolved) The format of the AHIP search engine's candidate list ([+0x470], count [+0x58] + [+0x5C]) that the AHFD library (FUN_405a11fc) turns into faces; see "AHFD candidate list and verification" in section 4.
 - IRQ 0x51 reads JPEG JPINTSTA (0x2413802C) inside a B2Y handler. Do JPEG and B2Y really share that line, or is this an unusual code path? IRQ 0x44 also handles JPEG.
 - What do 0x20000000 (IO_JMILIMG +4/+0x100/+0x104) and 0x20020000/0x20021000 (+0x10, +0x28 bit0) do? Only enable bits are seen, with no names beyond IMGSRMRBSZ.
 - Is IO_MPO (0x20120000) a MIPI receiver or transmitter (sensor link vs. EVF/LCD link)? The bit names (ULPS, HS enter/exit, frame start/end) fit either.
