@@ -1,7 +1,7 @@
 #!/bin/sh
 # One-line launcher, for every emulated body: boot a PENTAX body from its
 # firmware update zip, with an optional sample DNG from the same body as the
-# image sensor (without one, the sensor shows moving colour bars).
+# image sensor (without one, the sensor shows colour bars).
 #   ./launch.sh FIRMWARE.zip [SAMPLE.DNG]
 # e.g. ./launch.sh k1II_v251.zip IMGP0001.DNG
 #

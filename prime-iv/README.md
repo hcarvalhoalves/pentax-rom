@@ -11,14 +11,14 @@ You need a firmware update zip from Ricoh's site and, optionally, any DNG shot o
 ```sh
 ./launch.sh k1II_v251.zip IMGP0001.DNG    # PENTAX K-1 Mark II (firmware 2.51)
 ./launch.sh kp_v131.zip    IMGP0002.DNG    # PENTAX KP (firmware 1.31)
-./launch.sh kp_v131.zip                    # no DNG: the sensor shows moving colour bars
+./launch.sh kp_v131.zip                    # no DNG: the sensor shows colour bars
 ```
 
 [`launch.sh`](../launch.sh), the repository's single entrypoint, recognises PRIME IV and hands over to [`launch-prime-iv.sh`](emulator/launch-prime-iv.sh), which picks the body from the firmware and refuses a DNG from another model. The first run takes a minute or two: it builds QEMU and the plugin from `qemu/`, the project's [fork of QEMU 11.0.0](https://github.com/hcarvalhoalves/qemu/tree/pentax/), and caches the build with everything else in `~/.cache/pentax-rom`:
 - the firmware image and its A: drive;
 - the NAND image, which keeps the camera's settings between runs;
 - an SD card, holding the DNG if one was given on that first run;
-- the DNG's raw frame as the image sensor, its preview as the live-view scene, and its EXIF exposure. Without a DNG, live view and shots show moving colour bars.
+- the DNG's raw frame as the image sensor, for live view and shots, and its EXIF exposure. Without a DNG, the board makes colour bars as a raw frame of the body, so live view and shots (JPEG and raw files) show them, developed by the firmware.
 
 Later runs start at once (after a `qemu/` change, ninja rebuilds only what changed). It needs python3, unzip, cc, pkg-config with glib, git and ninja, plus exiftool and dcraw for a DNG; the SD card step uses macOS's `hdiutil`. `QEMU_DIR=` reuses a tree of the fork you already built. `MACHINE_OPTS=` adds machine options, for example `MACHINE_OPTS=af=1,scene-focus=300 ./launch.sh k1II_v251.zip` (the options are listed in [EMULATION.md](emulator/EMULATION.md)). After `git pull`, run `git submodule update --depth 1 qemu` so the launcher's ninja step builds the new board.
 
@@ -67,7 +67,7 @@ The fork adds [`hw/arm/pentax/`](https://github.com/hcarvalhoalves/qemu/tree/pen
   - a few quirk flags.
 
   The core never tests which body it is running. Every difference is data in the description.
-- **Both machines** take the same options: `sensor-image`, `sensor-raw`, `sensor-raw-exposure`, `scene-ev`, `scene-exposure`, `nand-image`, `mmio-log`, `osd-top` and `honor-force`.
+- **Both machines** take the same options: `sensor-raw`, `sensor-raw-exposure`, `scene-ev`, `scene-faces`, `af`, `scene-focus`, `nand-image`, `mmio-log`, `osd-top` and `honor-force`.
 
 A new body on the same chip (K-70, KF, ...) needs only a new body file, its description filled in from that body's firmware, plus a table for the plugin. EMULATION.md, "Machines and adding a body", has the recipe.
 
@@ -140,7 +140,7 @@ The host keyboard is the camera's buttons and dials; QMP `sendkey` works too.
 
 Details, including which wire each key drives, are in EMULATION.md, Buttons (host keyboard), Buttons (K-1 II) and Buttons (KP).
 
-**To develop pictures from real raw data:** give the machine the body's raw frame with `sensor-raw=FILE`, made from one of that body's DNGs with `dcraw` (the command is in EMULATION.md, Board options). Use its embedded preview as `sensor-image=` so live view shows the same scene.
+**The image sensor takes raw data only:** `launch.sh` turns its DNG argument into the body's raw frame (`sensor-raw=FILE`) and exposure (`sensor-raw-exposure=`); by hand, make the frame with `dcraw` (the command is in EMULATION.md, Board options). Live view, metering and stills are all developed from it; without it the board uses colour bars in the same format.
 
 ## Layout
 

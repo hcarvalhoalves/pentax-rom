@@ -1,16 +1,15 @@
 #!/usr/bin/env python3
-"""Check a playback screendump against the DNG's own preview, or a live-view
-screendump against the plain JPEG given as sensor-image.
+"""Check a playback screendump against the DNG's own preview, or any 3:2
+picture against a plain JPEG reference.
 
   python3 prime-iv/emulator/pbcheck.py lcd.png IMK12675.DNG
-  python3 prime-iv/emulator/pbcheck.py lv.png scene.jpg
-  python3 prime-iv/emulator/pbcheck.py IMGP0001.JPG scene.jpg     # a capture (any 3:2 image)
+  python3 prime-iv/emulator/pbcheck.py pb.png IMGP0001.JPG        # playback of a capture vs the card file
 
 The first image is scaled to 720x480 (a screendump already is). Its image
 area (centred, full height) must match the preview (exiftool -PreviewImage,
 turned by the file's Orientation) with a per-channel median |difference| of
 at most 24 levels (the median ignores the OSD drawn over part of it;
-playback's own resize gives about 19, live view about 2, a capture 0), and
+playback's own resize gives about 13-19), and
 must match it better than the preview turned 180 degrees.
 Needs exiftool and Pillow.
 """

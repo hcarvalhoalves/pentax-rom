@@ -30,7 +30,7 @@ else
     echo "launch: not a K-1 Mark II or KP firmware (PRIME IV, other body?)"; exit 1
 fi
 
-# ---- the DNG (optional): same body, raw frame, scene, exposure -----------
+# ---- the DNG (optional): same body, raw frame, exposure ------------------
 SENS=; DESC="colour bars"
 if [ -n "$DNG" ]; then
 MODEL=$(exiftool -s3 -Model "$DNG")
@@ -47,11 +47,10 @@ f = d.split(None, 4)                 # P5, width, height, maxval, pixels
 w, h = int(f[1]), int(f[2])
 a = array.array("H", d[-w * h * 2:]); a.byteswap()
 open(sys.argv[1], "wb").write(a.tobytes())' "$D/sensor.raw"
-    exiftool -q -b -PreviewImage "$DNG" > "$D/scene.jpg"
     set -- $(exiftool -n -s3 -ExifIFD:ExposureTime -ExifIFD:ISO -ExifIFD:FNumber "$DNG")
     echo "$1:$2:${3:-8}" > "$D/exposure"
 fi
-SENS=",sensor-image=$D/scene.jpg,sensor-raw=$D/sensor.raw,sensor-raw-exposure=$(cat "$D/exposure")"
+SENS=",sensor-raw=$D/sensor.raw,sensor-raw-exposure=$(cat "$D/exposure")"
 DESC="$(basename "$DNG") ($(cat "$D/exposure"))"
 fi
 

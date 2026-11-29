@@ -26,7 +26,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] SD card (SDHCI/ADMA2), mounted by the firmware; card writes
 - [x] JPEG decode and encode, RAW (PEF/DNG) encode
 - [x] Playback with the photo, overlay and info views
-- [x] Live view from a mock sensor (colour bars or `sensor-image`)
+- [x] Live view from a mock sensor (colour bars or `sensor-raw`)
 - [x] Still capture: release, development, Exif, card file, instant review
 - [x] `sensor-raw`: a body's DNG raw frame as the sensor readout; RAW captures byte-identical to the camera's own
 - [x] Development (B2Y) from the programmed registers: WB, Custom Image, tone, gamma; stills and live view
@@ -41,7 +41,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Firmware time at wall-clock speed (0.98-0.995, was 0.47-0.79): precise main-loop waits on macOS, cached `sensor-raw` LV development, faster card writes and still development ([Performance](prime-iv/emulator/EMULATION.md#performance))
 - [ ] Shake-reduction IC (SRIC / SAMBA-Z) device model (today the plugin forces its result OK)
 - [ ] PPU accelerator chip: real replies, the 0xDA handshake interrupt, register reads
-- [x] K-1 II viewfinder AE sensor: its VSYNC (no more `[ASS] AFE VSYNC ERROR`), AFE registers and metering frames from the scene or `sensor-raw` ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii)); image A's `WaitNormalAdEnd` explained (its ADC averaging, ends since the tick fix)
+- [x] K-1 II viewfinder AE sensor: its VSYNC (no more `[ASS] AFE VSYNC ERROR`), AFE registers and metering frames from `sensor-raw` ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii)); image A's `WaitNormalAdEnd` explained (its ADC averaging, ends since the tick fix)
 - [x] K-1 II AE metering that follows the scene: P / Av / Tv / Sv track `scene-ev` about 1:1, calibrated to the as-shot EV ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii))
 - [x] K-1 II AE sensor frames no longer reach the `sensor-raw` still copy (its `readout 152x40 pitch 608 ... not copied` line every ~30 s)
 - [ ] K-1 II AE sensor: trace the firmware's per-readout-mode factor (today fitted: 2.07 / 5.38 / 8.44 for modes 0-2, not the table's 1 / 4 / 8)
@@ -68,7 +68,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Remaining development brightness gap to the camera's own JPEG
 - [ ] Blue cast on bright high-ISO stills (suspected per-channel highlight clipping)
 - [ ] RGB playback histogram (its colour-converted buffer is not produced)
-- [x] Exposure feedback without `sensor-raw`: the host scene follows the CIS shutter / gain in LV and the still's Tv / Av / ISO (`scene-exposure`, default on), so LV AE settles and EV compensation / M-mode changes show on both bodies ([Exposure](prime-iv/emulator/EMULATION.md#exposure))
+- [x] Raw-only sensor: `sensor-raw` is the only input (no `sensor-image`, `scene-exposure` or host-scene code); without a file the board makes colour bars as the body's raw frame, so every feature runs on the raw on both bodies ([Raw-only sensor](prime-iv/emulator/EMULATION.md#raw-only-sensor))
+- [ ] Face frame shown end-to-end on raw: needs a freely licensed K-1 II or KP DNG with a clear frontal face
 - [x] Live-view zoom: OK magnifies, the IZA crop and the zoom readout modes' frame timing are followed, the 4-way pad pans; KP x2-x16 ([Live-view zoom](prime-iv/emulator/EMULATION.md#live-view-zoom))
 - [ ] K-1 II LV zoom beyond x2 (neither e-dial changed it); the KP's x8/x16 band origin (CIS 0x0A/0x0B, taken as centred)
 - [x] AHIP unit (GIC 0x50): live-view face detection gets a frame each LV frame, no more `[FDS] FD ERROR! (-6)` ([Face detection (AHIP)](prime-iv/emulator/EMULATION.md#face-detection-ahip))
