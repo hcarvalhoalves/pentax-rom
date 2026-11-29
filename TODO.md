@@ -45,7 +45,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] K-1 II AE metering that follows the scene: P / Av / Tv / Sv track `scene-ev` about 1:1, calibrated to the as-shot EV ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii))
 - [x] K-1 II AE sensor frames no longer reach the `sensor-raw` still copy (its `readout 152x40 pitch 608 ... not copied` line every ~30 s)
 - [ ] K-1 II AE sensor: trace the firmware's per-readout-mode factor (today fitted: 2.07 / 5.38 / 8.44 for modes 0-2, not the table's 1 / 4 / 8)
-- [ ] KP AE metering sensor (AeSensorPPUControlService / AeSensorTransferService path)
+- [x] KP AE metering sensor: started with a non-zero board ID for its services (`k1hle` BID), its wave detection read from the PPU on INT0 (EXIU ch 7); P / Av / Tv follow `scene-ev` about 1:1, the P still takes the metered exposure ([AE metering sensor (KP)](prime-iv/emulator/EMULATION.md#ae-metering-sensor-kp))
+- [ ] KP AE: decode the PPU's AEWD window registers 0x2400-0x2418 (today 30 x 45 cells over the whole scene) and check the plane order and grid orientation against a real KP's `AEMeteringSegments`
 - [x] AF groundwork behind `af=1` (default off): the M100 AF sensor link (presence, register writes, link test), image A's 1 ms AF tick, and a K-AF lens from the firmware's own F 50mm F1.4 ROM vector, so the status screen shows AF.S and the AF engine runs ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
 - [x] AF line-sensor readout (UDC1 pixel count, ADC to HDMAC1 ch5/ch6, compare IRQ 0x5D) and a phase-difference picture that follows `scene-focus`: image A computes per-area defocus from it ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
 - [x] Body AF motor: PWM H-bridge, pulse counters (timer ch2 event count, UDC3), AfMotor's control tick (timer ch5), gear backlash; no `PWM_DRIVE_ERROR`
