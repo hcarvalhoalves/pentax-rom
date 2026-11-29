@@ -41,7 +41,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Firmware time at wall-clock speed (0.98-0.995, was 0.47-0.79): precise main-loop waits on macOS, cached `sensor-raw` LV development, faster card writes and still development ([Performance](prime-iv/emulator/EMULATION.md#performance))
 - [ ] Shake-reduction IC (SRIC / SAMBA-Z) device model (today the plugin forces its result OK)
 - [ ] PPU accelerator chip: real replies, the 0xDA handshake interrupt, register reads
-- [ ] AE metering sensor and its VSYNC (`[ASS] AFE VSYNC ERROR`); image A's metering AD end
+- [x] K-1 II viewfinder AE sensor: its VSYNC (no more `[ASS] AFE VSYNC ERROR`), AFE registers and metering frames from the scene or `sensor-raw` ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii)); image A's `WaitNormalAdEnd` explained (its ADC averaging, ends since the tick fix)
+- [ ] AE metering that follows the scene: the K-1 II's measured value sits at its clip limits (Bv conversion FUN_404B826C, AE_SENSOR calibration); the KP's AE sensor (AeSensorPPUControlService path)
 - [ ] AF sensor (M100), so AF works (MF only today)
 - [ ] Autofocus control and phase-detection (PDAF) sensor feedback, modelled from the hardware specifications: the AF module's readout as the firmware expects it, and the focus loop driving the lens, so AF-S/AF-C and focus confirmation work in the viewfinder and live view
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
@@ -70,10 +71,10 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Viewfinder and live-view capture
 - [x] Fix the live-view freeze (aperture-ack race)
 - [x] Fix the ISO 3200+ still hang
-- [ ] Viewfinder stills in P mode (Space does nothing; P stills from live view work)
+- [x] Viewfinder stills in P mode (the release waited for the AE sensor's metering)
 - [ ] Image A's own release sequence (its 0x71 reply)
 - [ ] Release gate, mirror, exposure and ShootingInformation as device models instead of plugin jobs
-- [ ] LCD switch-off after a shot (needs A's metering to end)
+- [ ] LCD switch-off after a shot (event 0x3F7's source; not A's `WaitNormalAdEnd`, not the AE sensor)
 - [x] Live view at 15 passes a second, no `FRAME DROP` every pass (B2Y busy window; it was 7/s on both bodies)
 - [ ] Name the mode-dial positions
 
