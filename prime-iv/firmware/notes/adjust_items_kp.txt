@@ -1,0 +1,166 @@
+# Factory adjust items, PENTAX KP 1.31. Same method and columns as adjust_items_k1ii.txt; readers not traced on the KP.
+C 0x00  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x0000     0x40  RAM 0x41360000  tmpl 0x40e3d694  ffffffff 00000000 00000000 00000000
+C 0x01  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x0040     0x30  RAM 0x41360040  tmpl 0x40e3d6d4  ffffffff 02000006 02000200 001e001e
+C 0x02  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x0070     0xc0  RAM 0x41360070  tmpl 0x40e3d704  ffffffff 20252b30 201c1b1c 3d302b25
+C 0x03  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x0130     0x20  RAM 0x41360130  tmpl 0x40e3d7c4  ffffffff 02df02df 02df02df 00000000
+C 0x04  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x0150    0xfd0  RAM 0x41360150  tmpl 0x40e3d7e4  ffffffff ffffffff ffffffff ffffffff
+C 0x05  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x1120    0xfd0  RAM 0x41361120  tmpl 0x40e3e7b4  ffffffff 00000000 00000000 00000000
+C 0x06  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x20f0     0x80  RAM 0x413620f0  tmpl 0x40e3f784  ffffffff 01000100 01000100 01000100
+C 0x07  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2170     0x80  RAM 0x41362170  tmpl 0x40e3f804  ffffffff 00000000 00000000 00000000
+C 0x08  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x21f0     0x50  RAM 0x413621f0  tmpl 0x40e3f884  ffffffff 01000100 01000100 01000100
+C 0x09  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2240     0x70  RAM 0x41362240  tmpl 0x40e3f8d4  ffffffff 10101010 10101010 10101010
+C 0x0a  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x22b0     0x10  RAM 0x413622b0  tmpl 0x40e3f944  ffffffff 00000000 00000000 00000000
+C 0x0b  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x22c0     0x10  RAM 0x413622c0  tmpl 0x40e3f954  ffffffff 01a601a6 00000000 00000000
+C 0x0c  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x22d0     0x10  RAM 0x413622d0  tmpl 0x40e3f964  ffffffff 00000074 00000000 00000000
+C 0x0d  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x22e0     0x10  RAM 0x413622e0  tmpl 0x40e3f974  ffffffff 000003ff 00000000 00000000
+C 0x0e  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x22f0     0x10  RAM 0x413622f0  tmpl 0x40e3f984  ffffffff 0000000a 00000000 00000000
+C 0x0f  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2300     0x60  RAM 0x41362300  tmpl 0x40e3f994  ffffffff 00000000 00000000 00000000
+C 0x10  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2360     0x10  RAM 0x41362360  tmpl 0x40e3f9f4  ffffffff 00000000 00000000 00000000
+C 0x11  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2370     0x20  RAM 0x41362370  tmpl 0x40e3fa04  ffffffff 3e000618 00053c01 00000000
+C 0x12  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2390     0x10  RAM 0x41362390  tmpl 0x40e3fa24  ffffffff 00e00014 00400000 00000219
+C 0x13  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x23a0     0x20  RAM 0x413623a0  tmpl 0x40e3fa34  ffffffff 08000800 04000800 04000400
+C 0x14  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x23c0     0x20  RAM 0x413623c0  tmpl 0x40e3fa54  ffffffff 08000800 fa000800 fa000600
+C 0x15  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x23e0     0x20  RAM 0x413623e0  tmpl 0x40e3fa74  ffffffff 00800040 00400100 01000080
+C 0x16  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2400     0x20  RAM 0x41362400  tmpl 0x40e3fa94  ffffffff 25800224 02241800 18002580
+C 0x17  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2420    0x140  RAM 0x41362420  tmpl 0x40e3fab4  ffffffff 017e018b 016a0174 01660167
+C 0x18  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2560     0x10  RAM 0x41362560  tmpl 0x40e3fbf4  ffffffff 000a000a 0bb80005 00000000
+C 0x19  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2570     0x10  RAM 0x41362570  tmpl 0x40e3fc04  ffffffff 0000801a 00000000 00000000
+C 0x1a  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2580     0x20  RAM 0x41362580  tmpl 0x40e3fc14  ffffffff 02000200 ff800200 ff800080
+C 0x1b  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x25a0     0x10  RAM 0x413625a0  tmpl 0x40e3fc34  ffffffff 00000000 00000000 00000000
+C 0x1c  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x25b0     0x10  RAM 0x413625b0  tmpl 0x40e3fc44  ffffffff 00000000 00000000 00000000
+C 0x1d  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x25c0     0x10  RAM 0x413625c0  tmpl 0x40e3fc54  ffffffff 00000000 00000000 00000000
+C 0x1e  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x25d0     0x10  RAM 0x413625d0  tmpl 0x40e3fc64  ffffffff 00000000 00000000 00000000
+C 0x1f  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x25e0     0x50  RAM 0x413625e0  tmpl 0x40e3fc74  ffffffff 00000000 00000000 00000000
+C 0x20  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2630     0x10  RAM 0x41362630  tmpl 0x40e3fcc4  ffffffff 0000c4c4 00000000 00000000
+C 0x21  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2640     0x50  RAM 0x41362640  tmpl 0x40e3fcd4  ffffffff ffffffff ffffffff ffffffff
+C 0x22  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2690     0x50  RAM 0x41362690  tmpl 0x40e3fd24  ffffffff ffffffff ffffffff ffffffff
+C 0x23  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x26e0     0xd0  RAM 0x413626e0  tmpl 0x40e3fd74  ffffffff 00000000 00000000 00000000
+C 0x24  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x27b0     0xe0  RAM 0x413627b0  tmpl 0x40e3fe44  ffffffff 00000000 00000000 00000000
+C 0x25  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2890     0x10  RAM 0x41362890  tmpl 0x40e3ff24  ffffffff 00000000 00000000 00000000
+C 0x26  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x28a0     0x80  RAM 0x413628a0  tmpl 0x40e3ff34  ffffffff 01680174 00eb0168 00640064
+C 0x27  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2920     0x80  RAM 0x41362920  tmpl 0x40e3ffb4  ffffffff 04000400 00000400 00000000
+C 0x28  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x29a0     0x20  RAM 0x413629a0  tmpl 0x40e40034  ffffffff 00000000 03e80000 03e803e8
+C 0x29  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x29c0     0x20  RAM 0x413629c0  tmpl 0x40e40054  ffffffff 000003e8 00000000 000003e8
+C 0x2a  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x29e0     0x20  RAM 0x413629e0  tmpl 0x40e40074  ffffffff 08000800 04000800 04000400
+C 0x2b  CPU_CORE_ADJUST          0x112a    29  E:\CpuAdj.bin   +0x2a00     0xf0  RAM 0x41362a00  tmpl 0x40e40094  ffffffff 00000000 00000000 00000000
+J 0x00  MANUFACTURE_INFO         0x1102     1  E:\Manufact.bin +0x0000     0x20  RAM 0x410167f8  tmpl 0x40e88020  ffffffff 00000000 00000000 00000000
+J 0x01  HW_VERSION               0x1104     1  E:\HwVer.bin    +0x0000     0x20  RAM 0x410162f8  tmpl 0x40e7021c  ffffffff 00000000 00000000 00000000
+J 0x02  OPERATION_CHECK          0x1106     1  E:\OpeChk.bin   +0x0000     0x20  RAM 0x410176b8  tmpl 0x40e88040  ffffffff 00000000 00000000 00000000
+J 0x03  CAMERA_MODE              0x1108     1  B:\Mode.bin     +0x0000     0x80  RAM 0x41014750  tmpl 0x40e3d2d4  ffffffff ffffffff ffffffff ffffffff
+J 0x04  V_SUB_ADJUST             0x110a     1  E:\VSubAdj.bin  +0x0000     0x20  RAM 0x41019dd0  tmpl 0x40f64584  ffffffff 41400000 00000000 00000000
+J 0x05  CCD_PHASE_SHIFT          0x110c     1  E:\CcdPhase.bin +0x0000     0x40  RAM 0x410151b8  tmpl 0x40e3d494  ffffffff 00000000 00000000 00000000
+J 0x06  CCD_PULSE_SHIFT          0x11d6     1  E:\CcdPulse.bin +0x0000     0x40  RAM 0x410151f8  tmpl 0x40e3d4d4  ffffffff 00000000 00000000 00000000
+J 0x07  LCD_ADJUST               0x1110     1  E:\LcdAdj.bin   +0x0000     0x20  RAM 0x41016578  tmpl 0x40e88000  ffffffff 00000000 00000000 00000000
+J 0x08  CCD_GAIN                 0x1112     1  E:\CcdGain.bin  +0x0000     0x40  RAM 0x41014cb0  tmpl 0x40e3d454  ffffffff 20002000 20002000 20002000
+J 0x09  AWG_GAIN                 0x1114     1  E:\AwbGain.bin  +0x0000     0x80  RAM 0x41013950  tmpl 0x40e3cf94  ffffffff 20002990 5d2a2000 20002990
+J 0x0a  COLOR_CORRECT_GAIN       0x1116     1  E:\Color.bin    +0x0000    0x180  RAM 0x41015498  tmpl 0x40e3d514  ffffffff ff4a01bc ffeefffa ffe20130
+J 0x0b  SERIAL_NO                0x1118     1  E:\SerialNo.bin +0x0000     0x20  RAM 0x41014a30  tmpl 0x40eca5c4  ffffffff 00000000 00000000 00000000
+J 0x0c  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0000     0x20  RAM 0x41017058  tmpl 0x40e88060  ffffffff 00000000 00000000 00000000
+J 0x0d  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0020     0x20  RAM 0x41017078  tmpl 0x40e88080  ffffffff 00000000 00000000 00000000
+J 0x0e  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0040     0x20  RAM 0x41017098  tmpl 0x40e880a0  ffffffff 00000000 00000000 00000000
+J 0x0f  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0060     0x20  RAM 0x410170b8  tmpl 0x40e880c0  ffffffff 00000000 00000000 00000000
+J 0x10  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0080     0x20  RAM 0x410170d8  tmpl 0x40e880e0  ffffffff 00000000 00000000 00000000
+J 0x11  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x00a0     0x20  RAM 0x410170f8  tmpl 0x40e88100  ffffffff 00000000 00000000 00000000
+J 0x12  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x00c0     0x20  RAM 0x41017118  tmpl 0x40e88120  ffffffff 00000000 00000000 00000000
+J 0x13  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x00e0     0x20  RAM 0x41017138  tmpl 0x40e88140  ffffffff 00000000 00000000 00000000
+J 0x14  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0100     0x20  RAM 0x41017158  tmpl 0x40e88160  ffffffff 00000000 00000000 00000000
+J 0x15  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0120     0x20  RAM 0x41017178  tmpl 0x40e88180  ffffffff 00000000 00000000 00000000
+J 0x16  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0140     0x20  RAM 0x41017198  tmpl 0x40e881a0  ffffffff 00000000 00000000 00000000
+J 0x17  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0160     0x20  RAM 0x410171b8  tmpl 0x40e881c0  ffffffff 00000000 00000000 00000000
+J 0x18  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0180     0x20  RAM 0x410171d8  tmpl 0x40e881e0  ffffffff 00000000 00000000 00000000
+J 0x19  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x01a0     0x20  RAM 0x410171f8  tmpl 0x40e88200  ffffffff 00000000 00000000 00000000
+J 0x1a  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x01c0     0x20  RAM 0x41017218  tmpl 0x40e88220  ffffffff 00000000 00000000 00000000
+J 0x1b  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x01e0     0x20  RAM 0x41017238  tmpl 0x40e88240  ffffffff 00000000 00000000 00000000
+J 0x1c  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0200     0x20  RAM 0x41017258  tmpl 0x40e88260  ffffffff 00000000 00000000 00000000
+J 0x1d  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0220     0x20  RAM 0x41017278  tmpl 0x40e88280  ffffffff 00000000 00000000 00000000
+J 0x1e  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0240     0x20  RAM 0x41017298  tmpl 0x40e882a0  ffffffff 00000000 00000000 00000000
+J 0x1f  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0260     0x20  RAM 0x410172b8  tmpl 0x40e882c0  ffffffff 00000000 00000000 00000000
+J 0x20  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0280     0x20  RAM 0x410172d8  tmpl 0x40e882e0  ffffffff 00000000 00000000 00000000
+J 0x21  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x02a0     0x20  RAM 0x410172f8  tmpl 0x40e88300  ffffffff 00000000 00000000 00000000
+J 0x22  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x02c0     0x20  RAM 0x41017318  tmpl 0x40e88320  ffffffff 00000000 00000000 00000000
+J 0x23  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x02e0     0x20  RAM 0x41017338  tmpl 0x40e88340  ffffffff 00000000 00000000 00000000
+J 0x24  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0300     0x20  RAM 0x41017358  tmpl 0x40e88360  ffffffff 00000000 00000000 00000000
+J 0x25  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0320     0x20  RAM 0x41017378  tmpl 0x40e88380  ffffffff 00000000 00000000 00000000
+J 0x26  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0340     0x20  RAM 0x41017398  tmpl 0x40e883a0  ffffffff 00000000 00000000 00000000
+J 0x27  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0360     0x20  RAM 0x410173b8  tmpl 0x40e883c0  ffffffff 00000000 00000000 00000000
+J 0x28  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x0380     0x20  RAM 0x410173d8  tmpl 0x40e883e0  ffffffff 00000000 00000000 00000000
+J 0x29  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x03a0     0x20  RAM 0x410173f8  tmpl 0x40e88400  ffffffff 00000000 00000000 00000000
+J 0x2a  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x03c0     0x20  RAM 0x41017418  tmpl 0x40e88420  ffffffff 00000000 00000000 00000000
+J 0x2b  MANUFACTURE_PROCESS      0x111a     3  E:\ManuProc.bin +0x03e0     0x20  RAM 0x41017438  tmpl 0x40e88440  ffffffff 00000000 00000000 00000000
+J 0x2c  VIDEO_AMP                0x111e     1  E:\VideoAmp.bin +0x0000     0x20  RAM 0x4101805c  tmpl 0x40f64564  ffffffff 03928024 00768014 00007fff
+J 0x2d  CAMERA_BARCODE           0x1120     1  E:\Barcode.bin  +0x0000     0x40  RAM 0x410144b0  tmpl 0x40e3d014  ffffffff 00000000 00000000 00000000
+J 0x2e  V_SHADING_CORRECT        0x131a     5  E:\VShading.bin +0x0000    0x880  RAM 0x41018528  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x2f  WIRELESS_LAN             0x1126     1  E:\WLan.bin     +0x0000     0x20  RAM 0x4101a050  tmpl 0x40f64664  ffffffff 00000001 00000000 00000000
+J 0x30  AUDIO                    0x1128     1  E:\Audio.bin    +0x0000     0x20  RAM 0x4101a2d0  tmpl 0x40e3cf74  ffffffff 00400040 00000000 00000000
+J 0x38  (null item: every method returns 0/1, no data)
+J 0x39  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0000     0x20  RAM 0x41013fd0  tmpl 0x40e3d054  ffffffff 00000000 00000000 00000000
+J 0x3a  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0020     0x20  RAM 0x41013ff0  tmpl 0x40e3d074  ffffffff 00000000 00000000 00000000
+J 0x3b  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0040     0x20  RAM 0x41014010  tmpl 0x40e3d094  ffffffff 00000000 00000000 00000000
+J 0x3c  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0060     0x20  RAM 0x41014030  tmpl 0x40e3d0b4  ffffffff 00000000 00000000 00000000
+J 0x3d  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0080     0x20  RAM 0x41014050  tmpl 0x40e3d0d4  ffffffff 00000000 00000000 00000000
+J 0x3e  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x00a0     0x20  RAM 0x41014070  tmpl 0x40e3d0f4  ffffffff 00000000 00000000 00000000
+J 0x3f  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x00c0     0x20  RAM 0x41014090  tmpl 0x40e3d114  ffffffff 00000000 00000000 00000000
+J 0x40  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x00e0     0x20  RAM 0x410140b0  tmpl 0x40e3d134  ffffffff 00000000 00000000 00000000
+J 0x41  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0100     0x20  RAM 0x410140d0  tmpl 0x40e3d154  ffffffff 00000000 00000000 00000000
+J 0x42  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0120     0x20  RAM 0x410140f0  tmpl 0x40e3d174  ffffffff 00000000 00000000 00000000
+J 0x43  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0140     0x20  RAM 0x41014110  tmpl 0x40e3d194  ffffffff 00000000 00000000 00000000
+J 0x44  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0160     0x20  RAM 0x41014130  tmpl 0x40e3d1b4  ffffffff 00000000 00000000 00000000
+J 0x45  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0180     0x20  RAM 0x41014150  tmpl 0x40e3d1d4  ffffffff 00000000 00000000 00000000
+J 0x46  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x01a0     0x20  RAM 0x41014170  tmpl 0x40e3d1f4  ffffffff 00000000 00000000 00000000
+J 0x47  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x01c0     0x20  RAM 0x41014190  tmpl 0x40e3d214  ffffffff 00000000 00000000 00000000
+J 0x48  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x01e0     0x20  RAM 0x410141b0  tmpl 0x40e3d234  ffffffff 00000000 00000000 00000000
+J 0x49  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0200     0x20  RAM 0x410141d0  tmpl 0x40e3d254  ffffffff 00000000 00000000 00000000
+J 0x4a  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0220     0x20  RAM 0x410141f0  tmpl 0x40e3d274  ffffffff 00000000 00000000 00000000
+J 0x4b  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0240     0x20  RAM 0x41014210  tmpl 0x40e3d294  ffffffff 00000000 00000000 00000000
+J 0x4c  BLOCK_CONTROL            0x1122     3  E:\BlockCtl.bin +0x0260     0x20  RAM 0x41014230  tmpl 0x40e3d2b4  ffffffff 00000000 00000000 00000000
+J 0x4d  AE_SENSOR                0x114e     5  E:\AeSensor.bin +0x0000     0x20  RAM 0x41013110  tmpl 0x40e3c994  ffffffff 20002000 20002000 00000000
+J 0x4e  AE_SENSOR                0x114e     5  E:\AeSensor.bin +0x0020     0x20  RAM 0x41013130  tmpl 0x40e3c9b4  ffffffff 0000186a 00000000 00000000
+J 0x4f  AE_SENSOR                0x114e     5  E:\AeSensor.bin +0x0040     0x20  RAM 0x41013150  tmpl 0x40e3c9d4  ffffffff 20002000 20002000 00000000
+J 0x50  AE_SENSOR                0x114e     5  E:\AeSensor.bin +0x0060     0x20  RAM 0x41013170  tmpl 0x40e3c9f4  ffffffff 00000000 00000000 00000000
+J 0x51  AE_SENSOR                0x114e     5  E:\AeSensor.bin +0x0080     0x20  RAM 0x41013190  tmpl 0x40e3ca14  ffffffff 00000000 000007fd 00000000
+J 0x52  AE_SENSOR                0x114e     5  E:\AeSensor.bin +0x00a0    0x160  RAM 0x410131b0  tmpl 0x40e3ca34  ffffffff cdcdcdcd cdcdcdcd cdcdcdcd
+J 0x53  AE_SENSOR                0x114e     5  E:\AeSensor.bin +0x0200    0x2a0  RAM 0x41013310  tmpl 0x40e3cb94  ffffffff 80808080 80808080 80808080
+J 0x54  AE_SENSOR                0x114e     5  E:\AeSensor.bin +0x04a0    0x100  RAM 0x410135b0  tmpl 0x40e3ce34  ffffffff 00000000 00000000 00000000
+J 0x55  AE_SENSOR                0x114e     5  E:\AeSensor.bin +0x05a0     0x40  RAM 0x410136b0  tmpl 0x40e3cf34  ffffffff 00000000 00000000 00000000
+J 0x56  ACT_OB_ADJUST            0x133a     1  E:\ActOb.bin    +0x0000     0x40  RAM 0x410e7108  tmpl 0x40eca544  ffffffff 00000000 00000000 00000000
+J 0x57  ADJUST_GENERAL           0x1100     1  E:\Adjust.bin   +0x0000     0x10  RAM 0x41012d10  tmpl 0x40e3c984  ffffffff 00000000 00000000 00000000
+J 0x58  SENSOR_BUMP_LEVEL        0x1154     5  E:\BmpLevel.bin +0x0000    0x100  RAM 0x4101a550  tmpl 0x40eca404  ffffffff 00000000 00000000 00000000
+J 0x5b  SENSOR_BLACK_DUMMY       0x115a     1  E:\SenBlDmy.bin +0x0000     0x40  RAM 0x4101a8b0  tmpl 0x40eca3c4  ffffffff 00000000 00000000 00000000
+J 0x5d  V_SHADING_CORRECT2       0x1324     5  E:\VShadin2.bin +0x0000    0x880  RAM 0x41018da8  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x5e  H_SHADING_CORRECT        0x132e     1  E:\HShading.bin +0x0000     0x40  RAM 0x41019af0  tmpl 0x40e8023c  ffffffff 00000000 00000000 00000000
+J 0x5f  H_SHADING_CORRECT2       0x1330     1  E:\HShadin2.bin +0x0000     0x40  RAM 0x41019b30  tmpl 0x40e8027c  ffffffff 00000000 00000000 00000000
+J 0x60  DARK_CURRENT             0x115c     1  E:\DarkCurr.bin +0x0000     0x40  RAM 0x410e7148  tmpl 0x40eca584  ffffffff 00000000 00000247 0000018a
+J 0x61  SENSOR_BLACK_BASE        0x115e     1  E:\SenBlBas.bin +0x0000     0x80  RAM 0x4101ab50  tmpl 0x40eca344  ffffffff 00000000 00000000 00000000
+J 0x62  PLANE1                   0x4300  1920  E:\Plane1.bin   +0x0000  0xf0000  RAM 0x41400000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x63  PLANE2                   0x4b00  1920  E:\Plane2.bin   +0x0000  0xf0000  RAM 0x414f0000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x64  PLANE3                   0x5300  1920  E:\Plane3.bin   +0x0000  0xf0000  RAM 0x415e0000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x65  PLANE4                   0x5b00  1920  E:\Plane4.bin   +0x0000  0xf0000  RAM 0x416d0000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x66  PLANE5                   0x6300  1920  E:\Plane5.bin   +0x0000  0xf0000  RAM 0x417c0000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x67  PLANE6                   0x6b00  1920  E:\Plane6.bin   +0x0000  0xf0000  RAM 0x418b0000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x68  PLANE7                   0x7300  1920  E:\Plane7.bin   +0x0000  0xf0000  RAM 0x419a0000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x69  PLANE8                   0x7b00  1920  E:\Plane8.bin   +0x0000  0xf0000  RAM 0x41a90000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x6a  PLANE9                   0x8300  1920  E:\Plane9.bin   +0x0000  0xf0000  RAM 0x41b80000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x6b  SENSOR_INFO              0x1338     1  E:\SenInfo.bin  +0x0000     0x40  RAM 0x410e70c8  tmpl 0x40eca504  ffffffff 00000000 00000000 0000023a
+J 0x6c  HW_DEFECT_1              0x1600   128  E:\Hw1Pixl.bin  +0x0000  0x10000  RAM 0x410d3880  tmpl 0x40e7023c  (the file first, then this ROM copy) ffffffff 3ffc0000 00000000 00000000
+J 0x6d  HW_DEFECT_2              0x1700   128  E:\Hw2Pixl.bin  +0x0000  0x10000  RAM 0x410a3880  tmpl 0x40e4021c  (the file first, then this ROM copy) ffffffff 3ffc0000 00000000 00000000
+J 0x6e  HW_DEFECT_3              0x1800   128  E:\Hw3Pixl.bin  +0x0000  0x10000  RAM 0x410b3880  tmpl 0x40e5021c  (the file first, then this ROM copy) ffffffff 3ffc0000 00000000 00000000
+J 0x6f  HW_DEFECT_4              0x1900   128  E:\Hw4Pixl.bin  +0x0000  0x10000  RAM 0x410c3880  tmpl 0x40e6021c  (the file first, then this ROM copy) ffffffff 3ffc0000 00000000 00000000
+J 0x70  SW_SERIAL_DEFECT         0x1342    16  E:\SwSerial.bin +0x0000   0x2000  RAM 0x41187188  tmpl 0x40eca5e4  (the file first, then this ROM copy) ffffffff 07fc0000 00000000 00000000
+J 0x71  SW_DEFECT_1              0x1300    24  E:\Sw1Pixl.bin  +0x0000   0x3000  RAM 0x410e3888  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x72  SW_DEFECT_2              0x133c     5  E:\Sw2Pixl.bin  +0x0000    0x840  RAM 0x410e6888  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x73  SW_DEFECT_3              0x1a00   128  E:\Sw3Pixl.bin  +0x0000  0x10000  RAM 0x41117188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x74  SW_DEFECT_4              0x1b00   128  E:\Sw4Pixl.bin  +0x0000  0x10000  RAM 0x41127188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x75  SW_DEFECT_5              0x1c00   128  E:\Sw5Pixl.bin  +0x0000  0x10000  RAM 0x41137188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x76  SW_DEFECT_6              0x1d00   128  E:\Sw6Pixl.bin  +0x0000  0x10000  RAM 0x41147188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x77  SW_DEFECT_7              0x1e00   128  E:\Sw7Pixl.bin  +0x0000  0x10000  RAM 0x41157188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x78  SW_DEFECT_8              0x1f00   128  E:\Sw8Pixl.bin  +0x0000  0x10000  RAM 0x41167188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x79  SW_DEFECT_9              0x2000   128  E:\Sw9Pixl.bin  +0x0000  0x10000  RAM 0x41177188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x7a  SW_DEFECT_10             0x2100   128  E:\Sw10Pixl.bin +0x0000  0x10000  RAM 0x410e7188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x7b  SW_DEFECT_11             0x2200   128  E:\Sw11Pixl.bin +0x0000  0x10000  RAM 0x410f7188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x7c  SW_DEFECT_12             0x2300   128  E:\Sw12Pixl.bin +0x0000  0x10000  RAM 0x41107188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x7d  SW_DEFECT_13             0x2400   128  E:\Sw13Pixl.bin +0x0000  0x10000  RAM 0x41189188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x7e  SW_DEFECT_14             0x2500   128  E:\Sw14Pixl.bin +0x0000  0x10000  RAM 0x41199188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x7f  SW_DEFECT_15             0x2600   128  E:\Sw15Pixl.bin +0x0000  0x10000  RAM 0x411a9188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x80  SW_DEFECT_16             0x2700   128  E:\Sw16Pixl.bin +0x0000  0x10000  RAM 0x411b9188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x81  SW_DEFECT_17             0x2800   128  E:\Sw17Pixl.bin +0x0000  0x10000  RAM 0x411c9188  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)
+J 0x82  SW_DEFECT_EX             0x8b00 23438  E:\SwExpixl.bin +0x0000 0xb71b08  RAM 0x41d00000  tmpl -  (no ROM copy: SetDefault zero-fills, word 0 = 0xffffffff)

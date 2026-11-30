@@ -664,7 +664,7 @@ Model ([`sensor.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pe
 - The AFE frames land in a register file. The VSYNC runs on its own 67 ms clock from the AFE's first register on (`ponytail:` the board's VD period).
 - PWCH0-5 with TRG bit 0 still set end again at every VD frame end after their first (100 ms) end, as PWCH6 does in live view. In stills the firmware stops the unit right after its end, and in live view PWCH0/1 are stopped, so neither changes.
 - At each frame end the free-running pair gets the metering image: sample = 64 + light x 4 x exposure x `PENTAX_AES_K`, light = the 12-bit black-free RGGB of the `sensor-raw` picture area (cells of a 69 x image-lines/2 grid), as shot at `sensor-raw-exposure` and times 2^`scene-ev`, laid out rotated as the firmware reads it. The first tenth of the lines (the dark rows) and columns 138 and up are black. Exposure = integration (inverted from the registers with the firmware's tables) x readout-mode factor x CDS step x 10^(code x 0.0342 / 20), from the registers latched when the firmware re-arms PWCH0, right after its batch.
-- Fitted, `ponytail:` calibration knobs: readout modes m 0-2 are worth 2.07, 5.38 and 8.44 times, not the firmware's 1, 4 and 8, so that every mode converges to the same brightness. The firmware's per-mode factor is not traced; `E:\AeSensor.bin`, its AE-sensor calibration, is not on the A: drive. `PENTAX_AES_K` = 0.066 makes P at `scene-ev` 0 meter the as-shot EV.
+- Fitted, `ponytail:` calibration knobs: readout modes m 0-2 are worth 2.07, 5.38 and 8.44 times, not the firmware's 1, 4 and 8, so that every mode converges to the same brightness. The per-mode factors are the firmware's ROM table (0x40A4B390), not factory data: no item of the AE_SENSOR record (`E:\AeSensor.bin`) depends on the readout mode (see [What the adjust data covers](#what-the-adjust-data-covers-and-whether-defaults-are-adequate)). `PENTAX_AES_K` = 0.066 makes P at `scene-ev` 0 meter the as-shot EV.
 - INF: the register meanings above (from the firmware's arithmetic, not from a datasheet), CFA R G / G B, 14 bits (the trims clip at 0x3FFF), black 64, the latch point.
 
 Three bugs kept the metering at its clip limits before (fixed): frames taller than 256 lines were skipped, so the bright modes' buffers kept stale data; the dark rows held picture, so types 0-2 zeroed every cell and the firmware crept its exposure down about 2% a cycle instead of metering; and the board's VD could fall inside a register batch, mixing two frames' settings.
@@ -972,36 +972,21 @@ Verified results: [E000 (K-1 II)](#e000-k-1-ii); KP in [Boot and screens (KP)](#
 
 ### What the adjust data covers (and whether defaults are adequate)
 
-Partition 0 holds 74 items. With the image, 73 of
-them are still blank. The firmware uses its built-in defaults for them, as it does today (F):
+Partition 0 holds the factory adjust records: 74 on the K-1 II, 64 on the KP (FACT; the record and item tables, their formats and readers: [ARCHITECTURE.md, Factory adjust records](../firmware/ARCHITECTURE.md#factory-adjust-records)). With [`mknand.py`](mknand.py)'s image only ADJUST_GENERAL is adjusted. For every other item the firmware loads its ROM template (or a zero fill), whose word 0 is 0xFFFFFFFF, "not adjusted" (FACT, FUN_406718A0).
 
-| Group | Items | Effect of the defaults |
-|---|---|---|
-| Pixel defect maps | HW_DEFECT_1-4, SW_DEFECT_1-17, SW_SERIAL_DEFECT | Built-in default map at 0x40E34534; console prints `Default HWn defect is error` and `NOT ADJUSTED ... DEFECT PIXEL DATA` |
-| Sensor black level and dark current | SENSOR_BLACK_BASE, SENSOR_BLACK_DUMMY, DARK_CURRENT, ACT_OB_ADJUST | Defaults (KP prints `NOT ADJUST BLACK BASE OFFSET`) |
-| Shading | V_SHADING_CORRECT | Defaults |
-| Gains and colour | CCD_GAIN, AWG_GAIN (white balance), COLOR_CORRECT_GAIN | Defaults |
-| AE sensor | AE_SENSOR | Defaults |
-| AF sensor calibration | SENSOR_SPOT, SENSOR_LEFT, ... (7 x 2246 sectors) | Defaults |
-| Identity and factory state | SERIAL_NO, CAMERA_BARCODE, MANUFACTURE_INFO, MANUFACTURE_PROCESS, OPERATION_CHECK, HW_VERSION, CAMERA_MODE, SPECIAL_FEATURE_FLAG_1-16, BLOCK_CONTROL, CPU_CORE_ADJUST, TEST_ADJUST | Defaults |
-| LCD, audio, WLAN | LCD_ADJUST, AUDIO, WIRELESS_LAN, VIDEO_AMP | Defaults |
+What the blank records do (FACT unless marked):
+- **Most readers traced check the magic and, unadjusted, use their own built-in values**, not the template: the AE sensor's CDS gains (0x2000), ISO base (0x1A1A), colour (7000, 0x2000, 0x2000, 23000), position (0), BV shading table (ROM 0x40A4E73D), MV5 and ActOb tables (zeros); the black base offset (0x92E / 0x834 / -0x244 / -0x15E, console `NOT ADJUST BLACK BASE OFFSET` at each capture) and the black dummy (0xFA000); the hardware and software defect maps (not adjusted: no defect correction, `Default HWn defect is error`, `NOT ADJUSTED ... DEFECT PIXEL DATA`). The KP's LV ISO400 gain (CCD_GAIN) stays off with `[LVS3A] Live View ISO400 Gain Unadjusted!`. Those values are the firmware's own design values; the console lines are only warnings.
+- **Some readers use the template as data**: the LV-start white balance (AWG_GAIN, 0x2990 / 0x2000 / 0x2000 / 0x5D2A), and AF: image A copies CPU-core items 4-0x2D into AfAdjustData, where the per-pixel gain table is 0xFF and the dark table 0 for every pixel, the per-row factors 0x100 and the offsets 0. INF: uniform tables are what the board's ideal AF line sensor needs; they are not what keeps AF-S from settling (see [Autofocus](#autofocus-af1-in-progress)).
+- **The AE sensor's per-mode factor is not adjust data.** No AE_SENSOR item depends on the readout mode; the factors 1 / 4 / 8 / 40 are a ROM table (0x40A4B390). So the board's fitted 2.07 / 5.38 / 8.44 (see [AE metering sensor (K-1 II)](#ae-metering-sensor-k-1-ii)) cannot come from a record, and they stay.
 
-I: neutral defaults are adequate for the screens, menus and the host-scene path, and AF/AE are not
-modelled. With `sensor-raw` the board's B2Y model develops a real raw frame, but it reads only the
-registers and tables the firmware programs, so these defaults reach it only through those values
-(e.g. the black level and WB gains); whether they explain the remaining gap to the camera's
-own JPEG (about 0.5 EV on the K-1 II, 1.5-2 EV on the KP) is not checked.
+Measured (K-1 II, colour bars, P, half-press; an experimental image, not the launcher's): an AE_SENSOR record holding the firmware's own templates marked adjusted moves the reading from 1/400 F9.0 ISO 200 (EV 14.0 at ISO 100) to 1/400 F8.0 ISO 100 (EV 14.6), +0.66 EV, because the templates are not the built-in values (ISO base 0x186A against 0x1A1A, a flat BV table against the ROM one). So "the template, marked adjusted" is not neutral, and copying a camera's records is not an option (no camera's data goes into the project).
 
-They would matter more once AE/AWB/AF run on modelled sensor data. Each group
-would then need values that are neutral by the firmware's own definition, not copied from a camera:
-- for the defect maps: an empty list, in the format of the built-in default;
-- for the gains: unity, in the firmware's fixed-point format;
-- for the black level: a value that matches the mock sensor's black level.
+So [`mknand.py`](mknand.py) still writes only ADJUST_GENERAL (FACT for the readers above; INF that no other record is needed for what the board models). The launcher's NAND image (`$PENTAX_CACHE/<body>/nand.img`, default `~/.cache/pentax-rom/k1/` or `kp/`) is unchanged by this and does not need to be made again; to reset a body's settings, delete that file and the launcher makes a fresh one.
 
 What is still to work out:
-- the format of each record (only ADJUST_GENERAL is understood);
+- the field-level format of the records not listed above (manufacturing, block control, LCD, shading, the K-1 II SENSOR_* maps, the KP PLANE maps);
 - what word 1 of ADJUST_GENERAL means;
-- whether the "Default ... is error" / "NOT ADJUSTED" paths change behaviour beyond the warning.
+- whether the built-in black level and white balance explain the remaining gap between the board's development and the camera's own JPEG (about 0.5 EV on the K-1 II, 1.5-2 EV on the KP).
 
 ### What the board models
 
@@ -1128,8 +1113,8 @@ Most important first; body-specific ones are in [Open problems (K-1 II)](#open-p
    [`prime-iv/emulator/mknand.py`](mknand.py)'s image, partition 0 ("drive J": user data, camera log, WiFi, adjust
    items, trial info) reads back and `E000` is gone. Still missing: B: and E: (partitions 2 and 3,
    FAT) stay unmapped, so file reads there fail as before ("Read File error", the backup files);
-   73 of the 74 adjust items are blank and fall back to firmware defaults (defect maps, AF-sensor
-   and AE calibration, gains: see "What the adjust data covers"); writes go back to the image file at once (see NAND); the camera writes its settings when it is switched off (Q).
+   the other 73 factory adjust records are blank, and the firmware uses its built-in values for them
+   (defect maps, black level, AE-sensor and AF calibration, gains: see "What the adjust data covers"); writes go back to the image file at once (see NAND); the camera writes its settings when it is switched off (Q).
 3. **PPU (accelerator chip)** over MFS ch4 SPI plus HDMAC 0x2C030000: every frame is answered with zeros (no timeouts), the 0xDA handshake interrupt is not raised, and no PPU register reads back. It carries the sensor input (LVDS/MIPI); the picture is injected after it.
 4. **Other peripherals:** the M100 AF sensor (reported absent, so MF only; `af=1` models its link, readout and the AF motor, but AF-S does not focus yet, see [Autofocus](#autofocus-af1-in-progress)), the lens (an A lens; `af=1` gives a K-AF lens ROM), GPS.
 5. **Sub-MCU:** B's commands 0x01/0x02/0x05/0x06 (multi-segment) get no reply. Byte-mode CpuCom (block size 1) is not modelled.
