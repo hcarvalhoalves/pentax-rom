@@ -122,7 +122,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Fix the live-view freeze (aperture-ack race)
 - [x] Fix the ISO 3200+ still hang
 - [x] Viewfinder stills in P mode (the release waited for the AE sensor's metering)
-- [ ] Image A's own release sequence (its 0x71 reply)
+- [x] Image A's own release sequence (its 0x71 reply): A ends it itself on the drive task's phase 6 and 0x71 / 0 (which `k1hle` plays), clears the flag and replies 0x71, so the tick hook that hid the flag is gone; three stills, playback and back give the same GUI modes as with it (af=0), and AF runs after a still (af=1)
 - [ ] Release gate, mirror, exposure and ShootingInformation as device models instead of plugin jobs
 - [ ] LCD switch-off after a shot (event 0x3F7's source; not A's `WaitNormalAdEnd`, not the AE sensor)
 - [x] Live view at 15 passes a second, no `FRAME DROP` every pass (B2Y busy window; it was 7/s on both bodies)
