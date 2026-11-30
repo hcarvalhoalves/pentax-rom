@@ -9,6 +9,7 @@
 #   QEMU          qemu-system-arm with the pentax-k1ii / pentax-kp machines
 #   PLUGIN        the k1hle plugin
 #   DISPLAY_OPT   QEMU display options
+#   ICOUNT        the clock: off, on or -icount options (see launch.sh)
 # Decompresses the firmware, picks the body, prepares the DNG as the sensor,
 # makes the NAND and SD images, and execs QEMU.
 set -e
@@ -60,7 +61,10 @@ mkdir -p "$B"
 [ -f "$B/nand.img" ] || python3 -I "$R/emulator/mknand.py" "$B/nand.img" >/dev/null
 [ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 ${DNG:+"$DNG"} >/dev/null
 
+# the clock: host time, or instructions counted (-icount; see launch.sh)
+case ${ICOUNT:-off} in off) IC= ;; on) IC="-icount shift=3,align=on" ;; *) IC="-icount $ICOUNT" ;; esac
+
 echo "launch: $NAME, sensor $DESC; console: $B/console.txt"
-exec "$QEMU" -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_OPTS}" \
+exec "$QEMU" $IC -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_OPTS}" \
     -bios "$F/plain.bin" $DISPLAY_OPT -monitor none -serial file:"$B/console.txt" \
     -plugin "$PLUGIN,model=$BODY,dir=$F/drives" -drive if=sd,format=raw,file="$B/sd.img"

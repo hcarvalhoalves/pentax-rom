@@ -19,6 +19,11 @@
 #      DISPLAY_OPT  display (default: -display cocoa on macOS, -vnc :0 elsewhere)
 #      PENTAX_CACHE  cache directory
 #      MACHINE_OPTS  extra machine options, e.g. af=1,scene-ev=2
+#      ICOUNT  the clock: off (default) host time, both cores in parallel
+#              threads; on = -icount shift=3,align=on: 8 ns of virtual time per
+#              guest instruction, held to the host clock's pace (about 0.85-0.9
+#              of it here); any other value goes to -icount as is, e.g.
+#              shift=3,sleep=off for runs that repeat exactly
 set -e
 [ $# -eq 1 ] || [ $# -eq 2 ] || { sed -n '2,6p' "$0"; exit 2; }
 for f in "$@"; do [ -f "$f" ] || { echo "launch: $f: no such file"; exit 1; }; done
