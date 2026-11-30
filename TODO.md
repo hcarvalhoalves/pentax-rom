@@ -137,7 +137,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Check whether the KP uses the same high-ISO NR engines: yes, statically (same drivers, registers, masks, GIC 0x43 / 0x4F ISRs and events; the board's model is body-agnostic, so a KP ISO 3200+ still will find them). Not run: the emulated KP cannot reach a high ISO ([KP high-ISO NR](prime-iv/emulator/EMULATION.md#kp-high-iso-nr))
 - [ ] KP: a way to set the ISO (neither e-dial in Sv, nor Up, changes it; P runs at the fixed ISO 100), then one ISO 3200+ still to confirm the NR engines at run time
 - [x] Movie (`sw_movie` on V): movie live view and recording (common items above)
-- [ ] `Fx1 Check` shows a green background instead of the check picture
+- [x] `Fx1 Check` shows a green background instead of the check picture: fixed by the still development. Check takes a check exposure and develops it with the setting under the cursor; the screen now shows the DNG's scene, or the colour bars without one ([Buttons (KP)](prime-iv/emulator/EMULATION.md#buttons-kp))
 - [ ] Shots-remaining line on the status screen with a card
 - [ ] Menus in English although the Japanese language files are loaded
 - [ ] What `sw_afmdsel` (F) and `sw_flpop` (X) do
