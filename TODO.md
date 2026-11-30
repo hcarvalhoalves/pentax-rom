@@ -138,7 +138,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] KP: a way to set the ISO (neither e-dial in Sv, nor Up, changes it; P runs at the fixed ISO 100), then one ISO 3200+ still to confirm the NR engines at run time
 - [x] Movie (`sw_movie` on V): movie live view and recording (common items above)
 - [x] `Fx1 Check` shows a green background instead of the check picture: fixed by the still development. Check takes a check exposure and develops it with the setting under the cursor; the screen now shows the DNG's scene, or the colour bars without one ([Buttons (KP)](prime-iv/emulator/EMULATION.md#buttons-kp))
-- [ ] Shots-remaining line on the status screen with a card
+- [x] Shots-remaining line on the status screen with a card: shown since the launcher's NAND clears `E000` (inferred: its warning took the bottom row); with the launcher's empty card it reads `JPEG [card] 16` ([Boot and screens (KP)](prime-iv/emulator/EMULATION.md#boot-and-screens-kp))
 - [ ] Menus in English although the Japanese language files are loaded
 - [ ] What `sw_afmdsel` (F) and `sw_flpop` (X) do
 - [ ] Keys for USER3-5 on the mode dial

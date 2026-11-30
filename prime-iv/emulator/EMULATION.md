@@ -23,7 +23,7 @@ What runs today on each body. Evidence and numbers are in each body's section; t
 | Area | K-1 Mark II 2.51 (`pentax-k1ii`) | KP 1.31 (`pentax-kp`) |
 |---|---|---|
 | Boot, both cores and their RTOS | done; `StartupMode : Normal` with `k1hle`, `New Mode Id 1` at about 0.37 s | done; `StartupMode : Normal`, `New Mode Id 259`, `New Mode Id 1` at about 0.4 s |
-| Status screen (rear LCD) | done | done; with a card the `JPEG / shots remaining` line is missing |
+| Status screen (rear LCD) | done | done |
 | Menus | done (mode 81, background, sub-menus) | done (mode 74, tabs, sub-menus) |
 | Buttons and dials | done (keys, e-dials, mode dial, still/movie lever) | done (keys, e-dials, mode, function and setting dials, `sw_movie`) |
 | SD card | mounted (slot 1), writable | mounted (slot 1), writable |
@@ -1456,7 +1456,7 @@ The KP runs on the same core and plugin: its machine `pentax-kp` differs from `p
 ### Boot and screens (KP)
 
 **Verified** (QMP screendumps, `-display none`):
-- `StartupMode : Normal`, `New Mode Id 259`, `New Mode Id 1` at about 0.4 s, then the status screen: M mode, 1/125, F8.0, ISO 100, the EV scale, the smart-function wheel (ISO, flash, drive, AWB), MF, DC IN and the `E000` warning, as on the K-1 II. With a card the K-1 II's `JPEG / shots remaining` line is missing (open).
+- `StartupMode : Normal`, `New Mode Id 259`, `New Mode Id 1` at about 0.4 s, then the status screen: M mode, 1/125, F8.0, ISO 100, the EV scale, the smart-function wheel (ISO, flash, drive, AWB), MF, DC IN and the `E000` warning, as on the K-1 II. With the launcher's NAND (no `E000`) and its empty 256 MB card the bottom row reads `JPEG [card] 16` (shots remaining), as on the K-1 II; inferred, not traced: without the NAND the `E000` warning takes that row (checked through `launch.sh`, KP 1.31).
 - No shutdown: `k1hle` skips the KP's auto power off request (cause 1) as on the K-1 II, and the camera still answers keys past firmware time 120 s; `PH ON->OFF` at about 11 s is A's metering timer, which only stops A's `Temperature` log.
 - MENU opens mode 74 (`Custom Image`, `AF with Viewfinder`, `AF with Live View`, ... over `Menu.jpg`), Down moves the highlight, INFO opens the control panel (shots remaining 13 with the card, date 01/01/2017), and P shows the DNG on the card with its info overlay, as on the K-1 II.
 
@@ -1607,6 +1607,5 @@ Firmware behaviour, not a board gap. About 2 s after the status screen comes bac
 - `Frame Drop by Process` once or twice at LV start (every pass before the B2Y timing fix, see [Performance](#performance)).
 - USER3-5 on the mode dial have no key.
 - `sw_afmdsel` (F) and `sw_flpop` (X) set their bitmap bits, but nothing visible changed at the status screen, and F held while turning the front dial changed nothing either. What they do is unknown.
-- With a card, the status screen lacks the K-1 II's `JPEG / shots remaining` line. In one run without a card, `JPEG -----` appeared after Backspace (Fx2) redrew the panel. Not investigated.
 - The SRIC is not modelled: `KB581s.bin` is served and the result is forced OK, as on the K-1 II.
 - The KP opens the A: language files `LE_JP.bin` / `RT_JP.bin`, yet the menus draw in English.
