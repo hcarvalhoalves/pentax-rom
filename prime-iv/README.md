@@ -91,7 +91,7 @@ Prepare a body's firmware (K-1 II update file `fwdc240b.bin`, KP `fwdc232b.bin`)
 ```sh
 python3 prime-iv/firmware/pdecomp.py fwdc240b.bin k1ii_plain.bin     # flat firmware image
 python3 prime-iv/firmware/respkg.py fwdc240b.bin k1ii_drives          # A: drive files for the plugin (-> k1ii_drives/A/...)
-python3 prime-iv/emulator/mknand.py k1ii_nand.img                     # optional: internal flash (clears E000)
+python3 prime-iv/emulator/mknand.py k1ii_nand.img k1ii_drives         # optional: internal flash (clears E000; B:, E: drives)
 ```
 
 Run it with the LCD in a window:

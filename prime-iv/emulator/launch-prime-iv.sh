@@ -58,7 +58,7 @@ fi
 # ---- per-body state: NAND (settings) and SD card -------------------------
 B=$C/$BODY
 mkdir -p "$B"
-[ -f "$B/nand.img" ] || python3 -I "$R/emulator/mknand.py" "$B/nand.img" >/dev/null
+[ -f "$B/nand.img" ] || python3 -I "$R/emulator/mknand.py" "$B/nand.img" "$F/drives" >/dev/null
 [ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 ${DNG:+"$DNG"} >/dev/null
 
 # the clock: host time, or instructions counted (-icount; see launch.sh)

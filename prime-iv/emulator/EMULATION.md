@@ -260,7 +260,7 @@ Each machine takes the same properties (`-M pentax-k1ii,PROP=VALUE` or `-M penta
   The KP DNGs looked at store black 64-512, rising with ISO, so take an ISO 200 one with black 64: the board's development subtracts the black the firmware programs, 64. [`launch.sh`](../../launch.sh) makes the file from its DNG argument; by hand, from one of the body's own DNGs (W x H as above): `dcraw -E -4 -t 0 -c X.DNG | python3 -c "import sys,numpy as n; W,H=6112,4060; d=sys.stdin.buffer.read(); n.frombuffer(d[-W*H*2:],'>u2').astype('<u2').tofile('X.raw')"` (dcraw writes a big-endian PGM of the untouched frame; checked equal to a pure-Python decode of the DNG strip). RAW codec starts self-clear (see the 0x200E0000 row), and the IZA format-0 resize (the capture thumbnail job) writes Y and CbCr (see Thumbnail). Each capture unit ends 100 ms after its own start (see the 0x20044900 row). The still readout puts the frame in guest memory, the RAW codec encodes it, so RAW (PEF and DNG) captures carry real raw data, and the board's B2Y model develops it with the registers and tables the firmware programmed: the JPEG (main, preview, thumbnail), the instant review, the PEF/DNG previews and the WB / Custom Image screens' backgrounds are the firmware's own development, so Custom Image, white balance and D-Range settings change them (see Capture). Live view is developed from the same frame (see Live view development).
 - `scene-ev=EV` (default 0, -12..12) scales the scene's brightness by 2^EV for the live-view picture developed from `sensor-raw` and for the AE/AWB statistics (see AE/AWB statistics). It can be changed while the camera runs: `python3 prime-iv/emulator/qmp.py qmp.sock qom-set '{"path": "/machine", "property": "scene-ev", "value": "2"}'`. It is the light on the scene: the LV picture and statistics are also scaled by the exposure the firmware programs (see [Exposure](#exposure)), so in P LV AE brings the picture back. The still readout is scaled by it too, through the still's k (see Exposure).
 - **`sensor-raw-exposure=T:ISO[:F]`** (default `1/125:100:8`) is the `sensor-raw` frame's own exposure, its DNG's ExposureTime, ISO and FNumber (`exiftool -ExposureTime -ISO -FNumber X.DNG`; `1/160:400:8` for IMK12675, `1/2000:200:6.3` for IKP13537). The frame is scaled by the exposure the firmware sets over this one (see [Exposure](#exposure)); with the default a 1/125 F8 ISO 100 still is not scaled (x 1.000). ISO stands for the sensor gain the raw was read at: on the K-1 II ISO 100 is 1x and ISO 400 4x (FACT); ISO 200 reads at gain 1 on both bodies, its x2 applied in development (FACT on the KP, INF on the K-1 II; see Exposure), so for a raw at ISO 200 `:100` may be the closer value (INF; the KP tests use `1/2000:200`). The colour bars are taken at the default: P meters them at about EV 13 on both bodies (1/250-1/320 F7.1 ISO 200), and an M still at 1/125 F8 ISO 100 is not scaled (k = 1).
-- `nand-image=FILE` gives the NAND controller a chip; `python3 prime-iv/emulator/mknand.py nand.img` makes an image (one for both bodies) whose only content is the record that clears `E000` (see NAND and E000).
+- `nand-image=FILE` gives the NAND controller a chip; `python3 prime-iv/emulator/mknand.py nand.img [DRIVES]` makes an image (one for both bodies, apart from the B:/E: files) holding the record that clears `E000` and the B: and E: FAT drives, with DRIVES (`respkg.py`'s output) the package's B/ and E/ files on them (see NAND and E000).
 - **`af=1`** (default 0) turns on the AF hardware modelled so far: the M100 AF sensor link and its line-sensor readout, image A's 1 ms AF tick, the body AF motor and a K-AF lens, so the firmware shows AF.S, reads the AF sensor and drives the lens. Work in progress: AF-S and AF-C focus, the AF beep plays and focus-priority release waits for focus (K-1 II; see [Autofocus (`af=1`, in progress)](#autofocus-af1-in-progress)). With 0 the board is unchanged.
 - **`scene-focus=PULSES`** (with `af=1`; default 400) is where the subject is sharp: the lens position in AF motor pulses from the infinity end (0-1200; the lens starts at 600). The AF sensor's phase difference follows the lens position minus this value.
 - **`scene-faces=X:Y:W:H[/X:Y:W:H...]`** (default none, at most 8) lists the faces in the scene, as rectangles in 0..1 of the raw's picture area (the table above; the LV picture shows that area): the live-view face detector reports each one instead of the faces it finds itself (see [Face detection (AHIP)](#face-detection-ahip)). Make the rectangle the inner face, cheek to cheek, centred between the eyes and the mouth; the firmware then checks it on the picture itself, so it must hold a real face. The check is sensitive to the placement: on one test raw 1 of 8 rectangles drew the frame, and the same-size rectangle centred on the frame the detector itself drew (about 0.01 of the width away) did not; on a raw whose face the library rejects no rectangle draws it. It can be changed while the camera runs (`qom-set` as for `scene-ev`, `"value": ""` for none). For the test portrait below (`arm720.jpg`, from before the board went raw-only): `scene-faces=0.54:0.348:0.12:0.185`.
@@ -921,7 +921,7 @@ Regression (the AF readout build, against the one before it): with `af=0`, `reg.
 
 ### NAND (`nand-image=`)
 
-Usage: `python3 prime-iv/emulator/mknand.py nand.img` (about 65 MB, one image for both bodies), then
+Usage: `python3 prime-iv/emulator/mknand.py nand.img [DRIVES]` (DRIVES: `respkg.py`'s output directory, whose B/ and E/ files go onto the B: and E: drives; the launcher passes it), then
 `-M pentax-k1ii|pentax-kp,nand-image=nand.img`. Without `nand-image` the controller behaves as
 before (no chip; every command times out).
 
@@ -944,7 +944,7 @@ before (no chip; every command times out).
   - DMA controller 0x33000000, channel 0 (GIC 0x6C): the bounce-buffer copies the NAND driver does
     for partial pages (`FUN_405490fc`, callback `FUN_405490d8`).
 
-  Writes persist: every program and erase is written straight back to the image file (`pwrite`, no `fsync`; a read-only file keeps writes in RAM with a warning). The file stores every byte inverted (XOR 0xFF), so erased flash is zeros on disk and can be a sparse hole: at load the board extends the file to the whole chip (138,412,032 bytes apparent) with `ftruncate` and punches every all-zero 4 KiB run out (`F_PUNCHHOLE` on macOS, `FALLOC_FL_PUNCH_HOLE` on Linux), and an erase punches the block (blocks are 33 x 4 KiB, so they align). On APFS a write into a hole fills the gap back to the previous allocated data with zeros, so a fresh [`mknand.py`](mknand.py) image uses about 37 MB and a session's writes can grow it; the next load shrinks it again (1.2 MB after one boot with saved settings). Images from before the inverted format must be regenerated. The camera saves its settings only at shutdown: switch it off with Q (the main switch), wait for `Good-bye...`, then quit. Verified on both bodies: WB set to Tungsten, Q, a reboot from the same file shows Tungsten (K-1 II USER_DATA landed in physical block 0x228; `CAMERA_LOG` too). B: writes (camera log file, trial info) still fail (B:/E: unmapped).
+  Writes persist: every program and erase is written straight back to the image file (`pwrite`, no `fsync`; a read-only file keeps writes in RAM with a warning). The file stores every byte inverted (XOR 0xFF), so erased flash is zeros on disk and can be a sparse hole: at load the board extends the file to the whole chip (138,412,032 bytes apparent) with `ftruncate` and punches every all-zero 4 KiB run out (`F_PUNCHHOLE` on macOS, `FALLOC_FL_PUNCH_HOLE` on Linux), and an erase punches the block (blocks are 33 x 4 KiB, so they align). On APFS a write into a hole fills the gap back to the previous allocated data with zeros, so a fresh [`mknand.py`](mknand.py) image uses about 37 MB and a session's writes can grow it; the next load shrinks it again (1.2 MB after one boot with saved settings). Images from before the inverted format must be regenerated. The camera saves its settings only at shutdown: switch it off with Q (the main switch), wait for `Good-bye...`, then quit. Verified on both bodies: WB set to Tungsten, Q, a reboot from the same file shows Tungsten (K-1 II USER_DATA landed in physical block 0x228; `CAMERA_LOG` too). B: and E: are FAT drives now (see B: and E: below).
 
   Simplifications: no ECC or timing. Logical blocks that the FTL leaves
   unmapped are read as physical 0xFFFF and still answer TIME_OUT.
@@ -972,6 +972,8 @@ before (no chip; every command times out).
   (seen in a run). A blank but readable partition reads as `eERROR_READ` ("not enabled"), and the
   firmware takes its defaults without wiping anything.
 
+- **B: and E: (F, both bodies, through the launcher).** [`mknand.py`](mknand.py) maps partitions 2 and 3 (physical blocks 0x1E0-0x33F, after partition 0's 0xC0-0x1DF; partition 1 is left unmapped, so blocks 0x340-0x3FF are the FTL's free pool) and writes a FAT volume into each: the boot sector at the partition's first sector, no MBR (the firmware mounts it: `NAND Flash Mount Success! : B Drive`), B: FAT12 and E: FAT16, 4 sectors a cluster, 512 root entries; the FAT and root sectors are written in full, since an erased page reads 0xFF. With the launcher the root directories hold the update package's B/ files (`LogData.bin`, `Mode.bin`; the K-1 II adds `SpFFlg01-16.bin`) and E/ files (65 on each body: `Adjust.bin`, `AeSensor.bin`, `Hw1Pixl.bin`, ...), as the update writer FUN_40514870 lays the package down. 64 of the 65 start with `ffffffff`, the "not adjusted" mark (61 are only those 4 bytes); `WifiInfo.bin` is 192 bytes starting `a55a5aa5 PENT`. What changes on the console (K-1 II; the KP's lines are the same apart from its own): `CCameraLogDataInfo::ReadFile Error`, `CWiFiInfo::ReadFile Error`, `WiFi backup read error` and `CWiFiInfo::Reset Read File error` are gone; `Default HWn defect is error` becomes `Default HWn defect length is error` (the file is read, its 4 bytes are too short); and the adjust restore now finds its backup files: `adjust data backup file is used.` lists the items it copied from E: (first boot 78 items plus `cpu adjust` and `test adjust`; ADJUST_GENERAL, 087, is not among them), and the boot reaches the A: mount at 2.6 s instead of 0.9 s (those writes) on the first boot, 0.9 s on the next. The copied items are the same unadjusted templates, so nothing the board models changes: the status screen is byte-identical to the old image's, Space writes a JPEG on both bodies, `E000` stays away. B: writes work: at shutdown (Q) the firmware rewrote `LogData.bin`'s directory entry (date 2018-01-01, the RTC's) in place. Cached NANDs from before this have no B:/E:; delete `$PENTAX_CACHE/<body>/nand.img` (this resets the body's settings) to get them.
+
 How the image file, the board's chip and the firmware's FTL fit together (F from the firmware, as above). The board is green, firmware code purple, NAND contents light blue; dashed edges are error or unmapped paths.
 
 ```mermaid
@@ -993,14 +995,16 @@ flowchart TB
     rec["USER_DATA 0x100, ADJUST_GENERAL<br/>0x1100 / 0x1101, ... (74 items)"]
     e000["E000 check FUN_405119c8: word 0<br/>0xA55A5AA5 and word 1 non-zero"]
     wipe["A read error in partition 0:<br/>RestoreFlashMemoryDriveJ erases and reformats it"]
-    unm["Unmapped (B:, E: in mknand.py images):<br/>physical 0xFFFF, TIME_OUT"]
+    fatv["B: FAT12, E: FAT16 (mknand.py): boot sector at the<br/>partition start, the package's B/ and E/ files"]
+    unm["Unmapped (partition 1, logical blocks never written):<br/>physical 0xFFFF, TIME_OUT"]
   end
   file <-->|"load: extend, punch holes / program, erase: pwrite"| chip
   chip --- low
   chip --> mnt --> l2p --> parts
   p0 --> rec --> e000
   p0 -.->|"on a read error"| wipe
-  p2 & p3 -.-> unm
+  p1 -.-> unm
+  p2 & p3 --> fatv
 
   classDef qemu fill:#1f4e8c,stroke:#0b2545,stroke-width:2px,color:#ffffff
   classDef board fill:#2e7d32,stroke:#1b4d1f,stroke-width:2px,color:#ffffff
@@ -1013,6 +1017,7 @@ flowchart TB
   class chip board
   class mnt,l2p,e000,wipe fw
   class low,p0,p1,p2,p3,rec mem
+  class fatv mem
   class unm mock
   style ndf fill:#f2f2f2,stroke:#000000,stroke-width:2px,color:#000000
   style parts fill:#ffffff,stroke:#000000,stroke-width:2px,color:#000000
@@ -1181,9 +1186,10 @@ Most important first; body-specific ones are in [Open problems (K-1 II)](#open-p
 1. **SRIC (SAMBA-Z shake-reduction IC).** Its firmware (`A:\kb597s.bin` on the K-1 II, `A:\KB581s.bin` on the KP) is in the update package (served by `k1hle`). On the K-1 II the board models the SRIC (see [SRIC (K-1 II)](#sric-k-1-ii)): the boot, its upload checksums and the handshake succeed on their own, and the communication frames get idle replies; it reports no shake data and no information record, and does not move the sensor. On the KP the plugin still forces the result OK (the model is not wired to the KP's pins), and the board holds sensor-ready high on both.
 2. **NAND contents.** `nand-image=` now gives the Denali controller a chip (see NAND). With
    [`prime-iv/emulator/mknand.py`](mknand.py)'s image, partition 0 ("drive J": user data, camera log, WiFi, adjust
-   items, trial info) reads back and `E000` is gone. Still missing: B: and E: (partitions 2 and 3,
-   FAT) stay unmapped, so file reads there fail as before ("Read File error", the backup files);
-   the other 73 factory adjust records are blank, and the firmware uses its built-in values for them
+   items, trial info) reads back and `E000` is gone; B: and E: (partitions 2 and 3) are FAT drives
+   holding the update package's B/ and E/ files, so the camera-log, WiFi and adjust backup files read
+   (see NAND). Still missing: the other 73 factory adjust records, and the E: backup files, are blank
+   (the package's unadjusted templates; a camera's own are not used), and the firmware uses its built-in values for them
    (defect maps, black level, AE-sensor and AF calibration, gains: see "What the adjust data covers"); writes go back to the image file at once (see NAND); the camera writes its settings when it is switched off (Q).
 3. **PPU (accelerator chip)** over MFS ch4 SPI plus HDMAC 0x2C030000: a register file (writes read back, no side effects; no timeouts); the 0xDA handshake interrupt (EXIU ch 30) is pulsed only at the KP's LV frame ends. On the K-1 II the PPU driver (FUN_405CCE80) and CapturePreProcesserService (FUN_40381E2C, event 0x5025001) listen on it, but no run has shown a request or a wait that needs it (no `PPU_*_REG TIMEOUT`). It carries the sensor input (LVDS/MIPI); the picture is injected after it.
 4. **Other peripherals:** the M100 AF sensor (reported absent, so MF only; `af=1` models its link, readout and the AF motor; AF-S and AF-C focus, focus priority and the AF beep work, see [Autofocus](#autofocus-af1-in-progress)), the lens (an A lens; `af=1` gives a K-AF lens ROM), GPS (see below).
