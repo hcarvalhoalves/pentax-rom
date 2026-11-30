@@ -62,7 +62,7 @@ mkdir -p "$B"
 [ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 ${DNG:+"$DNG"} >/dev/null
 
 # the clock: host time, or instructions counted (-icount; see launch.sh)
-case ${ICOUNT:-off} in off) IC= ;; on) IC="-icount shift=3,align=on" ;; *) IC="-icount $ICOUNT" ;; esac
+case ${ICOUNT:-on} in off) IC= ;; on) IC="-icount shift=3,align=on" ;; *) IC="-icount $ICOUNT" ;; esac
 
 echo "launch: $NAME, sensor $DESC; console: $B/console.txt"
 exec "$QEMU" $IC -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_OPTS}" \
