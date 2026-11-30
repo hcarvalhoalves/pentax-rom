@@ -1066,7 +1066,7 @@ So [`mknand.py`](mknand.py) still writes only ADJUST_GENERAL (FACT for the reade
 What is still to work out:
 - the field-level format of the records not listed above (manufacturing, block control, LCD, shading, the K-1 II SENSOR_* maps, the KP PLANE maps);
 - what word 1 of ADJUST_GENERAL means;
-- whether the built-in black level and white balance explain the remaining gap between the board's development and the camera's own JPEG (about 0.5 EV on the K-1 II, 1.5-2 EV on the KP).
+- why the firmware never applies Highlight Correction on the board; the reference shots used it, and it explains the gap between the board's development and the camera's own JPEG (about 0.5 EV on the K-1 II, 1.5-2 EV on the KP), not the black level or white balance (see [ARCHITECTURE.md 4b](../firmware/ARCHITECTURE.md#4b-development-of-a-still-pro-read-and-b2y-k-1-ii)).
 
 ### What the board models
 
