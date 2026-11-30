@@ -148,7 +148,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Keys for USER3-5 on the mode dial: Shift+3, 4, 5 (codes 11, 9, 8); Shift+3 and Shift+5 draw `USER3` / `USER5` ([Buttons (KP)](prime-iv/emulator/EMULATION.md#buttons-kp))
 - [x] `Frame Drop by Process` every LV pass (same B2Y timing fix as the K-1 II)
 - [x] Occasional KP boot with no console output: a host-clock race (`ICOUNT=off`, 3 of 21 boots): core A writes its log ring before B has set the ring's buffer, faults at address 0 and stalls B; the default deterministic clock does not lose it ([Clock](prime-iv/emulator/EMULATION.md#clock-icount))
-- [ ] Byte 4 of the sub-MCU 0x41 reply
+- [x] Byte 4 of the sub-MCU 0x41 reply: the cable switch / microphone jack (0 none, 1 a plug, 2 cable switch, 3 microphone; B switch ids 0x1B/0x3E/0x3D); machine option `jack`, the status screen shows the icon
+- [ ] KP cable switch: its half-press and release signals through the jack (not traced)
 
 ### More PRIME IV bodies
 
