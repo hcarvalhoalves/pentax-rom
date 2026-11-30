@@ -129,6 +129,7 @@ The host keyboard is the camera's buttons and dials; QMP `sendkey` works too.
 | Key | K-1 Mark II only |
 |---|---|
 | O | ISO button |
+| H | GPS button (reaches the firmware; no GPS fix is modelled) |
 
 | Key | KP only |
 |---|---|

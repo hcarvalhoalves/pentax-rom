@@ -79,7 +79,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Focus-priority release: `k1hle` forces A's release-lock bit only while A has no AF; with `af=1` B releases once A focuses ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
 - [ ] Live-view contrast AF
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
-- [ ] GPS
+- [ ] GPS: the K-1 II GPS button (H, sub-MCU switch byte 0 bit 6) reaches B, and the sub-MCU replies are mapped (0x5E position and status, 0x5F log record, 0x7E GpsControl; [GPS](prime-iv/emulator/EMULATION.md#gps)). Left: decode the latitude/longitude units and the status codes (from the Exif GPS writer, `SetGpsLatitude` etc.) and answer 0x5E with a fix from a machine option, then check the Exif GPS IFD and the status-screen icon; why the GPS button changes nothing on screen (GPS off in the menu, or a module check); the KP's O-GPS1 path (hot shoe)
 - [ ] Sub-MCU multi-segment commands 0x01/0x02/0x05/0x06 and byte-mode CpuCom
 - [ ] B: and E: FAT drives in the NAND image; factory data beyond ADJUST_GENERAL
 - [ ] Still shutter speed and aperture from modelled hardware instead of the plugin's report
