@@ -82,7 +82,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Face detector misses: 4 of 7 upright faces drawn in a second test set (tilted heads, a 40-pixel face next to a found smaller one, a 3/4 KP face); one 27-pixel face is rejected by the library even from `scene-faces` rectangles, cause not traced ([Face detection (AHIP)](prime-iv/emulator/EMULATION.md#face-detection-ahip))
 - [ ] Live-view grid display and highlight alert: test
 - [x] Movie live view on both bodies: V is the K-1 II's still/movie lever and the KP's `sw_movie`; the 16:9 band in the firmware's output window; AudioMacro DMA on HDMAC0, so a record start reaches the H.264 codec ([Movie](prime-iv/emulator/EMULATION.md#movie))
-- [ ] Movie recording: the H.264 codec's embedded CPU (encrypted microcode; mailbox 0xD0018000.., status 0xD0010034 on GIC 0xC2, RB_Fifo queues in its memory, RB_InfoTable records in DDR). Until then `k1hle` refuses the record start, so the GUI keeps working ([Movie](prime-iv/emulator/EMULATION.md#movie))
+- [x] Movie recording on both bodies: the H.264 codec CPU's protocol (mailbox, status, RB_Fifo queues, RB_InfoTable records, stream ring) answered by the board, a minimal intra encoder (16 x 16 mosaic), the IZA encoder input, the stop's AXI handshakes, the K-1 II's SRIC date overflow in the movie MakerNote; the MOV plays ([Movie](prime-iv/emulator/EMULATION.md#movie))
+- [ ] Movie: a fuller encoder (the 16 luma DCs per macroblock, or I_PCM); playback's movie thumbnail colours (4:2:0 CbCr read as 4:2:2); the occasional 2 s `Audio Comlete Wait` at the stop; H.264 decode (playing a movie); 60i / 50i and 720p not tested
 - [ ] Movie live-view modes' timing; the sensor's latch delay
 - [ ] IZA jobs beyond playback's (180° rotation, flips, free angles); JPEG decode-time scaling
 - [ ] Second card slot
@@ -116,7 +117,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] LCD switch-off after a viewfinder shot explained (firmware behaviour)
 - [ ] `m_PpuObReadComp` assertion on a capture from live view under host load
 - [ ] Check whether the KP uses the same high-ISO NR engines (no ISO 3200+ still tried)
-- [x] Movie (`sw_movie` on V): movie live view; no recording, the start is refused (common item above)
+- [x] Movie (`sw_movie` on V): movie live view and recording (common items above)
 - [ ] `Fx1 Check` shows a green background instead of the check picture
 - [ ] Shots-remaining line on the status screen with a card
 - [ ] Menus in English although the Japanese language files are loaded
