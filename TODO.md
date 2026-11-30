@@ -57,12 +57,14 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] AF line-sensor picture in the firmware's block layout (18-pixel blocks = 2 halves x 9 sub-lines, one column per block, FUN_40087FD0; pairs between segments 3 / 7, 4 / 8, ...), the lens latched at readout start: the Spot defocus is linear, about 330 per block, and a half-press first drives the lens towards the subject ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
 - [x] AF defocus below one block: the picture's texture had half its pixels saturated (an unsigned-arithmetic bug); fixed, the Spot defocus is linear through 0 (about 300 per block), every area agrees in sign; the phase scale follows A's own pulse conversion (AfPulse +0x62) and its in-focus offset; the thermistor reads 25 C (it read 400 C, which skewed the AF temperature correction) ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
 - [x] AF-S that focuses: the AF motor has inertia, turns its encoder at each pulse and raises EXIU ch 0x10's interrupt, a PWM trigger sets IRQF; A's sequence runs to its end and the lens ends within 2-13 pulses of `scene-focus` (150-1100, Spot, one QEMU on the host); MF (J) still drives nothing ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
-- [ ] AF focus confirmation outside image A: no AF beep (AF_Beep.bin never read), B's AfOk not written, no VF indicator; find how A reports AF done to B in viewfinder shooting
+- [x] AF focus confirmation: A's selected-point result was never valid with the old line texture (a knot every 6 blocks); with 3 A confirms, B plays the AF beep (a `pentax-audio:` line per play transfer) ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
+- [ ] AF: the VF in-focus indicator (not modelled)
 - [ ] AF runs with several QEMUs at once see AfMotor stalls (its 1 ms loops on the virtual clock); a deterministic clock (icount) or a less busy host
 - [ ] `AF_SENSOR_READ_ERROR` / `AF_DMAC_TRANSFER_ERROR` once every 10-30 s during AF (every pixel counted, a DMA zone unfinished)
 - [ ] KP AF readout: KP A uses the ADC unit 0x2C010000 (polled), not UDC1 / HDMAC1; AD1's end is GPIO 0xD0002000 bit 4 set, AD0's a bit clear, or GIC 0xD8
-- [ ] AF-C: with AF.C in the menu A still runs the AF-S sequence once and does not follow `scene-focus` changes (INF: the menu setting does not reach A's AF mode, FUN_4002CECC)
-- [ ] Focus-priority release: Space releases at once without focus (`k1hle` forces ReleaseCheck's gate and skips A's release sequence)
+- [x] AF-C follows `scene-focus` changes (400, 900, 250 -> 409, 896, 264 in one half-press; same cause as the confirmation) ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
+- [ ] AF-C drives past the subject and searches to a hard stop now and then before closing in (not traced)
+- [x] Focus-priority release: `k1hle` forces A's release-lock bit only while A has no AF; with `af=1` B releases once A focuses ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
 - [ ] Live-view contrast AF
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
 - [ ] GPS
