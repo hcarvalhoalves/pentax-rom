@@ -80,7 +80,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Live-view contrast AF
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
 - [ ] GPS: the K-1 II GPS button (H, sub-MCU switch byte 0 bit 6) reaches B, and the sub-MCU replies are mapped (0x5E position and status, 0x5F log record, 0x7E GpsControl; [GPS](prime-iv/emulator/EMULATION.md#gps)). Left: decode the latitude/longitude units and the status codes (from the Exif GPS writer, `SetGpsLatitude` etc.) and answer 0x5E with a fix from a machine option, then check the Exif GPS IFD and the status-screen icon; why the GPS button changes nothing on screen (GPS off in the menu, or a module check); the KP's O-GPS1 path (hot shoe)
-- [ ] Sub-MCU multi-segment commands 0x01/0x02/0x05/0x06 and byte-mode CpuCom
+- [x] Sub-MCU commands 0x01/0x02/0x05/0x06 and byte-mode CpuCom: B's RX table gives 0x01, 0x05 and the 64-byte, five-segment 0x06 an empty ack, now sent after the last segment; 0x02 expects none; byte mode is never selected ([Sub-MCU](prime-iv/emulator/EMULATION.md#sub-mcu-commands))
+- [ ] Sub-MCU 0x06 (CpuSilcdControlInformationService, 64 bytes): likely the K-1 II top LCD's content; not decoded
 - [ ] B: and E: FAT drives in the NAND image; factory data beyond ADJUST_GENERAL
 - [ ] Still shutter speed and aperture from modelled hardware instead of the plugin's report
 - [ ] Sharpness, noise-reduction and chroma-suppression stages of the development
