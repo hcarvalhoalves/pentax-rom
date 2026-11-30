@@ -14,7 +14,7 @@
 # Cache: $PENTAX_CACHE (default ~/.cache/pentax-rom): qemu-build/, fw-*/ per
 # zip, dng-*/ per DNG, and per-body state (k1/, kp/: NAND settings, SD card).
 # Needs python3, unzip, cc, pkg-config + glib, git, ninja, and exiftool and
-# dcraw for a DNG; the SD card is made with prime-iv/emulator/mksd.sh (macOS).
+# dcraw for a DNG; the SD card is made with prime-iv/emulator/mksd.sh.
 # env: QEMU_DIR  an already built tree of the fork (or its build dir) to use instead of building
 #      DISPLAY_OPT  display (default: -display cocoa on macOS, -vnc :0 elsewhere)
 #      PENTAX_CACHE  cache directory
