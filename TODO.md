@@ -145,7 +145,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Menus in English although the Japanese language files are loaded: not a fault. `LE_*`/`RT_*` are per-script fonts that load when text needs them (JP when the menu opens, on the K-1 II too); the menu language is the Language setting, English ([Boot and screens (KP)](prime-iv/emulator/EMULATION.md#boot-and-screens-kp))
 - [x] What `sw_afmdsel` (F) and `sw_flpop` (X) do: F is the AF mode button (held, the status screen highlights AF mode and AF area for the dials; B's GUI reads key 0xB, e.g. FUN_405D7698 for the AF-area display); X is the flash pop-up switch, which the KP lacks; B reads it only in a factory release test (FUN_408D20A4, `RELEASE_TIMES`) ([Buttons (KP)](prime-iv/emulator/EMULATION.md#buttons-kp))
 - [ ] KP e-dials change nothing on the status screen in M (launch.sh, both clocks, `af=1`), so F + dial cannot change the AF mode or area; `[` changed the shutter speed in an earlier session
-- [ ] Keys for USER3-5 on the mode dial
+- [x] Keys for USER3-5 on the mode dial: Shift+3, 4, 5 (codes 11, 9, 8); Shift+3 and Shift+5 draw `USER3` / `USER5` ([Buttons (KP)](prime-iv/emulator/EMULATION.md#buttons-kp))
 - [x] `Frame Drop by Process` every LV pass (same B2Y timing fix as the K-1 II)
 - [ ] Occasional KP boot with no console output
 - [ ] Byte 4 of the sub-MCU 0x41 reply

@@ -138,6 +138,7 @@ The host keyboard is the camera's buttons and dials; QMP `sendkey` works too.
 | X | Flash pop-up |
 | `;` `'` | Function dial, one position back / on (C1, C2, C3, CH/CL, HDR, AE, `--`) |
 | `-` `=` | Setting dial, one detent each way |
+| Shift+3, 4, 5 | Mode dial USER3, USER4, USER5 |
 
 Details, including which wire each key drives, are in EMULATION.md, Buttons (host keyboard), Buttons (K-1 II) and Buttons (KP).
 
