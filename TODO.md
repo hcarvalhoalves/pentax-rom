@@ -121,7 +121,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Release gate, mirror, exposure and ShootingInformation as device models instead of plugin jobs
 - [ ] LCD switch-off after a shot (event 0x3F7's source; not A's `WaitNormalAdEnd`, not the AE sensor)
 - [x] Live view at 15 passes a second, no `FRAME DROP` every pass (B2Y busy window; it was 7/s on both bodies)
-- [ ] Name the mode-dial positions
+- [x] Name the mode-dial positions (A's `emulate Mode Dial` table FUN_400BE1D0: the KP's codes; 12 is X; keys 1-9, 0 = P, Sv, Tv, Av, TAv, M, B, X, USER1, USER2)
 
 ### PENTAX KP 1.31
 

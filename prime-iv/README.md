@@ -123,7 +123,7 @@ The host keyboard is the camera's buttons and dials; QMP `sendkey` works too.
 | Backspace, Delete | Erase (delete in playback; on the KP also Fx2 when shooting) |
 | `[` `]` | Front e-dial, one detent down / up |
 | `,` `.` | Rear e-dial, one detent down / up |
-| 1-9, 0 | Mode dial positions (KP: AUTO, P, Sv, Tv, Av, TAv, M, B, USER1, USER2) |
+| 1-9, 0 | Mode dial positions (K-1 II: P, Sv, Tv, Av, TAv, M, B, X, USER1, USER2; KP: AUTO, P, Sv, Tv, Av, TAv, M, B, USER1, USER2) |
 | Q | Main switch: off runs the camera's shutdown, which saves settings to the NAND image |
 
 | Key | K-1 Mark II only |

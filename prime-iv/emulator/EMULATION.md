@@ -1272,9 +1272,9 @@ The K-1 II's own keys and its mode dial, on top of the common keys ([Buttons (ho
 | O | ISO | DPU reg 1 bit 2 |
 | J | AF/MF lever (`sw_afmode`), a toggle: each release flips it (starts at AF); set, the status screen shows MF | DPU row 1 bit 2 (active-high) |
 | V | still/movie lever (switch id 0xC, bitmap byte 1 bit 7, A's `emulate Movie switch` FUN_400C0290), a toggle (starts at still); set, movie live view ([Movie](#movie)) | DPU row 1 bit 1 |
-| 1-9, 0 | Mode dial | DPU row 2 bits 0-3 = code 1, 2, 3, 5, 6, 7, 8, 9, 10; 0 = 0xF (the boot position) |
+| 1-9, 0 | Mode dial: P, Sv, Tv, Av, TAv, M, B, X, USER1, USER2 | DPU row 2 bits 0-3 = 1, 5, 7, 6, 14, 15, 13, 12, 2, 10; the board starts at 15 (M) |
 
-- The mode-dial code to position map is unknown, except that code 2 shows `USER1`. Codes 11-14 are valid but not mapped to a key.
+- The mode-dial codes are the KP's: A's debug command `emulate Mode Dial` (FUN_400BE1D0, help `[0:Green, 1:P, ... 13:USER5]`) turns a position into its code: Green 3, P 1, Sv 5, Tv 7, Av 6, TAv 14, M 15, B 13, USER1-5 2, 10, 11, 9, 8. The K-1 II dial has no Green position, and the one valid code left (FUN_4041B7C8: 1-3, 5-15), 12, is X (the status screen shows a red `X`, 1/200). USER3 (11), USER4 (9) and USER5 (8) have no key. Verified on screen, one run: each key 1-9, 0 draws its mode letter (`Program AE`, `Sensitivity Priority AE`, ..., `Bulb Exposure`, `X`, `USER2`).
 - DPU reg 6 bits 2/3 are the MIC and headphone jacks (switches 0x19/0x1A, labels at 0x40943A7C/0x40943A80), not keys. The board's 0 reads as "plugged in"; nothing visible depends on it.
 - Verified (QMP, at the status screen, before MENU): A's key bitmap (`*(obj+0x84)` of FUN_400BE97C, copied to the shared 0x41600020) shows every key above, and the dials reach FUN_400C21C4 as -2/-2/+2. On screen:
   - mode-dial code 2 draws `USER1`;
