@@ -819,42 +819,49 @@ Today's default body has no AF: the M100 AF sensor reads as absent (image A prin
 - **1 ms AF tick:** timer ch1 (GIC 0x81). Image A's AF engine (AfControl FUN_4003D654) runs only from it.
 - **Lens:** a K-AF lens: the DPU contact lines give C = 0x10, and MFS ch0 streams 16 ROM bytes after RES falls. The ROM is the firmware's own test vector (FUN_4009DC90, an F 50mm F1.4), so no lens data from a camera is needed. The status screen shows AF.S and the AF area (33 points on the K-1 II, 27 on the KP). Outside a lens session ch0 reads 0: it also carries image A's external-flash traffic, and 0xFF made a flash look present (F: a 1 s `EX_LIGHT_COM_ERROR` wait per AF cycle, and the flash handler, preempting a lens ROM read, spun for ever).
 - **Line-sensor readout:** UDC1 counts one pixel per microsecond (I; the PWM pixel clock is not decoded) up to the 5832 pixels of a line, the ADC units feed HDMAC1 ch5 / ch6 while they are armed, and the compare raises GIC 0x5D. Image A's readout completes: no `OB_COUNT_WAIT_ERROR`, `AF_SP_ERROR` or `AF_ADCLK_OVER_COUNT`.
-- **Line-sensor picture:** in the firmware's block layout (F, [ARCHITECTURE.md](../firmware/ARCHITECTURE.md#4f-autofocus-hardware-m100-phase-detection-sensor-and-lens-k-1-ii)): a block of 18 pixels is one image column, its pixels 2 halves x 9 sub-lines. Each image pair (segments 3 / 7, 4 / 8, 5 / 9, 1 / 11 of line 0; the halves of line 1) sees one aperiodic texture (value noise, a knot every 6 columns) along the blocks, its two images shifted by d = 0.05 block x (lens - `scene-focus`); each sub-line reads it 50 columns further, both halves alike, line 1 1000 further; the gaps read 0x3C0, black once A inverts the pixel. The whole line sees the lens where it was when its readout started (the UDC1 count reset): with each pixel's own position, the defocus read while the lens moved at full speed was garbage (thousands of units). The calibration knobs are `#define`s in `af.c` (AF_PD_K, AF_SUBLINE, AF_LINE1, AF_GAP, AF_KNOT).
+- **Line-sensor picture:** in the firmware's block layout (F, [ARCHITECTURE.md](../firmware/ARCHITECTURE.md#4f-autofocus-hardware-m100-phase-detection-sensor-and-lens-k-1-ii)): a block of 18 pixels is one image column, its pixels 2 halves x 9 sub-lines. Each image pair (segments 3 / 7, 4 / 8, 5 / 9, 1 / 11 of line 0; on line 1 the zones 84 blocks apart) sees one aperiodic texture (value noise, a knot every 6 columns) along the blocks, its two images shifted by d = 0.0027 block x (lens - `scene-focus`) + 0.055 block; each sub-line reads it 50 columns further, both halves alike, line 1 1000 further; the gaps read 0x3C0, black once A inverts the pixel. The scale is A's own: it turns a defocus into pulses x 0x128 / 256 (AfPulse, F), and the model shows about 310 defocus units per block, so 0.0027 block per pulse makes a measured defocus convert to the pulses to the subject (about 1 pulse per pulse); 0.055 block is where A's corrected defocus reads 0 (F: -17 at d = 0, from A's own per-area offsets). The whole line sees the lens where it was when its readout started (the UDC1 count reset): with each pixel's own position, the defocus read while the lens moved at full speed was garbage (thousands of units). The calibration knobs are `#define`s in `af.c` (AF_PD_K, AF_PD_0, AF_SUBLINE, AF_LINE1, AF_GAP, AF_KNOT).
+- **Thermistor:** ADC unit 0 channel 3 (0x2C01001C) reads 25 C by each body's conversion (`PentaxBody.thermistor`: K-1 II 585, KP 423; F, [ARCHITECTURE.md](../firmware/ARCHITECTURE.md#4f-autofocus-hardware-m100-phase-detection-sensor-and-lens-k-1-ii)), `af=0` too. It read 0: 400 C on the K-1 II (its value for AD < 1), whose AF temperature correction then moved every area's defocus by 70-82/256 of a correlation sample; the MakerNote's CameraTemperature now reads 25 C on both bodies (was 0 C).
 - **AF motor:** an H-bridge on PWM ch1 / ch2 drives the lens at up to 4000 pulses/s; the pulses count down reload timer ch2 (event-count mode) and UDC3 (x2), which AfMotor reads on its control tick, timer ch5 (GIC 0x85). Each pulse also latches EXIU ch 0x10, the encoder edge AfMotor's stall check polls: without it every drive stopped after 20 ms, about 40 pulses, whatever AfControl asked for. UDC3 counts towards zero while the motor turns the commanded way (AfMotor loads +2N for direction 1, -2N for direction 0, and re-drives |count| / 2); counting the other way made AfMotor re-drive its 0x17-pulse backlash take-up for ever. The lens follows the motor through 23 pulses of gear backlash and stops at 0 and 1200. AfMotor's drives now run their whole length (F: a 0x1A4-pulse drive moves the lens about 400 pulses at 4000 pulses/s) and end normally (no `PWM_DRIVE_ERROR`).
 - **AF/MF lever (J):** set, the status screen shows MF and a half-press drives nothing; cleared, AF.S again (both bodies; F).
 
-**AF log:** with `af=1` the board prints `pentax-af:` lines on stderr (the launcher's terminal; no flag, `-D` sends them to a file), in virtual seconds: one per line-sensor readout whose lens position or subject changed (the lens it saw, `scene-focus` and the phase difference d it shows, in blocks and pixels), and the AF motor's drive starts (near is towards closest focus), speed changes and stops (lens, pulses moved, commanded or stalled at a hard stop). Idle prints nothing; a half-press about 20-35 lines. `af=0` prints none. From a half-press (subject 200, lens at 504):
+**AF log:** with `af=1` the board prints `pentax-af:` lines on stderr (the launcher's terminal; no flag, `-D` sends them to a file), in virtual seconds: one per line-sensor readout whose lens position or subject changed (the lens it saw, `scene-focus` and the phase difference d it shows, in blocks and pixels), and the AF motor's drive starts (near is towards closest focus), speed changes and stops (lens, pulses moved, commanded or stalled at a hard stop). Idle prints nothing; a half-press about 20-35 lines. `af=0` prints none. From a half-press (subject 400, lens at 600):
 
 ```
-pentax-af: 66.034 s motor drives far at 2000 pulses/s from lens 504
-pentax-af: 66.036 s sensor reads: lens 500, subject 200, phase +15.00 blocks (+270 px)
-pentax-af: 66.070 s motor speed 4000 pulses/s at lens 431
-pentax-af: 66.126 s sensor reads: lens 206, subject 200, phase +0.31 blocks (+6 px)
-pentax-af: 66.147 s motor stops: lens 127, moved -378 pulses, commanded
-pentax-af: 66.147 s motor drives near at 2000 pulses/s from lens 127
-pentax-af: 66.167 s motor stops: lens 144, moved +40 pulses, commanded
-pentax-af: 66.168 s sensor reads: lens 144, subject 200, phase -2.81 blocks (-51 px)
+pentax-af: 31.696 s motor drives far at 2000 pulses/s from lens 596
+pentax-af: 31.712 s sensor reads: lens 565, subject 400, phase +0.53 blocks (+10 px)
+pentax-af: 31.725 s motor speed 4000 pulses/s at lens 537
+pentax-af: 31.727 s motor stops: lens 536, moved -52 pulses, commanded
+pentax-af: 31.728 s motor drives far at 1331 pulses/s from lens 536
+pentax-af: 31.729 s motor stops: lens 536, moved -2 pulses, commanded
 ```
+
+The picture had a bug until now: the texture's knot values were computed in unsigned arithmetic, so about half of them wrapped to 4.29e9 and those pixels saturated at 0xFFFF (F: a dump of the line buffer 0x0100A000 at relocation held 1584 such pixels in diagonal bands; A inverts them to 1024, a clipped flat run). What the correlation saw was the fixed segment edges and those bands, not the shifted texture: that is why nothing below one block was consistent. With the texture fixed (and the lens at rest, no half-press; F, the most frequent value over about 100-200 readouts of SetBackupDefocusData FUN_40034C1C, area 0x5D, signed):
+
+| `scene-focus` | 400 | 500 | 580 | 600 | 620 | 700 | 800 |
+|---|---|---|---|---|---|---|---|
+| lens - subject (pulses) | 200 | 100 | 20 | 0 | -20 | -100 | -200 |
+| defocus | 171 | 82 | 15 | 0 | -17 | -82 | -168 |
+
+(400, 500, 600, 700, 800 with the final AF_PD_K 0.0027; 580 and 620 measured with 0.0029.) A turns 171 into 171 x 0x128 / 256 = 198 pulses.
+
+Linear through 0, about 310 per block, both signs; every area (0-0x5C) shows the same sign as 0x5D, lines 0 and 1 alike. The correlation shift A interpolates is 2 samples per block on line 0 (F: k = 2 at d = 1 block, k = 1 at d = 0.5 with a 0 minimum).
 
 What AF-S does today (K-1 II, viewfinder, Spot, lens starting at 600, half-press 3 s; `scene-focus` = subject; F, the lens position from the `pentax-af` lines, one run each):
 
 | Subject | Lens path | Lens at the end |
 |---|---|---|
-| 200 | towards infinity at 2000-4000 pulses/s to 94 (overshoot), back to 189, then small steps | 184 |
-| 900 | towards closest focus to 873, then small steps back through 792, 811 | 804 |
+| 150 | towards infinity to 551, back to 557, to 603 (40-50 pulse moves back and forth) | 597 |
+| 400 | towards infinity to 449, then 1-15 pulse steps down to 411 | 411 |
+| 800 | towards infinity to 469, back to 489, 475 | 475 |
+| 1100 | towards infinity to 545, then towards closest focus to 937 and 4-14 pulse steps up to 1086 | 1086 |
 
-The first drive goes the right way and lands near the subject; the steps after it do not converge (runs differ in where they end). F, the selected area's defocus at rest (SetBackupDefocusData FUN_40034C1C, area 0x5D; lens 600, no half-press; most frequent value over about 100-350 readouts):
-
-| `scene-focus` | 800 | 700 | 580 | 560 | 500 | 400 |
-|---|---|---|---|---|---|---|
-| d (blocks) | -10 | -5 | 1 | 2 | 5 | 10 |
-| defocus | 3176 | 1484 | 346 | 673 | 1690 | 3228 |
-
-That is about 330 per block, linear from one block up. Below one block (under 20 pulses from the subject) the experiments gave nothing consistent, so AF-S cannot settle: a sub-block phase picture needs the per-sub-line geometry, and the per-pixel and per-row correction tables are blank (0xFF) on these bodies. With the old picture (18 pixels of a block as neighbouring image points) only d near 0 and 20 px gave plausible values. Other layouts tried (scratchpad only): the two halves of a block as the pair gave 25, in focus, at every shift; a flat line 1 gave 0 for the selected area; a texture knot every 3 columns gave the same magnitudes but drove a half-press the wrong way.
+F: every half-press starts with the same move towards infinity at 2000 pulses/s before A has a new measurement (AfDebug events 1, 2, 14, 16, FUN_4003EF38), whatever the subject; after it A moves in steps, often towards the subject, and runs differ. During the half-press A sets the Spot defocus (SetBackupDefocusData, area 0x5D) to 0 and rarely to a value again, though the readouts go on. A never declares focus during the half-press: its in-focus test (AfFocus FUN_40044F58: |Spot defocus| within the focus width, 8 seen, sets AfAccessor +0xB3, the AfDebug "Infocus" flag) runs only from the idle AF calculation (FUN_4003B154), not in the half-press sequence (FUN_4003B300 -> FUN_40038C28). So AF-S still does not settle or confirm: the next step is that sequence's decision logic (why it starts with a search move, when it calls the in-focus test). Tried (scratchpad only): AF_PD_K from 0.0027 to 0.05 (first drive always towards infinity, searches to the stops at the larger values), a knot every 2 or 3 columns, line 1's phase inverted (the area signs then disagree).
 
 Also seen: `AF_SENSOR_READ_ERROR` / `AF_DMAC_TRANSFER_ERROR` (SP count 5832: every pixel counted, a DMA zone not finished) once every 10-30 s during AF, before and after this change; holding the pixel clock while the compare interrupt is pending did not remove it.
 
 KP: the link, lens and lever work as on the K-1 II, but its AF readout waits on a different "AD end" (GIC 0xD8 or a GPIO line, AfSensorReadout FUN_400A250C / FUN_400A20AC), not modelled, so each readout asserts at `AfSensorReadout.cpp:1138` (`WaitAdEnd`, `AD1 ProcessTime: 31, ErrorTime: 30`). F: AD1's line is GPIO 0xD0002000 bit 4 (done when set), and KP image A never touches UDC1 or HDMAC1 ch5 / ch6: it programs and polls the ADC unit at 0x2C010000 instead. So the KP needs its own readout model; making bit 4 follow the K-1 II's pixel count did nothing, since that count never runs on the KP.
+
+Regression of the texture fix, the thermistor and the new scale (fork 797fe35 against 59ed9d1, the same scripts on both builds): K-1 II `reg.sh` with `af=0`: status, playback, menu and LV screens byte-identical; the LV run's return screen differs from its status screen in the exposure-meter box (x 230-260, y 234-248) in both new runs, not in the old one (the box was already seen to vary between runs); the capture's modes and drive events are the same and its JPEG differs in 2907 and 3366 bytes (CameraTemperature 0 C -> 25 C; two old-build runs once differed by about 3200, AEMeteringSegments). With `af=1`: status and menu differ only in that box; the LV frames match in a second pair of runs (the `OK LV` guide shows in some runs of either build); one of two new captures printed `Assertion failed : ' m_PpuObReadComp '` (CaptureB), the other did not, and the old build's `af=1` LV run once failed to leave LV. KP `cap.sh` with `af=0`: every screen the same hash as the old build, the JPEG differs in 10 bytes (CameraTemperature 0 C -> 25 C); with `af=1` the same `WaitAdEnd` assertions as before.
 
 Regression of the block-layout picture (fork 54a7c0d against 43d7dc8): with `af=0` the Spot-area menu, status and half-press screendumps are byte-identical (`af.c` runs only with `af=1`).
 
