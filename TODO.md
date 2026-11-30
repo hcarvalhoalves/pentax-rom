@@ -154,6 +154,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 ### More PRIME IV bodies
 
 - [ ] Another Milbeaut PRIME IV body (K-70, KF, ...): body description from its firmware, plugin table
+  - Blocked: no other body's update file is in the working tree (only `k1II_v251.zip`, `kp_v131.zip`). Needed, one of: K-70 1.16, `k70_v116.zip` (holds `Fwdc234b.bin`, 8.1 MB), from <https://www.ricoh-imaging.co.jp/english/support/digital/k-70.html>; KF 1.33, `kf_v133.zip` (holds `Fwdc245b.bin`, 8.2 MB), from <https://www.ricoh-imaging.co.jp/english/support/digital/kf.html> (both pages as of 2026-11-30). Put the zip next to the others in the working tree.
+  - Check first: both files are under half the size of the KP's and K-1 II's 18.9 MB `fwdcNNNb.bin`, and Ricoh markets the K-70 and KF with PRIME MII, not PRIME IV, so they may need their own decryption and machine rather than a body description on this board. The remaining PRIME IV body would then be the original K-1 (Mark I); its update file is listed on Ricoh's download index, <https://www.ricoh-imaging.co.jp/english/support/download_digital.html>
 
 ## PRIME III (K-3 II)
 
