@@ -81,9 +81,9 @@ sequenceDiagram
   Note over A: bx 0x40000000 (A_reset), __scatterload,<br/>main 0x400F4F10 (GIC CPU interface,<br/>IRQs to CPU1)
   Note over B: REALOS 0x4026822C, factory phases
   Note over A: REALOS 0x400E0FB8, factory phases
-  A-->>SH: boot stage at 0x416A0000 advances<br/>(writer not traced)
+  A-->>SH: boot stage at 0x416A0000: 1 System, 2 BasicFactory,<br/>5 RootFactory started
   SH-->>B: B waits for stage 2 or more<br/>(WaitCpuCoreBasicFactoryStarted, 700 x 1 ms)
-  B-->>SH: boot stage at 0x416A3000 advances<br/>(writer not traced)
+  B-->>SH: boot stage at 0x416A3000: 1 System, 2 BasicFactory,<br/>3 FileSystem, 4 Service initialized, 5 RootFactory
   SH-->>A: A waits for stage 5 or more<br/>(WaitDspCoreRootFactoryStarted)
   end
 ```
@@ -697,6 +697,18 @@ Mirror and shutter: image B has `PermitMirrorUp` / `PermitMirrorDown` / `PermitS
 | 0x416A0000        | CpuCore (A) | +0x00 stage counter; +0x20 BE32 git revision; +0x24 BE16 length; +0x26 build-time string | A writes info in `FUN_40021e44` (RootFactory SystemInitialize) via `FUN_400d8a74`. B waits until stage >= 2 (`FUN_409df574` "WaitCpuCoreBasicFactoryStarted", poll `FUN_403d012c`, 700 x 1 ms). B prints it in `FUN_40466e80`. |
 | 0x416A3000        | DspCore (B) | same layout                                                                              | B writes info in `FUN_409def0c` via `FUN_403cff68`. A waits until stage >= 5 (`FUN_40021f8c` "WaitDspCoreRootFactoryStarted", poll `FUN_400d8b34`). B waits for >= 4 itself (`FUN_408bc088`).                                  |
 | 0x416A4000 (byte) | —           | B sets 0xA5 at init                                                                      | A waits up to 1400 ms for `'Z'` (0x5A) or 0xFF (`FUN_400d8bbc`, called from `FUN_4000b44c` "WaitRegisterCommands"). Purpose: shell-command registration (likely).                                                              |
+
+**Who advances the stage words.** Each core's RootFactory start-phase handler stores the stage through a pointer literal (A `DAT_401131f8` = 0x416A0000, B `DAT_40d1d960` = 0x416A3000), which is why no direct store to the address shows up in the decompile. The value is written right before the matching "... is started" console line. Confirmed with a store-watch plugin on the K-1 II under the launcher. Stores in boot order: B 0, A 0 (`FUN_4021975c`), A 1, B 1, B 2, A 2, B 3, B 4, B 5, A 5.
+
+| Stage | A (CpuCore), start dispatcher `FUN_4002238c`, phases 0-2 | B (DspCore), phase loop `FUN_409ddb20` (Initialize +8 / Build +0xC / Start `FUN_409df44c`, phases 0-4) |
+|-------|----------------------------------------------------------|------------------------------------------------------------------------------------------------|
+| 1     | phase 0 "System is started"                              | Start phase 0 "System is started"                                                              |
+| 2     | phase 1 `FUN_400222c8` "BasicFactory is started"         | Start phase 1 "BasicFactory is started"                                                        |
+| 3     | —                                                        | Start phase 2 "FileSystem is started"                                                          |
+| 4     | —                                                        | Build phase 4 (`FUN_409defac`) `FUN_409de6e8` "Service is initialized"                         |
+| 5     | phase 2 `FUN_40021f44` "RootFactory is started", after A waits for B >= 5 (`FUN_40021f8c`) | Start phase 4 `FUN_409df050` "RootFactory is started"                    |
+
+So A's 2 releases B's WaitCpuCoreBasicFactoryStarted, B's 4 releases B's own WaitServiceInitialized (`FUN_408bc088`), and B's 5 releases A's WaitDspCoreRootFactoryStarted. A never writes 3 or 4. KP not checked (same code shape is likely, with the shared section at 0x41300000).
 
 ### 3. Shared-memory layout (0x41600000-0x416FFFFF, strongly-ordered)
 
@@ -1458,7 +1470,6 @@ Peripheral differences seen at run time (each body is a machine, `pentax-k1ii` /
 - Which UART/CSIO/timer/DMA channels and pages each core uses at run time: the driver factories in A (FUN_4000f304, FUN_400120d4, FUN_40015114, FUN_40019ff0, ...) take config tables that were not decoded, and both images contain the same driver library for 0x2C01xxxx-0x2C09xxxx, 0xD000xxxx and 0xFFF51000.
 - Which GIC IDs map to which peripherals (A-only: 0x3D, 0x5C, 0x5D, 0x81, 0x99, 0xC8, 0xD0, 0xD1; the hand-off set: 0x5F, 0x82, 0x85, 0xBC).
 - The meaning of most entries in the 119-entry shared-memory table (e.g. idx 4 = 0x416000C0/0x800, idx 48 = 0x41604000/0xBFF0, idx 104 = 0x416E0000/0x20000, idx 86 = 0x416B0000/0x8100); only the 0x416A0000/0x416A3000/0x416A4000 blocks were traced.
-- Who advances the boot-stage words at 0x416A0000/0x416A3000 (probably SharedMemory idx 78/81 through an object call); no direct store was found.
 - The purpose of 0x416A4000 ('Z' marker) and the 0x416A4002+0x30E0 area; WaitRegisterCommands suggests shell-command registration across cores.
 - Identity of the 'RB_Cpu' co-processor loaded through 0xD0020000/0xD0030000 (PPU/PDSP?) and of the runtime base pointer [0x412145c8] for its two large blocks.
 - What the 'DPU' chip is, and which core and actuator actually drive the mirror and shutter motors. (The 'M100' is the viewfinder AF sensor module: see 4f.)
