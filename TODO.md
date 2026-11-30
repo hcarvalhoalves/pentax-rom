@@ -133,7 +133,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] `sensor-raw` with a KP DNG: two-channel interleaved readout, development, statistics, RAW files byte-identical
 - [x] LCD switch-off after a viewfinder shot explained (firmware behaviour)
 - [ ] `m_PpuObReadComp` assertion on a capture from live view under host load
-- [ ] Check whether the KP uses the same high-ISO NR engines (no ISO 3200+ still tried)
+- [x] Check whether the KP uses the same high-ISO NR engines: yes, statically (same drivers, registers, masks, GIC 0x43 / 0x4F ISRs and events; the board's model is body-agnostic, so a KP ISO 3200+ still will find them). Not run: the emulated KP cannot reach a high ISO ([KP high-ISO NR](prime-iv/emulator/EMULATION.md#kp-high-iso-nr))
+- [ ] KP: a way to set the ISO (neither e-dial in Sv, nor Up, changes it; P runs at the fixed ISO 100), then one ISO 3200+ still to confirm the NR engines at run time
 - [x] Movie (`sw_movie` on V): movie live view and recording (common items above)
 - [ ] `Fx1 Check` shows a green background instead of the check picture
 - [ ] Shots-remaining line on the status screen with a card
