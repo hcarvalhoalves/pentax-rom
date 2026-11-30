@@ -40,7 +40,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Auto power off skipped so long sessions stay up
 - [x] One-line launcher ([`launch.sh`](launch.sh), at the root for every architecture; PRIME IV part in [`launch-prime-iv.sh`](prime-iv/emulator/launch-prime-iv.sh)) from a firmware zip and a DNG
 - [x] Firmware time at wall-clock speed (0.98-0.995, was 0.47-0.79): precise main-loop waits on macOS, cached `sensor-raw` LV development, faster card writes and still development ([Performance](prime-iv/emulator/EMULATION.md#performance))
-- [ ] Shake-reduction IC (SRIC / SAMBA-Z) device model (today the plugin forces its result OK)
+- [x] Shake-reduction IC (SRIC / SAMBA-Z) device model on the K-1 II: boot commands, upload checksums (sum of big-endian words), Mtor/Rtom handshake, Mrhs/Rshs frames with idle `'Y'` replies; `SAMBA-Z BOOT NG` and `SRIC Handshake NG!!` gone, the plugin no longer forces the result there ([SRIC (K-1 II)](prime-iv/emulator/EMULATION.md#sric-k-1-ii))
+- [ ] SRIC: the KP's pins (its plugin result rewrite stays); replies to B's commands (shake data, the information record behind Exif tag 0x241, sensor-shift moves: SR, pixel shift, AA filter simulation)
 - [ ] PPU accelerator chip: real replies, the 0xDA handshake interrupt, register reads
 - [x] K-1 II viewfinder AE sensor: its VSYNC (no more `[ASS] AFE VSYNC ERROR`), AFE registers and metering frames from `sensor-raw` ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii)); image A's `WaitNormalAdEnd` explained (its ADC averaging, ends since the tick fix)
 - [x] K-1 II AE metering that follows the scene: P / Av / Tv / Sv track `scene-ev` about 1:1, calibrated to the as-shot EV ([AE metering sensor](prime-iv/emulator/EMULATION.md#ae-metering-sensor-k-1-ii))
