@@ -1589,7 +1589,7 @@ Firmware behaviour, not a board gap. About 2 s after the status screen comes bac
 ### Open problems (KP)
 
 - `Fx1 Check` in the Custom Image screen shows a green background instead of the check picture (no development model).
-- The board ID is 0 (FUN_408F66DC), so LV and capture run without mirror and shutter. The ID a real KP reads is unknown, and with a non-zero ID the exposure values blank after LV (not investigated). A non-zero ID would also need `k1hle`'s capture drive events at the KP's PermitMirrorUp 0x403552E8 (request FUN_4035B108), PermitExposure 0x403554F8 (FUN_4035B274) and PermitMirrorDown 0x403555B0 (FUN_4035B378); not hooked.
+- The board ID is 0 (FUN_408F66DC), so LV and capture run without mirror and shutter. A real KP most likely reads 4 or more (inferred from what the firmware tells apart, see [Board ID](../firmware/ARCHITECTURE.md#board-id-boardver)), and with a non-zero ID the exposure values blank after LV (not investigated). A non-zero ID would also need `k1hle`'s capture drive events at the KP's PermitMirrorUp 0x403552E8 (request FUN_4035B108), PermitExposure 0x403554F8 (FUN_4035B274) and PermitMirrorDown 0x403555B0 (FUN_4035B378); not hooked.
 - `Frame Drop by Process` once or twice at LV start (every pass before the B2Y timing fix, see [Performance](#performance)).
 - USER3-5 on the mode dial have no key.
 - `sw_afmdsel` (F) and `sw_flpop` (X) set their bitmap bits, but nothing visible changed at the status screen, and F held while turning the front dial changed nothing either. What they do is unknown.

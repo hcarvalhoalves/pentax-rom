@@ -1045,7 +1045,7 @@ The decompile is **not always right**. `FUN_403a29b4` is shown as an endless loo
 ### Boot-time hardware sequence (image B, `FUN_4021ab98`, verified by disassembly at `0x4021ab98`)
 1. Clean D-cache (`FUN_4021952c`), then PL310 clean-by-way (`FUN_403a29b4`).
 2. SRAM routine 0x010041DC (load address 0x410147BC) programs **PL310 address filtering**: 0xF8102C04 = 0xD0000000, 0xF8102C00 = 0x40000001. So 0x40000000-0xCFFFFFFF goes to the DDR master port.
-3. `FUN_40396b64` reads the board ID from GPIO: port 9 bits 0-1 and port 11 (0xD000202C) bits 3-4, after setting DDR to input and pulls via +0x300/+0x400.
+3. `FUN_40396b64` reads the board ID from GPIO: port 9 bits 0-1 and port 11 (0xD000202C) bits 3-4, after setting DDR to input and pulls via +0x300/+0x400 (see [Board ID](#board-id-boardver)).
 4. `FUN_4021975c` clears the IPC SRAM.
 5. `FUN_4021aa1c` sets up CRG and TOP:
    - CRG +0x24 |= 0x700000; +0x1C low byte = 0xEF.
@@ -1059,6 +1059,42 @@ The decompile is **not always right**. `FUN_403a29b4` is shown as an endless loo
 6. GPIO EPCR/pin init: `FUN_4021acd0` if board ID == 10, else `FUN_4021b278`.
 7. GPV remap |= 0xDB; 0x3F000040 |= 0x80.
 8. 0x416FFFF0 = 1, then SEV (releases the other cores).
+
+### Board ID (`BoardVer`)
+
+[FACT: decompiled K-1 II (`FUN_40396b64` and its 38 callers) and Ghidra on the KP (`FUN_408F66DC` and its 36 callers)]
+
+- **What it is**: a 4-bit hardware strap that the firmware calls the board version. B prints it as `BoardVer : %02X` (K-1 II `FUN_409df41c`, KP `FUN_40A5091C`) and a test screen shows it as `BOARD VER:%08lx` (K-1 II `FUN_4050fd7c`, KP `FUN_405EEFC4`). DspVersionInfoToCpuService sends it to A as the low nibble of byte 5 of B's version record (KP `FUN_4034AA78` / `FUN_403EDFC4`, K-1 II `FUN_40254368` / `FUN_4036b9d0`).
+- **How it is read**: once, then cached (K-1 II 0x41211859, KP 0x41011B61). The four pins are set to inputs (DDR +0x100 cleared) with their pulls programmed (+0x300 and +0x400 bits set; the KP first clears +0x300, sets +0x400, then sets +0x300 again). The code then waits 0x2741 private-timer ticks and reads them as ID = P11.4 << 3 | P11.3 << 2 | Pn.1 << 1 | Pn.0. P11 is 0xD000202C. Pn is port 9 (0xD0002024) on the K-1 II and port 10 (0xD0002028) on the KP. [INF: +0x400 set selects pull-up, so a pin with no strap resistor reads 1 and a board with no straps reads 0xF.]
+- **The emulator reads 0 on both bodies.** GPIO reads return the stored PDR word, and nothing writes those bits.
+
+The two bodies give the values different meanings. On the K-1 II only one value is special. On the KP the firmware tells apart 0, 1, 2 or 3, and 4 and up.
+
+| Behaviour (K-1 II function / KP function) | K-1 II | KP |
+|---|---|---|
+| No AE sensor: AeSensorControl +0xC = 0 `VALID AE SENSEOR FUNC CALL` (`FUN_4038d1bc` / `FUN_40936760`), AeSensorService and AeSensorExposureService idle | 10 | 0 |
+| CaptureBayer and LV skip the mirror and shutter (+0x16E / +0x17E = 1: `FUN_403853c4` / `FUN_4092EB88`) | 10 | 0 |
+| Firmware update waits 3 s (`please wait %d s until the fw update is starting...`, `FUN_40515630` / `FUN_405F64BC`) | 10 | 0 |
+| Other services skip a step: `FUN_405169f0` / `FUN_405F78C0`, `FUN_404b07f8` / `FUN_404DA4E8`, `FUN_40672758` / `FUN_40738DC8`, `FUN_403ac940` / `FUN_4041C53C`. K-1 II only: the media power driver (`FUN_4035f5c4`). KP only: the step before `Good bye` (`FUN_405F50F4`) and the port opened by `FUN_4047A204` | 10 | 0 |
+| The audio test (`Run audio test of < Recording >`) first runs `FUN_40947820` / `FUN_40947FF0` | - | 0 |
+| The sensor-input set-up (`FUN_405f1200` / `FUN_406F645C`) ends with a flag of 0 instead of 1. The K-1 II also uses another lane order; the KP's two branches are otherwise identical | 10 | 0xF |
+| GPIO pin and EPCR set-up at boot | `FUN_4021acd0` for 10, else `FUN_4021b278` | `FUN_403141A8` for 0, `FUN_40314750` for 1, `FUN_40314CF8` for 2/3, `FUN_40313C00` for 4 and up |
+| Clock gate 0xD0001024 = 0x300 instead of 0x400300 (`FUN_4021aa1c`) | 10 | - |
+| Logical-to-physical port table (`FUN_40398658` / `FUN_405AD590`; physical 0xAA = not connected) | one table, except for 10 | 1: almost identity (logical n -> 0x28 + n); 2/3 and the rest (0 and 4 and up) share 19 remaps from that table, and differ from each other in 3 entries (logical 0x62, 0x89, 0x8D) |
+| Port 0xBD instead of 0xC4 for SlimportService (`FUN_4063E140`) | - | 1 |
+| A detect bit comes from a device register over the bus (`FUN_4053FB5C`), or else from GPIO port id 0x85; FUN_408D6280 drives one port group or another | - | from the device for 0 and 1, from the GPIO for 2 and up |
+| FrontEndDriver opens two more ports, ids 0x88 and 0x21 (`FUN_409FAE18` / `FUN_409FB01C`) | - | 3 and up |
+| DspCoreInstructionService sends its instruction and waits up to 1 s for the reply (+0x7A, `FUN_40915AF4` / `FUN_409163EC`) | - | 0 to 3; skipped from 4 up |
+| Boot (`FUN_40313A3C`) chooses which status bits decide the warm-start path | - | one rule below 2, another from 2 up |
+
+**Meaning** [INF]:
+- The KP's 0 and the K-1 II's 10 mark the same kind of board: no AE sensor, no mirror or shutter mechanism, and a slower firmware update start. That is a development or DSP-only board.
+- On the KP, 1, 2/3 and 4 and up look like successive board revisions. Revision 1 still uses a near-identity port table. Each later step changes a few port assignments or adds a feature: a GPIO detect input from 2, two FrontEnd ports from 3, and no DSP-core handshake from 4. 0xF (no straps fitted) is handled as one more special case.
+
+**What a real KP reads** [INF; it cannot be read without a body]:
+- The ID is not 0, because a production KP has an AE sensor and a mirror and shutter.
+- Most likely it is 4 or more: the newest distinctions in 1.31 are "3 and up" and "4 and up", and the else branches of the pin set-up and the port table are what the shipping firmware treats as the default.
+- On a real body the value can be read from B's `BoardVer : %02X` console line, from the test screen's `BOARD VER`, or from byte 5 of the DSP version record.
 
 GIC SPIs whose priority B sets in `FUN_4021a4c8`:
 
@@ -1423,7 +1459,7 @@ Peripheral differences seen at run time (each body is a machine, `pentax-k1ii` /
 - **Keys and dials** (A, FUN_400D2D3C; verified by tracing the bitmap at 0x400D3398 and on screen). The switch ids are renumbered: the KP's id 9 is `sw_erase` (the K-1 II's is `sw_raw`), `sw_door` is 0x34 (K-1 II 0x32), and there is no `sw_aelock`. DPU rows: row 0 bit 0 OK, bit 1 INFO, bit 2 MENU; row 1 bits 0-3 left/right/up/down, bit 4 `sw_afmdsel`, bit 5 `sw_afmode`; row 2 bits 0-2 function dial (code 6 reads as 7), bit 3 `sw_raw` (Fx1), bit 4 `sw_flpop`, bit 5 `sw_live`, bit 6 `sw_movie`, bit 7 `sw_erase` (Fx2 when shooting); row 3 bits 4-7 mode dial (13 reads as 12), bits 0-3 setting dial. Every row idles 0xFF (the K-1 II has one active-high bit in row 1). DPU reg 1: bit 3 `sw_xvavset`, bit 5 green, as on the K-1 II; bit 2 is the USB cable (debounced; it is ISO on the K-1 II); bits 0 and 1 are ids 0x15 and 0x19, which are not in B's translator table. E-dials, shutter, AF start and the power block use the K-1 II's wires.
 - **Dial codes** (Gray codes, names read off the screen): mode dial 3 AUTO, 1 P, 5 Sv, 7 Tv, 6 Av, 14 TAv, 15 M, 12 B, 8 USER5, 9 USER4, 11 USER3, 10 USER2, 2 USER1; function dial 4 C1, 5 C2, 1 C3, 0 CH/CL, 2 HDR, 3 AE, 7 `--`; setting dial (FUN_400D252C) 14 detents 0xF, 0xD, 9, 0xB, 3, 1, 5, 7, 6, 2, 0xA, 8, 0xC, 0xE, whose step goes to bitmap byte 10. Each list is in one-bit-step order, so it is probably the physical order (inference).
 - **Live view** (verified on the board; walked with plugin traces). The KP's LV GUI modes are 2 (mode guide over the picture) and then 3 (the live-view screen, about 3 s later); mode 1 is the status screen. The GUI keeps LV only while `sw_live` (row 2 bit 5) reads pressed: a held key gives modes 2 then 3, the release gives mode 1 and FUN_4049E924 stops LV through FUN_406CD348 (event 0x1110011 to LiveViewService). Inferred: the firmware treats the line as a level, so the board models L as a toggle (flipped on each key release, since a held host key autorepeats its key-downs). The LV start differs from the K-1 II's in five places:
-  - **LiveViewService** (event handler FUN_4063B514, request word +0x1E8: 0x8001 start, 4 stop, 0x4000) skips the shutter when `[[this+0x44]+0x17E]` is set. FUN_4092EA7C sets +0x17E when the board ID FUN_408F66DC (cached at 0x41011B61; bits from 0xD000202C b4/b3 and 0xD0002028 b1/b0 after reprogramming their pulls) is 0. The board reads 0, so LV runs without shutter drives (inferred: ID 0 is a body without the mechanism, such as a test board). With a forced non-zero ID (1 or 3) LV also works and PermitShutterOpen is used (see ReleaseService), but the exposure values blank on the status screen after LV.
+  - **LiveViewService** (event handler FUN_4063B514, request word +0x1E8: 0x8001 start, 4 stop, 0x4000) skips the shutter when `[[this+0x44]+0x17E]` is set. FUN_4092EA7C sets +0x17E when the board ID FUN_408F66DC (cached at 0x41011B61; bits from 0xD000202C b4/b3 and 0xD0002028 b1/b0 after reprogramming their pulls) is 0. The board reads 0, so LV runs without shutter drives (inferred: ID 0 is a board without the mechanism, the KP's counterpart of the K-1 II's ID 10, see [Board ID](#board-id-boardver)). With a forced non-zero ID (1 or 3) LV also works and PermitShutterOpen is used (see ReleaseService), but the exposure values blank on the status screen after LV.
   - **ReleaseService**: PermitShutterOpen FUN_40355690 waits for state +0x38 = 0, sets +0x38 = 4, clears flag 0x100 and tail-calls the drive request (`b 0x4035B2F4` at 0x40355718; Ghidra inlines it), which fills the drive object [this+0x20] and posts 0x10000000 to the drive task FUN_4035AE4C (event group 0x4104A69C). The caller then waits for flag 0x100 (FUN_4035571C). The listener FUN_40354E1C (vtable 0x40E07D60) maps 0x400007 to flag 0x100 like the K-1 II's FUN_40261A68, but its other cases are renumbered: 0x40000B needs state 5 and sets flag 0x2000, 0x40000D state 6 and 0x8000, 0x40000E state 7 and 0x10000; there is no 0x400008 (shutter close) case. The KP's shutter close FUN_40355838 calls the close request FUN_4035B3EC (event 0x2000000) without a state and without a wait. The K-1 II-shaped matches 0x403558A0 / 0x40355950 are states 6 / 7.
   - **Sensor link (SLVS-EC through the PPU).** FUN_40673C10 (LV start, called from FUN_4067B4EC at 0x4067BB44) loads reload-timer ch3 (0x2C011030) with a 120 us one-shot through FUN_409FB8D4 -> FUN_40534B84 (ctrl 0x1002, reload +8, RELD 0x10 off, INTE 0x08, TRG 0x01) and waits, with no timeout, for flag 2 at +0x28 (FUN_409FB8E4). The listener FUN_409FABC8 sets that flag for IRQ 0x83 (the timer object's IRQ field +0x2C; the ISR, vtable +0x3C FUN_4053496C, needs UF and INTE set and then clears UF). It then polls PPU register 0x1108 (FUN_405C2E48): bit 1 is training complete (FUN_4098ABC0, 20 tries of 1 ms, `TRAINING COMPLETE NG`), bit 0 standby-in complete (FUN_4098AC4C), and it writes the value back with bits 2-3 cleared. After 11 failed tries it prints `[LVS] SLVS-EC Training Retry NG`. PPU register reads are a header frame `01 01 <addr LE32> 00 00` followed by a 2- or 4-byte data phase that re-arms only the HDMAC counts; the completion FUN_405C1D74 copies the value from rxbuf + 8 into the register cache at +0x7C + 2 x index.
   - **Per-frame "process done"**: the LV frame step FUN_406773C8 waits up to 1 s for flag 8 (FUN_40672208, `[LVS] WaitForProcess() NG PATTERN:0x00000008`, then `RestartImageSensor`). The flag comes from event 0x5025001 (dispatcher FUN_406708EC, 0x40670C50), which FUN_40989710 posts for GIC 0xDA (EXIU ch 30, inferred from the EXIU mapping). The K-1 II's LV has no such wait.
