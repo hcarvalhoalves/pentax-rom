@@ -58,7 +58,7 @@ fi
 B=$C/$BODY
 mkdir -p "$B"
 [ -f "$B/nand.img" ] || python3 -I "$R/emulator/mknand.py" "$B/nand.img" >/dev/null
-[ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 $DNG >/dev/null
+[ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 ${DNG:+"$DNG"} >/dev/null
 
 echo "launch: $NAME, sensor $DESC; console: $B/console.txt"
 exec "$QEMU" -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_OPTS}" \
