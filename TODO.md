@@ -56,10 +56,14 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] AF motor runs AfControl's whole drives: encoder edges on EXIU ch 0x10 (AfMotor's stall check), UDC3 counting towards zero, a timer that never reads the same value twice ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
 - [x] AF line-sensor picture in the firmware's block layout (18-pixel blocks = 2 halves x 9 sub-lines, one column per block, FUN_40087FD0; pairs between segments 3 / 7, 4 / 8, ...), the lens latched at readout start: the Spot defocus is linear, about 330 per block, and a half-press first drives the lens towards the subject ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
 - [x] AF defocus below one block: the picture's texture had half its pixels saturated (an unsigned-arithmetic bug); fixed, the Spot defocus is linear through 0 (about 300 per block), every area agrees in sign; the phase scale follows A's own pulse conversion (AfPulse +0x62) and its in-focus offset; the thermistor reads 25 C (it read 400 C, which skewed the AF temperature correction) ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
-- [ ] AF-S that focuses and confirms: every half-press starts with a move towards infinity, A steps towards subjects on that side and stops short of the others, and never runs its in-focus test (AfFocus FUN_40044F58, |defocus| within the width, AfAccessor +0xB3) during the half-press. Next: the half-press sequence's decisions (FUN_4003B300 -> FUN_40038C28, FUN_400396DC), then the observable (VF indicator, beep, MakerNote AF points in focus)
+- [x] AF-S that focuses: the AF motor has inertia, turns its encoder at each pulse and raises EXIU ch 0x10's interrupt, a PWM trigger sets IRQF; A's sequence runs to its end and the lens ends within 2-13 pulses of `scene-focus` (150-1100, Spot, one QEMU on the host); MF (J) still drives nothing ([Autofocus](prime-iv/emulator/EMULATION.md#autofocus-af1-in-progress))
+- [ ] AF focus confirmation outside image A: no AF beep (AF_Beep.bin never read), B's AfOk not written, no VF indicator; find how A reports AF done to B in viewfinder shooting
+- [ ] AF runs with several QEMUs at once see AfMotor stalls (its 1 ms loops on the virtual clock); a deterministic clock (icount) or a less busy host
 - [ ] `AF_SENSOR_READ_ERROR` / `AF_DMAC_TRANSFER_ERROR` once every 10-30 s during AF (every pixel counted, a DMA zone unfinished)
 - [ ] KP AF readout: KP A uses the ADC unit 0x2C010000 (polled), not UDC1 / HDMAC1; AD1's end is GPIO 0xD0002000 bit 4 set, AD0's a bit clear, or GIC 0xD8
-- [ ] AF-C, focus-priority release, live-view contrast AF
+- [ ] AF-C: with AF.C in the menu A still runs the AF-S sequence once and does not follow `scene-focus` changes (INF: the menu setting does not reach A's AF mode, FUN_4002CECC)
+- [ ] Focus-priority release: Space releases at once without focus (`k1hle` forces ReleaseCheck's gate and skips A's release sequence)
+- [ ] Live-view contrast AF
 - [ ] Lens: contacts, lens ROM, aperture and AF motor
 - [ ] GPS
 - [ ] Sub-MCU multi-segment commands 0x01/0x02/0x05/0x06 and byte-mode CpuCom
