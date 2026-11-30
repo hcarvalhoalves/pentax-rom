@@ -1460,6 +1460,8 @@ The KP runs on the same core and plugin: its machine `pentax-kp` differs from `p
 - No shutdown: `k1hle` skips the KP's auto power off request (cause 1) as on the K-1 II, and the camera still answers keys past firmware time 120 s; `PH ON->OFF` at about 11 s is A's metering timer, which only stops A's `Temperature` log.
 - MENU opens mode 74 (`Custom Image`, `AF with Viewfinder`, `AF with Live View`, ... over `Menu.jpg`), Down moves the highlight, INFO opens the control panel (shots remaining 13 with the card, date 01/01/2017), and P shows the DNG on the card with its info overlay, as on the K-1 II.
 
+- English menus are expected. `A:\LE\LE_*.bin` and `A:\RT\RT_*.bin` are fonts, one pair per script (Latin, JP, CN_T, CN_S, KR), not language files: `LE_*` starts `LELR`, `Unicode UCS-2`, and the loader's asserts are `ptFontLoadInfo->parchDataBufferLE != NULL` / `...RT != NULL` in `LoadFontData`. The path table holds one entry {RT, LE, flags, 1} per script (KP 0x40D90884, K-1 II 0x40D100F8). Fonts load when text first needs them: the `JP` pair loads when the menu opens (just after `Menu.jpg`), on the K-1 II as well, and the Language page also loads `CN_T`, `CN_S` and `KR` to draw each language's name in its own script. The menu language is the Language setting, and it is English with the first-boot markers. Inferred: the menu needs the JP font for a Japanese label such as `Language/言語` (the firmware holds 言語 20 times, UTF-16).
+
 With the NAND image (see [NAND](#nand-nand-image)) the modes are 259 1 / 190 1 / 74 / 259 1 2 3 1 1 / 259 1 259 4 1 190. The status screen no longer
 shows E000, and playback, MENU and the capture JPEG are unchanged.
 
@@ -1608,4 +1610,3 @@ Firmware behaviour, not a board gap. About 2 s after the status screen comes bac
 - USER3-5 on the mode dial have no key.
 - `sw_afmdsel` (F) and `sw_flpop` (X) set their bitmap bits, but nothing visible changed at the status screen, and F held while turning the front dial changed nothing either. What they do is unknown.
 - The SRIC is not modelled: `KB581s.bin` is served and the result is forced OK, as on the K-1 II.
-- The KP opens the A: language files `LE_JP.bin` / `RT_JP.bin`, yet the menus draw in English.

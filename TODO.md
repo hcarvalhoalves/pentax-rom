@@ -139,7 +139,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Movie (`sw_movie` on V): movie live view and recording (common items above)
 - [x] `Fx1 Check` shows a green background instead of the check picture: fixed by the still development. Check takes a check exposure and develops it with the setting under the cursor; the screen now shows the DNG's scene, or the colour bars without one ([Buttons (KP)](prime-iv/emulator/EMULATION.md#buttons-kp))
 - [x] Shots-remaining line on the status screen with a card: shown since the launcher's NAND clears `E000` (inferred: its warning took the bottom row); with the launcher's empty card it reads `JPEG [card] 16` ([Boot and screens (KP)](prime-iv/emulator/EMULATION.md#boot-and-screens-kp))
-- [ ] Menus in English although the Japanese language files are loaded
+- [x] Menus in English although the Japanese language files are loaded: not a fault. `LE_*`/`RT_*` are per-script fonts that load when text needs them (JP when the menu opens, on the K-1 II too); the menu language is the Language setting, English ([Boot and screens (KP)](prime-iv/emulator/EMULATION.md#boot-and-screens-kp))
 - [ ] What `sw_afmdsel` (F) and `sw_flpop` (X) do
 - [ ] Keys for USER3-5 on the mode dial
 - [x] `Frame Drop by Process` every LV pass (same B2Y timing fix as the K-1 II)
