@@ -147,7 +147,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] KP e-dials change nothing on the status screen in M (launch.sh, both clocks, `af=1`), so F + dial cannot change the AF mode or area; `[` changed the shutter speed in an earlier session
 - [x] Keys for USER3-5 on the mode dial: Shift+3, 4, 5 (codes 11, 9, 8); Shift+3 and Shift+5 draw `USER3` / `USER5` ([Buttons (KP)](prime-iv/emulator/EMULATION.md#buttons-kp))
 - [x] `Frame Drop by Process` every LV pass (same B2Y timing fix as the K-1 II)
-- [ ] Occasional KP boot with no console output
+- [x] Occasional KP boot with no console output: a host-clock race (`ICOUNT=off`, 3 of 21 boots): core A writes its log ring before B has set the ring's buffer, faults at address 0 and stalls B; the default deterministic clock does not lose it ([Clock](prime-iv/emulator/EMULATION.md#clock-icount))
 - [ ] Byte 4 of the sub-MCU 0x41 reply
 
 ### More PRIME IV bodies

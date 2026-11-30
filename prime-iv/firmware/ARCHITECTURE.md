@@ -1499,7 +1499,7 @@ Peripheral differences seen at run time (each body is a machine, `pentax-k1ii` /
 - Identities of B static tasks 3 and 5-13 are not confirmed; tasks 2 and 4 contain Marvell WLAN driver strings ('MrvlEvt', 'SDIO_Ctrl_Task').
 - The IPCU register semantics (0xFFF50000) are only partly decoded: send path, mailbox ownership, and why both cores call init with argument 3 (B 0x4049D304(3), A 0x400D7CBC(3)).
 - Which drive 'A:' is for cmd_dc.txt / cmd_cc.txt (SD card or internal flash FS), and which shell commands are compiled in besides '?' (0x408BA5C4)?
-- I did not find what drains the log ring at 0x416B0000 to the UART or to NAND, or whether core A writes there too.
+- I did not find what drains the log ring at 0x416B0000 to the UART or to NAND. Core A writes there too (KP: A's writer at 0x40029FE4 stores into the ring at 0x413B0000 through its +0x10 buffer pointer, and faults at address 0 when it runs before that pointer is set; see the emulator's EMULATION.md, Clock).
 - The REALOS extension service call with TFN -0xE8 (A 0x400E93D8, B 0x4021C4F8) is unidentified.
 - The Thumb regions (A 0x400F0000-0x400FFFFF, B 0x40200000-0x4021FFFF) were not scanned for VFP instructions or for further service calls.
 
