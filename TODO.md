@@ -151,6 +151,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] LCD switch-off after a shot: event 0x3F7's source is the power hold (StateInformation item 4) falling; B's FUN_406B9208 then sends 0x11F0005, GuiApplication's slot 0x4C (FUN_4045F560) posts 0x3F7 to the status mode, as the KP's 0x11F0007 / 0x3FD after A's `PH ON->OFF`. It now comes: the LCD goes black 2 s after the status screen returns (launch.sh, two stills), like the KP; earlier runs never got it ([LCD off after a viewfinder shot](prime-iv/emulator/EMULATION.md#lcd-off-after-a-viewfinder-shot))
 - [x] Live view at 15 passes a second, no `FRAME DROP` every pass (B2Y busy window; it was 7/s on both bodies)
 - [x] Name the mode-dial positions (A's `emulate Mode Dial` table FUN_400BE1D0: the KP's codes; 12 is X; keys 1-9, 0 = P, Sv, Tv, Av, TAv, M, B, X, USER1, USER2)
+- [ ] AF mode button: the KP maps `sw_afmdsel` (the AF mode select button) to F (`kp.c`, row 1 bit 0x10); the K-1 II has the same button (in the AF/MF lever) but no key for it. Find its row/bit in A's key scan (FUN_400be97c, location table 0x40A51D44; A's `emulate ...` debug commands name the switch ids) and map it to F in `k1ii_keys`, so AF-S/AF-C/AF area can be changed from the keyboard as on the KP
 
 ### PENTAX KP 1.31
 
