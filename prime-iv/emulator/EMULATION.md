@@ -10,7 +10,7 @@ How this file is organised: [Common to every body](#common-to-every-body) covers
 
 - [Status](#status)
 - [Common to every body](#common-to-every-body)
-  - [Why QEMU needs a custom board](#why-qemu-needs-a-custom-board) · [Build](#build) · [Machines and adding a body](#machines-and-adding-a-body) · [Run](#run) · [Clock (`ICOUNT`)](#clock-icount) · [Board options](#board-options) · [The k1hle plugin](#the-k1hle-plugin)
+  - [Why QEMU needs a custom board](#why-qemu-needs-a-custom-board) · [Build](#build) · [Machines and adding a body](#machines-and-adding-a-body) · [Run](#run) · [Serial console shell](#serial-console-shell) · [Clock (`ICOUNT`)](#clock-icount) · [Board options](#board-options) · [The k1hle plugin](#the-k1hle-plugin)
   - [Rear LCD](#rear-lcd) · [Buttons (host keyboard)](#buttons-host-keyboard) · [Power-off and the main switch](#power-off-and-the-main-switch) · [SD card](#sd-card) · [Playback](#playback) · [Live view](#live-view) · [Capture (shutter)](#capture-shutter) · [Live view development](#live-view-development) · [AE/AWB statistics](#aeawb-statistics) · [AE metering sensor (K-1 II)](#ae-metering-sensor-k-1-ii) · [AE metering sensor (KP)](#ae-metering-sensor-kp) · [Exposure](#exposure) · [Histograms](#histograms) · [Live-view zoom](#live-view-zoom) · [Face detection (AHIP)](#face-detection-ahip) · [Movie](#movie) · [Autofocus (`af=1`, in progress)](#autofocus-af1-in-progress) · [NAND (`nand-image=`)](#nand-nand-image) · [E000](#e000) · [What the adjust data covers](#what-the-adjust-data-covers-and-whether-defaults-are-adequate)
   - [What the board models](#what-the-board-models) · [Debugging](#debugging) · [Capturing what the firmware programs](#capturing-what-the-firmware-programs-into-the-imaging-pipeline) · [Performance](#performance) · [Open problems (common)](#open-problems-common)
 - [PENTAX K-1 Mark II 2.51](#pentax-k-1-mark-ii-251): [Status (K-1 II)](#status-k-1-ii) · [Boot (K-1 II)](#boot-k-1-ii) · [SRIC (K-1 II)](#sric-k-1-ii) · [Buttons (K-1 II)](#buttons-k-1-ii) · [SD card and playback (K-1 II)](#sd-card-and-playback-k-1-ii) · [Live view (K-1 II)](#live-view-k-1-ii) · [Capture (K-1 II)](#capture-k-1-ii) · [Development and statistics (K-1 II)](#development-and-statistics-k-1-ii) · [Exposure (K-1 II)](#exposure-k-1-ii) · [E000 (K-1 II)](#e000-k-1-ii) · [Resolved: the self-shutdown at 19.5 s](#resolved-the-self-shutdown-at-195-s) · [Open problems (K-1 II)](#open-problems-k-1-ii)
@@ -225,9 +225,58 @@ MODEL=kp FW=kp_plain.bin QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.d
 ```
 
 - [`run.sh`](run.sh) loads the image with `-bios` at 0x40000000 and starts both CPUs at the body's image B entry (`PentaxBody.entry`: K-1 II 0x40200000, KP 0x40300000). Core 1 parks itself, exactly as on the camera.
-- UART ch5, the console, goes to `out/console.txt`. Use `-serial stdio` instead for live output: RX is modelled, but B's shell ignores it (`Serial Input is disabled!`, a factory-only debug flag; see [Open problems (K-1 II)](#open-problems-k-1-ii)); not tried on the KP.
+- UART ch5, the console, goes to `out/console.txt`. Use `-serial stdio` instead for live output. RX is modelled (the serial reaches the firmware's shell); B's shell still ignores input unless DebugService's factory-only "serial input" flag is set, which the `serial-shell` debug patch forces. See [Serial console shell](#serial-console-shell).
 - Console prefixes: `[Cx]` is core 1 (image A, "CpuCore"); `[Dx]` is core 0 (image B, "DspCore"). The number is the firmware's millisecond tick, and the bracketed name is the task.
 - `DISPLAY_OPT` picks the LCD output (default `-display none`): `DISPLAY_OPT="-display cocoa"` opens a 720x480 window, `DISPLAY_OPT="-vnc :0"` serves it over VNC. `QMP=sock` adds a QMP socket (`-qmp unix:sock,server,wait=off`; macOS limits the path to 103 bytes, so use a short relative one).
+
+### Serial console shell
+
+Image B runs a debug command shell (task `Shell`) on the console UART (ch5). Its
+RX path is modelled faithfully ([`soc.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/soc.c) `pentax_uart_rx`: a byte typed into QEMU's serial lands in
+the RX FIFO, sets SSR.RDRF (+3 bit 2), reports in FBYTE, and raises the ch5 RX
+interrupt), so typed bytes reach the firmware exactly as on hardware. Two things
+gate using it:
+
+1. **Attach the serial so you can type.** The launcher's `SERIAL` env var hands
+   QEMU a chardev for ch5 while still logging every byte to `console.txt` (via
+   the chardev's `logfile`). Without it the console is `-serial file:` as before.
+   - `SERIAL=stdio` — type in the terminal that ran the launcher.
+   - `SERIAL="socket,path=/tmp/con.sock,server=on,wait=off"` — then `nc -U /tmp/con.sock` (or a script) connects; keeps the LCD/QMP free.
+   - `SERIAL=pty` — QEMU prints the pty path to open with a terminal.
+
+2. **The firmware only reads input in a factory mode.** B's shell (0x406788A4)
+   reads the UART only when DebugService's "serial input" flag is set
+   (FUN_4050785C). That flag is set only by the factory mode-set service
+   (`SERIAL INPUT : %s`, 0x409050A8), which reads an authenticated factory file
+   from the card; the emulator does not forge or bypass that file. Without it the
+   console prints `Serial Input is disabled!` and stays output only. To use the
+   shell, flash the `serial-shell` debug patch (see
+   [`prime-iv/patches`](../patches/README.md)), which flips the one instruction
+   in the flag getter so it always reports enabled. The patch is debug-only; it
+   skips the gate and should not ship in a real firmware.
+
+Full launch (K-1 II; same for the KP with `serial_shell_kp` and `kp_v131.zip`):
+
+```sh
+python3 prime-iv/patches/apply.py k1II_v251.zip serial_shell -o k1_serial.zip
+SERIAL="socket,path=/tmp/con.sock,server=on,wait=off" DISPLAY_OPT="-display none" \
+  ICOUNT=off ./launch.sh k1_serial.zip &
+nc -U /tmp/con.sock                 # type a command, Enter; prompt is "->"
+```
+
+The prompt is `->`. Commands come from three tables (built-ins, plus
+`A:\cmd_cc.txt` core-1 and `A:\cmd_dc.txt` core-0 names extracted from the
+firmware's drives); `SYS_help` lists them (347 on the K-1 II 2.51). `SYS_help`
+is the only name for the listing — plain `help` answers `'help' is not a valid
+command.`. A sampler, by prefix: `SYS_` (`SYS_help`, `SYS_log`, `SYS_mm` memory
+read, `SYS_reboot`, `SYS_rtc`, `SYS_Gitinfo`, `SYS_lenscpuinfo`), `SW_` inject a
+button press (`SW_ok`, `SW_left`/`right`/`up`/`down`, `SW_info`, `SW_live`,
+`SW_movie`, `SW_erase`, `SW_afmode`), `GUI_` (`GUI_disptest`, `GUI_dispgrid`,
+`GUI_lcdreg`), `CAP_` imaging-pipeline tests (`CAP_JpgEnc`, `CAP_JpgDec`,
+`CAP_Rotate`, `CAP_Affine`, `CAP_stilltest`), `CAF_` AF drive tests, `ppu_`
+PPU register peek/poke, `sdbus`/`sdio_read`/`sdreg` card access, `AUD_` audio.
+Most hardware-poking commands (`ppu_*`, `CAP_*`, `sdio_*`) exercise real board
+models; the sensor/codec/card internals that are stubbed answer as the stub.
 
 ### Clock (`ICOUNT`)
 
@@ -1483,7 +1532,7 @@ from 4 to 1. No new errors appear.
 - **Fixed: K-1 II LV freeze in about 1 of 20 LV sessions** (k1hang/lv; was "1 in 5-10 raw sessions"). Verifier, fixed build, with the guest-timed session script (L retried once if missed): 0 frozen in 72 sessions under extra host load; the old build froze 1 in 24 under the same load. FACT (g14 trace): in LV the second aperture drive FUN_4057FB8C finds 0xD000202C bit 7 already high, so the ack starts at sub-MCU command 7; B's first poll of 0xD0002038 bit 7 came before it and B slept; image A's DPU chip-select read-modify-write of the same port (FUN_400149C4, lr 0x4000BD44 / 0x4000BDAC, key scan, about 9000 reads per 45 s) read the ack 2 ms after its start, which ended it on the board; B's 1 ms sleep stretched to 15 ms under host load and B then polled at lr 0x4057FBF8 forever: no drive event 0x40000B, the LV 3A hold stayed, LV stopped after about 8 `FRAME DROP` lines and L was ignored (no 400008). Not caused by `sensor-raw` or the `k1hle` job-7 hooks (the old plugin without raw froze too). Load dependent: 7 freezes in 144 unfixed sessions. Fix: only the requesting core's read ends the ack ([`io.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/io.c)). Fixed board: 0 in 128 sessions (k1hang/lv) and 0 in 24 more in the real tree (k1hang/fix, `sensor-raw`, 4 at once). The earlier `lvm.sh` failures (2 of 5) were probably this race (INF: those runs were not traced). Host-timed harnesses can also count a slow guest as frozen (QEMU killed before L is handled); `k1hang/lv/s.sh` waits on guest events instead.
 - **High-ISO NR is not computed.** ELA and SPR "finish" 100 ms after their start and move no pixels (SPR works in place, so the picture is just not denoised; later stages that read ELA's output see stale memory; the JPEGs look normal). Which ELAINTF bit means "done" (0x02, 0x10 or 0x20; the ISR takes any) is not known; the board sets 0x02.
 - Release gate, mirror and exposure are HLE on the K-1 II (see [Capture (shutter)](#capture-shutter); the KP does not need them); the rest of what is HLE or missing in a shot is in [Open problems (common)](#open-problems-common). LV prints one `FRAME DROP` at its start (it printed one every pass, about 7 a second, before the B2Y timing fix in [Performance](#performance)).
-- **Shell input** (seen on the K-1 II; not tried on the KP) is ignored (`Serial Input is disabled!`). The cause is not `A:\cmd_dc.txt`. B's shell (0x406788A4) reads input only when DebugService's stored "serial input" flag is set (0x4050785C reads it). Only the factory mode-set service (0x409050A8, which shows `SERIAL INPUT : %s`) sets that flag, and that service reads an authenticated factory file from the card. The emulator doesn't bypass or forge that file, so the console stays output only.
+- **Shell input** is gated by DebugService's factory-only "serial input" flag, so a stock firmware prints `Serial Input is disabled!` and the console stays output only. The emulator's UART RX is faithful; the gate lives in the firmware (B's shell 0x406788A4 reads only when FUN_4050785C reports the flag, set solely by the factory mode-set service 0x409050A8 from an authenticated card file, which the emulator does not forge). For debugging, the `serial-shell` debug patch flips the flag getter so the shell accepts input. Verified on both bodies: typing `SYS_help` over the serial lists the command table. See [Serial console shell](#serial-console-shell).
 - **The LCD blanks after a viewfinder shot** as the KP's does (see [LCD off after a viewfinder shot](#lcd-off-after-a-viewfinder-shot)): event 0x3F7 comes from the power hold falling, not from the AE sensor or `WaitNormalAdEnd`. `WaitNormalAdEnd` is image A's ADC averaging (FACT): FUN_40005690 starts 32 samples of its ADC 0x2C010400 (channels 1 and 3, data +0x14 / +0x1C, busy +0xC bit 0; FUN_4008C164 per timer tick, FUN_4008C0AC) and waits 20 ms for them. With the 1 ms tick fix ([Performance](#performance)) it ends: one `TimeUp!!( WaitNormalAdEnd )` at boot in a 40 s run (it was every ~126 ms with the slow tick), and its values (0 today) did not change the metered exposure (constant 0, 0x100, 0x200, 0x3FF tried).
 
 ## PENTAX KP 1.31

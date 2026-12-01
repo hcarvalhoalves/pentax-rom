@@ -21,6 +21,9 @@
 #      MACHINE_OPTS  extra machine options, e.g. af=0,scene-ev=2
 #      QMP  a QMP socket path to open (short: macOS caps it at 104 bytes), for prime-iv/emulator/qmp.py
 #      SD2  a second card image (mksd.sh) for the K-1 II's slot 2
+#      SERIAL  the console UART as a QEMU chardev, to type into it (still logged to
+#              console.txt), e.g. stdio, pty, or socket,path=/tmp/k1.sock,server=on,wait=off
+#              (then: nc -U /tmp/k1.sock); default: console.txt only
 #      ICOUNT  the clock: on (default) = -icount shift=3,align=on: 8 ns of virtual time per
 #              guest instruction, held to the host clock's pace (about 0.85-0.9
 #              of it here); any other value goes to -icount as is, e.g.

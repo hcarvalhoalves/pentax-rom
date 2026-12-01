@@ -36,6 +36,13 @@ Each patch is a small module: `NAME`, `MODEL` (guard), `DESCRIPTION`, and
 asserts the original bytes, so a patch refuses any firmware it was not written
 for.
 
+- **`serial_shell`** (K-1 II) / **`serial_shell_kp`** (KP) — **debug patch.** Let
+  the debug command shell take input on the serial console. One instruction in
+  DebugService's "serial input" flag getter (`cmp r1,#1` -> `cmp r1,r1`) is
+  flipped so it always reports enabled, skipping the factory-file gate the stock
+  firmware requires. Flash it, attach the serial (`SERIAL=...` on the launcher),
+  and type commands (`SYS_help` lists them). Debug-only; see
+  [Serial console shell](../emulator/EMULATION.md#serial-console-shell).
 - **`seasonal_custom_image`** — enable the four hidden seasonal Custom Image
   looks on the K-1 II 2.51 (HARUBENI / KATEN / KYUSHU / FUYUNO). The look data
   ships; four jump-table entries in `FUN_408a4a8c` are repointed to the same

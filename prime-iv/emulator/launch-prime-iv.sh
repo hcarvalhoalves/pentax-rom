@@ -11,10 +11,11 @@
 #   DISPLAY_OPT   QEMU display options
 #   ICOUNT        the clock: off, on or -icount options (see launch.sh)
 #   SD2           a second card image for slot 2 (K-1 II only; mksd.sh)
+#   SERIAL        a QEMU chardev for the console UART (see launch.sh)
 # Decompresses the firmware, picks the body, prepares the DNG as the sensor,
 # makes the NAND and SD images, and execs QEMU.
 set -e
-[ $# -eq 1 ] || [ $# -eq 2 ] || { sed -n '2,13p' "$0"; exit 2; }
+[ $# -eq 1 ] || [ $# -eq 2 ] || { sed -n '2,14p' "$0"; exit 2; }
 F=$(dirname "$1"); DNG=$2
 R=$(cd "$(dirname "$0")/.." && pwd)
 C=$PENTAX_CACHE
@@ -77,7 +78,8 @@ case ${ICOUNT:-on} in off) IC= ;; on) IC="-icount shift=3,align=on" ;; *) IC="-i
 
 echo "launch: $NAME, sensor $DESC; console: $B/console.txt${QMP:+; QMP: $QMP}"
 exec "$QEMU" $IC -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_OPTS}" \
-    -bios "$F/plain.bin" $DISPLAY_OPT -monitor none -serial file:"$B/console.txt" \
+    -bios "$F/plain.bin" $DISPLAY_OPT -monitor none \
+    -chardev "${SERIAL:-file,path=$B/console.txt}${SERIAL:+,logfile=$B/console.txt},id=con" -serial chardev:con \
     ${QMP:+-qmp unix:$QMP,server=on,wait=off} \
     -plugin "$PLUGIN,model=$BODY,dir=$F/drives" -drive if=sd,format=raw,file="$B/sd.img" \
     ${SD2:+-drive if=sd,index=1,format=raw,file="$SD2"}
