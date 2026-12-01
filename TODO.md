@@ -155,6 +155,8 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 
 ### PENTAX KP 1.31
 
+- [ ] K-1 II Custom Image looks on the KP (SATOBI, Gold, HARUBENI, KATEN, KYUSHU, FUYUNO): not an enable patch. The KP 1.31 lacks them at every layer: no cim_ names (parser FUN_40436960, 13 names), no GetCiMode cases (0x406A1058 maps UI codes 0..11), no develop records (initializer FUN_40335530, records at 0x410550C0 in .bss), 11 look colour matrices at 0x40B76622 against the K-1 II's 17 (no slack after it), no labels in the language tables (0x40ED2800), no icons. The selector is a static valid-value list (13 bytes at 0x40A5DE38, referenced from 0x40A5E25C/0x40A5E278). MIYABI is only the K-1 II's 'Vibrant/MIYABI' label. A port needs: a 19-code list; GetCiMode cases; the 6 matrices in a cave (0x40F64964.. is a 0x9B6AD-byte zero run) with every table user repointed; the per-look tone data (not located); 6 more develop records per bank; a parameter block in the NAND settings struct (stride 0x70E); the ~55 switch sites the K-1 II has for codes 0x2B-0x30; labels per language and the string-ID lookup; six icons in Icon.bin (codec unknown; apply.py keeps the resource package unchanged). Cheaper option: replace an existing KP look with a K-1 II one (matrix slot, default record, same-length label), once the tone data is found
+
 - [x] Boot to the status screen and menus; keys, mode, function and setting dials
 - [x] Playback
 - [x] Live view (timer IRQ, PPU training reply, frame pulse, aperture ack)
