@@ -34,7 +34,20 @@ on a body.
 Each patch is a small module: `NAME`, `MODEL` (guard), `DESCRIPTION`, and
 `EDITS` = `{flat_image_offset: (original_u32_le, patched_u32_le)}`. `apply.py`
 asserts the original bytes, so a patch refuses any firmware it was not written
-for.
+for. Optional, for patches that add code or data:
+
+- `BLOBS` = `{flat_image_offset: (original_bytes, patched_bytes)}`: byte runs,
+  asserted the same way (a blob into free space has `bytes(n)` as original).
+  VERIFY accepts changes inside them and prints each one's size and SHA-1.
+- `DONOR` = `(model, sha1_of_donor_fwdc)` and `build(donor)` returning more
+  BLOBS: data taken from another body's firmware at build time (`donor.flat` is
+  its decompressed image), so the repo carries addresses and hashes, not
+  firmware bytes. Such a patch needs `--donor DONOR.zip`.
+- Stub code is written as ARM assembly (`PATCH.s`) and committed assembled
+  (`PATCH.hex`), so `apply.py` needs no assembler. [`armasm.py`](armasm.py)
+  assembles it with the host clang (`--target=armv7-none-eabi`, refusing any
+  relocation: firmware targets are cave-relative `.set`s, a `bl` is an
+  encoded word) and `armasm.py --check PATCH` reassembles and compares.
 
 - **`serial_shell`** (K-1 II) / **`serial_shell_kp`** (KP) — **debug patch.** Let
   the debug command shell take input on the serial console. One instruction in

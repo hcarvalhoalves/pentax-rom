@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply a firmware patch to a factory PENTAX firmware .zip (PRIME IV).
 
-    apply.py FACTORY.zip PATCH [-o OUT.zip]
+    apply.py FACTORY.zip PATCH [-o OUT.zip] [--donor DONOR.zip]
 
 PATCH is a module name in this directory (e.g. seasonal_custom_image). The
 pipeline is the obvious one -- uncompress the zip, patch the flat image, and
@@ -9,7 +9,12 @@ package again:
 
   1. read the update file (fwdc*.bin) from the zip
   2. decompress its LZ77 stream to the flat image (pdecomp)
-  3. apply the patch's EDITS to the flat image (asserting the original bytes)
+  3. apply the patch's EDITS (u32 words) and BLOBS (byte runs) to the flat
+     image, asserting the original bytes. A patch that ports data from another
+     body declares DONOR = (model, sha1 of the donor's fwdc file) and a
+     build(donor) that returns more BLOBS computed from the donor's flat image
+     (donor.flat), so firmware bytes come from the user's own zip at build
+     time instead of the repo; --donor names that zip.
   4. recompress the whole flat image (pcomp)
   5. reassemble the update file: original 0x200 header, the new stream, zero
      padding, then the trailing sections (a 2nd image + the resource package,
@@ -17,7 +22,7 @@ package again:
   6. restore the whole-file 32-bit LE checksum to 0 (one padding word)
   7. VERIFY the final update file decompresses back to exactly the patched
      flat image, and fwdiff it against factory: every changed byte must lie
-     inside a declared EDIT (prints the effective change)
+     inside a declared EDIT or BLOB (prints the effective change)
   8. write the patched zip (all other entries copied unchanged)
 
 The trailing-section offset is read from the firmware (the first non-zero byte
@@ -26,6 +31,7 @@ bodies. Patch the decompressed-image offsets; VERIFY guarantees the repackaged
 firmware decompresses to exactly that.
 """
 import argparse
+import hashlib
 import importlib
 import struct
 import sys
@@ -64,14 +70,32 @@ def checksum(buf):
     return s
 
 
+class Donor:
+    def __init__(self, path, model, sha1):
+        with zipfile.ZipFile(path) as zf:
+            self.fw = bytes(zf.read(find_update(zf)))
+        if hashlib.sha1(self.fw).hexdigest() != sha1:
+            sys.exit("donor %s: not the firmware this patch was written for" % path)
+        self.flat = bytes(pdecomp.decompress(self.fw)[0])
+        if model not in self.flat:
+            sys.exit("donor is not a %s image" % model.decode())
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("zip")
     ap.add_argument("patch")
     ap.add_argument("-o", "--out")
+    ap.add_argument("--donor")
     args = ap.parse_args()
 
     patch = importlib.import_module(args.patch.replace(".py", ""))
+    blobs = dict(getattr(patch, "BLOBS", {}))
+    if hasattr(patch, "DONOR"):
+        if not args.donor:
+            sys.exit("%s needs --donor (a %s firmware zip)"
+                     % (args.patch, patch.DONOR[0].decode()))
+        blobs.update(patch.build(Donor(args.donor, *patch.DONOR)))
 
     with zipfile.ZipFile(args.zip) as zf:
         name = find_update(zf)
@@ -93,6 +117,12 @@ def main():
             sys.exit("0x%06x: expected %08x, found %08x -- wrong firmware/version"
                      % (off, orig, have))
         struct.pack_into("<I", flat, off, new)
+    for off, (orig, new) in blobs.items():
+        have = bytes(flat[off:off + len(new)])
+        if have != new and have != orig:
+            sys.exit("0x%06x: %d bytes not as expected -- wrong firmware/version"
+                     % (off, len(new)))
+        flat[off:off + len(new)] = new
 
     tail = trailing_offset(fw, stream_end)
     stream = pcomp.compress(bytes(flat))
@@ -116,13 +146,20 @@ def main():
     if bytes(check) != bytes(flat):
         sys.exit("VERIFY failed: rebuilt image does not match the patched image")
     ranges = fwdiff.diff_ranges(factory, bytes(check))
+    declared = [(o, o + 4) for o in patch.EDITS] + [
+        (o, o + len(n)) for o, (_, n) in blobs.items()]
     stray = [(s, e) for s, e in ranges
-             if not all(any(o <= i < o + 4 for o in patch.EDITS)
+             if not all(any(o <= i < n for o, n in declared)
                         for i in range(s, e))]
     if stray:
-        sys.exit("VERIFY failed: changes outside EDITS at %s"
+        sys.exit("VERIFY failed: changes outside EDITS/BLOBS at %s"
                  % ", ".join("0x%06x" % s for s, _ in stray))
+    for o, (_, n) in sorted(blobs.items()):     # a blob: size and hash only
+        print("  0x%06x  VA 0x%08x  blob, %d bytes, sha1 %s" % (
+            o, fwdiff.VA_BASE + o, len(n), hashlib.sha1(n).hexdigest()[:12]))
     for s, e in ranges:
+        if any(o <= s and e <= o + len(n) for o, (_, n) in blobs.items()):
+            continue
         print("  0x%06x  VA 0x%08x  %s -> %s" % (s, fwdiff.VA_BASE + s,
               factory[s:e].hex(), check[s:e].hex()))
 
