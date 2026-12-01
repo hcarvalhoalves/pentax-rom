@@ -12,13 +12,16 @@ package again:
   3. apply the patch's EDITS (u32 words) and BLOBS (byte runs) to the flat
      image, asserting the original bytes. A patch that ports data from another
      body declares DONOR = (model, sha1 of the donor's fwdc file) and a
-     build(donor) that returns more BLOBS computed from the donor's flat image
-     (donor.flat), so firmware bytes come from the user's own zip at build
-     time instead of the repo; --donor names that zip.
+     build(donor, factory) that returns (BLOBS, RESOURCES) computed from the
+     donor's and the factory's update files (.fw, .flat), so firmware bytes
+     come from the user's own zips at build time instead of the repo; --donor
+     names that zip. RESOURCES = {package file name: new bytes}.
   4. recompress the whole flat image (pcomp)
   5. reassemble the update file: original 0x200 header, the new stream, zero
      padding, then the trailing sections (a 2nd image + the resource package,
-     which are stored uncompressed after the stream) copied unchanged
+     which are stored uncompressed after the stream) copied unchanged, except
+     the package files a patch replaces (RESOURCES; respkg.rebuild moves the
+     later files up, within the padding before the trailer)
   6. restore the whole-file 32-bit LE checksum to 0 (one padding word)
   7. VERIFY the final update file decompresses back to exactly the patched
      flat image, and fwdiff it against factory: every changed byte must lie
@@ -43,6 +46,7 @@ sys.path.insert(0, str(HERE.parent / "firmware"))
 import pdecomp   # noqa: E402
 import pcomp     # noqa: E402
 import fwdiff    # noqa: E402
+import respkg    # noqa: E402
 
 HDR = 0x200
 
@@ -70,15 +74,27 @@ def checksum(buf):
     return s
 
 
-class Donor:
-    def __init__(self, path, model, sha1):
-        with zipfile.ZipFile(path) as zf:
-            self.fw = bytes(zf.read(find_update(zf)))
-        if hashlib.sha1(self.fw).hexdigest() != sha1:
-            sys.exit("donor %s: not the firmware this patch was written for" % path)
-        self.flat = bytes(pdecomp.decompress(self.fw)[0])
-        if model not in self.flat:
-            sys.exit("donor is not a %s image" % model.decode())
+class Firmware:
+    """An update file (.fw) and its decompressed image (.flat)."""
+    def __init__(self, fw, flat):
+        self.fw, self.flat = fw, flat
+
+    def file(self, name):
+        """A file of the resource package, e.g. A:\\Icon\\Icon.bin."""
+        b = respkg.locate(self.fw)
+        o, n = next((o, n) for f, o, n in respkg.parse(self.fw) if f == name)
+        return self.fw[b + o:b + o + n]
+
+
+def donor(path, model, sha1):
+    with zipfile.ZipFile(path) as zf:
+        fw = bytes(zf.read(find_update(zf)))
+    if hashlib.sha1(fw).hexdigest() != sha1:
+        sys.exit("donor %s: not the firmware this patch was written for" % path)
+    flat = bytes(pdecomp.decompress(fw)[0])
+    if model not in flat:
+        sys.exit("donor is not a %s image" % model.decode())
+    return Firmware(fw, flat)
 
 
 def main():
@@ -90,12 +106,10 @@ def main():
     args = ap.parse_args()
 
     patch = importlib.import_module(args.patch.replace(".py", ""))
-    blobs = dict(getattr(patch, "BLOBS", {}))
-    if hasattr(patch, "DONOR"):
-        if not args.donor:
-            sys.exit("%s needs --donor (a %s firmware zip)"
-                     % (args.patch, patch.DONOR[0].decode()))
-        blobs.update(patch.build(Donor(args.donor, *patch.DONOR)))
+    blobs, resources = dict(getattr(patch, "BLOBS", {})), {}
+    if hasattr(patch, "DONOR") and not args.donor:
+        sys.exit("%s needs --donor (a %s firmware zip)"
+                 % (args.patch, patch.DONOR[0].decode()))
 
     with zipfile.ZipFile(args.zip) as zf:
         name = find_update(zf)
@@ -108,6 +122,10 @@ def main():
     flat = bytearray(factory)
     if patch.MODEL not in flat:
         sys.exit("firmware is not a %s image" % patch.MODEL.decode())
+    if hasattr(patch, "DONOR"):
+        b, resources = patch.build(donor(args.donor, *patch.DONOR),
+                                   Firmware(fw, factory))
+        blobs.update(b)
 
     for off, (orig, new) in patch.EDITS.items():
         have = struct.unpack_from("<I", flat, off)[0]
@@ -131,6 +149,8 @@ def main():
         sys.exit("recompressed stream (0x%x) overruns the trailing sections at "
                  "0x%x" % (len(stream), tail))
     out = bytearray(fw[:HDR]) + stream + bytearray(pad) + bytearray(fw[tail:])
+    if resources:
+        out = bytearray(respkg.rebuild(bytes(out), resources))
     assert len(out) == len(fw), (len(out), len(fw))
 
     # restore the whole-file 32-bit LE sum to 0 via one word of the zero padding
@@ -145,6 +165,21 @@ def main():
     check, _, _, _ = pdecomp.decompress(bytes(out))
     if bytes(check) != bytes(flat):
         sys.exit("VERIFY failed: rebuilt image does not match the patched image")
+    # ... and its trailing sections: image A and the trailer unchanged, every
+    # package file the factory's but the ones RESOURCES replaces
+    pb = respkg.locate(fw)
+    old = {n: fw[pb + o:pb + o + z] for n, o, z in respkg.parse(fw)}
+    new = {n: bytes(out[pb + o:pb + o + z]) for n, o, z in respkg.parse(bytes(out))}
+    lim = pb + max(o + z for _, o, z in respkg.parse(fw))
+    while fw[lim] == 0:
+        lim += 1
+    if out[tail:pb] != fw[tail:pb] or out[lim:] != fw[lim:]:
+        sys.exit("VERIFY failed: image A or the trailer changed")
+    if list(new) != list(old) or any(new[n] != resources.get(n, old[n]) for n in old):
+        sys.exit("VERIFY failed: resource package files differ from the intended")
+    for n in resources:
+        print("  %s: %d -> %d bytes, sha1 %s" % (n, len(old[n]), len(new[n]),
+              hashlib.sha1(new[n]).hexdigest()[:12]))
     ranges = fwdiff.diff_ranges(factory, bytes(check))
     declared = [(o, o + 4) for o in patch.EDITS] + [
         (o, o + len(n)) for o, (_, n) in blobs.items()]

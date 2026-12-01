@@ -39,10 +39,16 @@ for. Optional, for patches that add code or data:
 - `BLOBS` = `{flat_image_offset: (original_bytes, patched_bytes)}`: byte runs,
   asserted the same way (a blob into free space has `bytes(n)` as original).
   VERIFY accepts changes inside them and prints each one's size and SHA-1.
-- `DONOR` = `(model, sha1_of_donor_fwdc)` and `build(donor)` returning more
-  BLOBS: data taken from another body's firmware at build time (`donor.flat` is
-  its decompressed image), so the repo carries addresses and hashes, not
-  firmware bytes. Such a patch needs `--donor DONOR.zip`.
+- `DONOR` = `(model, sha1_of_donor_fwdc)` and `build(donor, factory)`
+  returning `(BLOBS, RESOURCES)`: data taken from another body's firmware at
+  build time (each a `.fw` update file and its decompressed `.flat` image;
+  `.file(name)` reads a resource-package file), so the repo carries addresses
+  and hashes, not firmware bytes. Such a patch needs `--donor DONOR.zip`.
+  `RESOURCES` = `{package file name: new bytes}` replaces files of the A:
+  drive resource package: [`respkg.rebuild`](../firmware/respkg.py) keeps the
+  directory order and moves every later file up (16-byte aligned, at least one
+  zero byte between files) within the padding before the trailer, and VERIFY
+  checks that image A, the trailer and every other package file are unchanged.
 - Stub code is written as ARM assembly (`PATCH.s`) and committed assembled
   (`PATCH.hex`), so `apply.py` needs no assembler. [`armasm.py`](armasm.py)
   assembles it with the host clang (`--target=armv7-none-eabi`, refusing any
@@ -61,6 +67,16 @@ for. Optional, for patches that add code or data:
   ships; four jump-table entries in `FUN_408a4a8c` are repointed to the same
   unconditional "true" path satobi and gold already take. See the module
   docstring for the full reverse-engineering notes.
+
+- **`kp_custom_image_k1`** (KP 1.31, `--donor k1II_v251.zip`) — the K-1 Mark
+  II's SATOBI, HARUBENI, KATEN, KYUSHU, FUYUNO and Gold Custom Image looks on
+  the KP: develop (look matrices, Gold's tone curves, HARUBENI's toning, the
+  level offsets), the default parameters, the per-look user parameters in the
+  NAND settings, ImageTone 12..17 in the maker note, the smart-function dial
+  and control-panel selectors, labels and icons. Stubs in
+  [`kp_custom_image_k1.s`](kp_custom_image_k1.s); the module docstring lists
+  every site and what is still missing (the Custom Image screen's cells, RAW
+  development, the maker note's RAW-development entry).
 
 ## Audit the effective change
 
