@@ -72,17 +72,9 @@ else
     S=$R/qemu
     [ -f "$S/configure" ] || git -C "$R" submodule update --init --depth 1 qemu
     Q=$C/qemu-build      # out of tree, so the submodule stays clean
-    if [ ! -f "$Q/build.ninja" ]; then
-        echo "launch: configuring QEMU from qemu/ (first run: a minute or two)"
-        mkdir -p "$Q" && (cd "$Q" && "$S/configure" \
-            --target-list=arm-softmmu --disable-werror --disable-docs \
-            --disable-gtk --disable-sdl --disable-tools --disable-guest-agent \
-            --disable-spice --disable-opengl --disable-curl --disable-libusb \
-            --disable-slirp >configure.log 2>&1) \
-            || { tail -20 "$Q/configure.log"; rm -f "$Q/build.ninja"; exit 1; }
-    fi
+    [ -f "$Q/build.ninja" ] || echo "launch: configuring and building QEMU from qemu/ (first run: a few minutes)"
     # incremental: rebuilds only what changed in qemu/ since the last run
-    ninja -C "$Q" qemu-system-arm contrib/plugins/libk1hle.$SO >/dev/null
+    "$R/prime-iv/emulator/qemu-build.sh" "$S" "$Q" >/dev/null || exit 1
 fi
 case $(uname) in Darwin) DEF="-display cocoa" ;; *) DEF="-vnc :0" ;; esac
 

@@ -79,11 +79,7 @@ The steps `launch.sh` automates. Build QEMU and the plugin from `qemu/` (details
 
 ```sh
 git submodule update --init --depth 1 qemu
-mkdir qemu/build && cd qemu/build
-../configure --target-list=arm-softmmu --disable-werror --disable-docs --disable-gtk --disable-sdl \
-  --disable-tools --disable-guest-agent --disable-spice --disable-opengl \
-  --disable-curl --disable-libusb --disable-slirp
-ninja qemu-system-arm contrib/plugins/libk1hle.dylib && cd ../..   # libk1hle.so on Linux
+prime-iv/emulator/qemu-build.sh qemu    # configure once, then ninja; prints QEMU_DIR=.../qemu/build
 ```
 
 Prepare a body's firmware (K-1 II update file `fwdc240b.bin`, KP `fwdc232b.bin`):

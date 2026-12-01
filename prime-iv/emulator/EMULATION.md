@@ -54,24 +54,29 @@ What runs today on each body. Evidence and numbers are in each body's section; t
 
 ### Build
 
-QEMU is the submodule `qemu/`, the project's [fork](https://github.com/hcarvalhoalves/qemu/tree/pentax/) (branch `pentax`). [`launch.sh`](../../launch.sh) builds it out of tree in `$PENTAX_CACHE/qemu-build`; by hand:
+QEMU is the submodule `qemu/`, the project's [fork](https://github.com/hcarvalhoalves/qemu/tree/pentax/) (branch `pentax`). [`qemu-build.sh`](qemu-build.sh) builds it, and [`launch.sh`](../../launch.sh) calls it with the build dir `$PENTAX_CACHE/qemu-build`; by hand:
 
 ```sh
 git submodule update --init --depth 1 qemu    # not --recursive (QEMU's nested submodules), keep --depth 1 (full history otherwise)
-mkdir qemu/build && cd qemu/build
-../configure --target-list=arm-softmmu --disable-werror --disable-docs --disable-gtk --disable-sdl \
-  --disable-tools --disable-guest-agent --disable-spice --disable-opengl \
-  --disable-curl --disable-libusb --disable-slirp
-ninja qemu-system-arm      # on macOS this target gives the signed binary; plain `ninja` leaves only -unsigned
+prime-iv/emulator/qemu-build.sh qemu          # prints QEMU_DIR=.../qemu/build
 ```
+
+The script holds the only copy of the configure options. It configures when the build dir has no `build.ninja`, then runs `ninja qemu-system-arm contrib/plugins/libk1hle.dylib` (on macOS this target gives the signed binary; plain `ninja` leaves only -unsigned). When `ccache` is on `PATH` it wraps the compilers (`meson-logs/meson-log.txt`: `C compiler for the host machine: /opt/local/bin/ccache cc`), with `CCACHE_BASEDIR` set to the clone's parent, `CCACHE_NOHASHDIR=1` and `PYTHONHASHSEED=0` (decodetree's output order follows Python's string hash), so a clone in another directory gets the same hashes. The cache is ccache's default (`~/Library/Caches/ccache` on macOS), shared by every clone. A build dir configured before ccache keeps its plain compilers until it is deleted.
+
+How agents build: one fork clone and one build dir (`FORK/build`, the default) per lane, made once and reused for all of the lane's rounds and fixes. Update it with `git fetch` + `git rebase` or `git checkout`, never a new clone: git rewrites only the files that change, so ninja recompiles only those. A reviewer at the same commit can use the lane's build dir read-only (`QEMU_DIR=<lane>/build`, no `qemu-build.sh`). A fresh clone still runs configure and ninja's full graph, but ccache serves the compiles that another clone already did. Measured on this machine (8 cores, other emulator runs in the background):
+
+| Step | Time |
+|---|---|
+| fresh clone, configure + build, no ccache | 95 s (configure 21 s, 2020 ninja steps) |
+| fresh clone, configure + build, cold ccache | 100 s (1683 compiles, all misses) |
+| second fresh clone in another directory, warm ccache | 30 s (1683 of 1683 ccache hits) |
+| no-op rerun | 0.3 s |
+| one `hw/arm/pentax` file edited | 0.7 s |
+| `git rebase` onto an upstream commit, with a local commit | 0.7 s (the 2 changed files, both ccache hits) |
 
 Cocoa (`-display cocoa`), VNC (`-vnc :0`) and PNG screendumps come with no extra dependencies on macOS (configure reports `Cocoa support: YES`, `VNC support: YES`, `PNG support: YES`). SDL and GTK would need more MacPorts libraries and are not needed. The board decodes JPEGs with the libjpeg that QEMU already links for VNC (configure: `VNC JPEG support: YES`, MacPorts `jpeg` or `libjpeg-turbo`). Without it the board still builds, but JPEG decodes only complete, so the menu background and playback photos stay black, and stills are not encoded.
 
-The `k1hle` plugin (needed for the GUI, see Run) is part of the same build:
-
-```sh
-ninja contrib/plugins/libk1hle.dylib     # libk1hle.so on Linux; the commands below call it ./libk1hle.dylib
-```
+The `k1hle` plugin (needed for the GUI, see Run) is part of the same build: `qemu-build.sh` builds `contrib/plugins/libk1hle.dylib` (libk1hle.so on Linux) in the build dir; the commands below call it ./libk1hle.dylib.
 
 The fork's `pentax` branch is five commits on v11.0.0. Three fix QEMU itself, one each, so they can go upstream on their own: [`util/qemu-timer.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/util/qemu-timer.c) (precise main-loop timeouts on macOS; see Performance), [`hw/sd/sd.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/sd/sd.c) (card presence checked once per block, not per byte) and [`hw/sd/sdhci.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/sd/sdhci.c) (ADMA2 descriptor addresses are no longer masked to 4 bytes; see SD card). The fourth adds [`hw/arm/pentax/`](https://github.com/hcarvalhoalves/qemu/tree/pentax/hw/arm/pentax) (the shared core and one file per body, with its own `meson.build` that also pulls in the `jpeg` dependency), a `PENTAX` Kconfig entry (selects A9MPCORE, PL310, SDHCI) and one `subdir('pentax')` line in [`hw/arm/meson.build`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/meson.build). The fifth adds the plugins, [`k1hle.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/contrib/plugins/k1hle.c) and [`k1iitrace.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/contrib/plugins/k1iitrace.c), to `contrib/plugins/meson.build`.
 
