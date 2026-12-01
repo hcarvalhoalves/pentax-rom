@@ -1,0 +1,46 @@
+# PRIME IV firmware patches
+
+Byte-level patches to the K-1 Mark II / KP firmware, and a tool to bake one into
+a factory update `.zip` so the patched firmware runs through the normal path
+(the emulator decompresses and loads it exactly like a stock update).
+
+## Apply a patch
+
+```sh
+python3 prime-iv/patches/apply.py k1II_v251.zip seasonal_custom_image
+# -> k1II_v251_seasonal_custom_image.zip
+```
+
+`apply.py FACTORY.zip PATCH [-o OUT.zip]` uncompresses the update file, applies
+the patch to the flat image, recompresses (re-encoding only the LZ77 blocks the
+edit lands in), reassembles the update file with the second image / resource
+package / size unchanged, **verifies** it decompresses back to exactly the
+patched image, restores the whole-file checksum, and repackages the zip. Test
+the result with the emulator:
+
+```sh
+./launch.sh k1II_v251_seasonal_custom_image.zip [SAMPLE.DNG]
+```
+
+## Patches
+
+Each patch is a small module: `NAME`, `MODEL` (guard), `DESCRIPTION`, and
+`EDITS` = `{flat_image_offset: (original_u32_le, patched_u32_le)}`. `apply.py`
+asserts the original bytes, so a patch refuses any firmware it was not written
+for.
+
+- **`seasonal_custom_image`** — enable the four hidden seasonal Custom Image
+  looks on the K-1 II 2.51 (HARUBENI / KATEN / KYUSHU / FUYUNO). The look data
+  ships; four jump-table entries in `FUN_408a4a8c` are repointed to the same
+  unconditional "true" path satobi and gold already take. See the module
+  docstring for the full reverse-engineering notes.
+
+## Notes
+
+- Offsets are into the **decompressed** flat image (`firmware/pdecomp.py`
+  output, loaded at VA `0x40000000`, so file offset = VA − `0x40000000`).
+- The compressor (`firmware/pcomp.py`) is a plain greedy matcher — a few seconds
+  per changed block, fine for localized patches.
+- These target the decompressed image the emulator loads. Flashing a real body
+  would also need the vendor's signature/verification satisfied, which is out of
+  scope here.
