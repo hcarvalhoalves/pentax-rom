@@ -61,9 +61,22 @@ cave:
 	b	s_cinv2			@ 61 0x406A1774 CiMode row fill: CiMode -> code
 	b	s_rpos			@ 62 0x4089E140 RAW development: code -> icon position
 	b	s_rcyc			@ 63 0x408A0B8C RAW development: dial cycle
-	b	s_dfl			@ 64 0x4077026C default table fill loop end
+	b	s_rrap			@ 64 0x40879AEC RAW Parameter Adj.: restriction
+	b	s_rsw1			@ 65 0x40879428 RAW Parameter Adj.: code switches
+	b	s_rsw2			@ 66 0x4087CD18
+	b	s_rsw3			@ 67 0x4087D044
+	b	s_rsw4			@ 68 0x4087DA28
+	b	s_rsw5			@ 69 0x4087DE84
+	b	s_rdslotw		@ 70 0x4087A150 (bl) its default table: writer slot
+	b	s_rdfl			@ 71 0x4087A21C its fill loop end
+	b	s_touch			@ 72 0x404F816C ExtractImageTouchup (CiMode)
+	b	s_rwb			@ 73 0x4087CDAC (bl) RAW Parameter Adj. write-back
+	.rept	18
+	b	s_rdslot		@ 74.. (bl) its readers
+	.endr
+	b	s_dfl			@ 92 0x4077026C default table fill loop end
 	.rept	20
-	b	s_dslot			@ 65.. (bl) default table slot, readers
+	b	s_dslot			@ 93.. (bl) default table slot, readers
 	.endr
 
 @ ---- A: engine (CI type) ----
@@ -141,7 +154,10 @@ s_gold:	ldr	r0, [r5, #0xc14]
 @ D4 GetCiMode: code 0x2B..0x30 -> CiMode 0x0C 0x0E 0x0F 0x10 0x11 0x0D
 	FW	D4_back, 0x406A1060
 	FW	D4_exit, 0x406A1110
-s_cim:	cmp	r1, #0x2B
+s_cim:	sub	r12, r1, #13		@ a CI type 13..18 stands for its code
+	cmp	r12, #5			@ (RAW Parameter Adj.'s write-back)
+	addls	r1, r1, #0x2B - 13
+	cmp	r1, #0x2B
 	blo	1f
 	cmp	r1, #0x30
 	bhi	1f
@@ -347,14 +363,20 @@ s_cinv2: sub	r12, r1, #12
 1:	cmp	r1, #12
 	b	CI2_back
 
-@ RawDevelopmentParameterSetMode, its look item (code at +0x56): the icon
-@ position (0..18 the KP's; the default asserts) and the dial's cycle over
-@ the looks (r1 != 0: next). The new codes take positions 19..24 (the module
-@ adds them to the item's list 0x40A88FD0) and follow Cross Processing in
-@ the cycle, in the grid order.
+@ RawDevelopmentParameterSetMode, its look item (+0x56, the code: byte 0
+@ of the CiMode row): the icon position (0..18 the KP's; the default
+@ asserts) and ChangeCustomImage, the dial's cycle over the looks (r1 != 0:
+@ next; asserts on an unknown look, line 1275). After Parameter Adj. the
+@ item can hold the CI type (13..18 for the new looks) instead, so both are
+@ taken (the CI type as its code). The new looks take positions 19..24 (the
+@ module adds them to the item's list 0x40A88FD0) and follow Cross
+@ Processing in the cycle, in the grid order.
 	FW	RPOS_back, 0x4089E144
 	FW	RPOS_set, 0x4089E25C
-s_rpos:	cmp	r1, #0x2B
+s_rpos:	sub	r12, r1, #13
+	cmp	r12, #5
+	addls	r1, r1, #0x2B - 13
+	cmp	r1, #0x2B
 	blo	1f
 	cmp	r1, #0x30
 	bhi	1f
@@ -365,7 +387,10 @@ s_rpos:	cmp	r1, #0x2B
 	b	RPOS_back
 	FW	RCYC_back, 0x408A0B90
 	FW	RCYC_set, 0x408A0CB8	@ strb r4, [r6, #0x56]
-s_rcyc:	cmp	r5, #0x2B
+s_rcyc:	sub	r12, r5, #13
+	cmp	r12, #5
+	addls	r5, r5, #0x2B - 13
+	cmp	r5, #0x2B
 	blo	2f
 	cmp	r5, #0x30
 	bls	1f
@@ -535,26 +560,89 @@ s_rap:	cmp	r2, #0x2C
 @ 0x406EBC50) and puts the new codes' rows after its end, at 0x108 + 9 * k:
 @ every `code * 9` becomes a bl to these stubs (flags kept), and the fill
 @ loop runs on through 0x2B..0x30.
-s_dslot: mrs	r12, apsr
-	cmp	r0, #0x2B
+	.macro	SLOT name, wname, past, first	@ key * 9 -> row offset; new keys past the end
+\name:	mrs	r12, apsr
+	cmp	r0, #\first
 	addlo	r0, r0, r0, lsl #3
-	subhs	r0, r0, #0x2B
+	subhs	r0, r0, #\first
 	addhs	r0, r0, r0, lsl #3
-	addhs	r0, r0, #0x108 - 0x5E
+	addhs	r0, r0, #\past
 	msr	apsr_nzcvq, r12
 	bx	lr
-s_dslotw: cmp	r6, #0x2B
+\wname:	cmp	r6, #0x2B
 	addlo	r1, r6, r6, lsl #3
 	subhs	r1, r6, #0x2B
 	addhs	r1, r1, r1, lsl #3
-	addhs	r1, r1, #0x108 - 0x5E
+	addhs	r1, r1, #\past
 	bx	lr
+	.endm
+	SLOT	s_dslot, s_dslotw, 0x108 - 0x5E, 0x2B
 	FW	DFL_loop, 0x4077018C
 s_dfl:	cmp	r6, #13
 	moveq	r6, #0x2B
 	cmp	r6, #0x31
 	blo	DFL_loop
 	pop	{r4, r5, r6, pc}
+
+@ RAW development's Parameter Adj. (RawDevelopmentCustomImageParameterSetMode)
+@ keys its switches by the CiMode row's byte 1 at +0x4C, the CI type (equal
+@ to the code for the KP's looks; 13..18 for the new ones). Its default
+@ table is 9 bytes per look at +0x68 + 9 * type (filled per code 0..12 by
+@ 0x4087A130, read at 18 sites): its object grows from 0xF4 to 0x130
+@ (0x406ECA90) and the new looks' rows sit at 0xF4 + 9 * (type - 13), the
+@ fill loop going on through codes 0x2B..0x30 (same order). Its restriction
+@ (0x40879AEC: which items show) and the four switches that draw and reset
+@ the items (plain looks / Muted and Bleach Bypass / Monochrome groups) take
+@ the new looks as plain looks.
+	SLOT	s_rdslot, s_rdslotw, 0xF4 - 0x68, 13
+	FW	RDFL_loop, 0x4087A13C
+s_rdfl:	cmp	r6, #13
+	moveq	r6, #0x2B
+	cmp	r6, #0x31
+	blo	RDFL_loop
+	pop	{r4, r5, r6, pc}
+@ On OK it writes the look's row back with byte 0 (the code) = byte 1 (the
+@ CI type), the same for the KP's looks; the new looks get their code.
+s_rwb:	sub	r12, r0, #13
+	cmp	r12, #5
+	addls	r12, r0, #0x2B - 13
+	movhi	r12, r0
+	strb	r12, [sp]
+	bx	lr
+	.macro	PLAIN name, reg, back, plain
+\name:	cmp	\reg, #13
+	blo	1f
+	cmp	\reg, #18
+	bls	cave + (\plain - BASE)
+1:	cmp	\reg, #12
+	b	cave + (\back - BASE)
+	.endm
+	PLAIN	s_rrap, r2, 0x40879AF0, 0x40879B28
+	PLAIN	s_rsw1, r0, 0x4087942C, 0x408795EC
+	PLAIN	s_rsw2, r0, 0x4087CD1C, 0x4087CD54
+	PLAIN	s_rsw3, r0, 0x4087D048, 0x4087D080
+	PLAIN	s_rsw4, r0, 0x4087DA2C, 0x4087DA64
+	PLAIN	s_rsw5, r2, 0x4087DE88, 0x4087DEC0
+
+@ Playback of a RAW-developed JPEG: ExtractImageTouchup (0x404F8150) maps the
+@ file's RAW-development look (0..11) to the KP's touch-up look value and
+@ asserts on anything else (line 1497). The K-1 II's (0x4047C0B8) passes the
+@ value through; so do the new looks here (12..17 or 0x2B..0x30, whichever
+@ the file holds).
+	FW	TOUCH_back, 0x404F8170
+	FW	TOUCH_set, 0x404F821C
+s_touch: cmp	r0, #12
+	blo	1f
+	cmp	r0, #17
+	bls	2f
+	cmp	r0, #0x2B
+	blo	1f
+	cmp	r0, #0x30
+	bhi	1f
+2:	mov	r4, r0
+	b	TOUCH_set
+1:	cmp	r0, #12
+	b	TOUCH_back
 
 @ ---- C: per-look user parameters, rows code + 0x40 (bank +0x880..+0x8BB) ----
 	.set	ST_SET, 0x40708C88	@ (obj, row, idx, value, [sp] bank)
@@ -711,13 +799,13 @@ s_reset: movw	r1, #0x70E
 	.set	rcyctab_abs, BASE + (rcyctab - cave)
 	.set	rlinktab_abs, BASE + (rlinktab - cave)
 
-	.org	0x1000
+	.org	0x2000
 @ D2 selector list (GuiSwitchState key 0x20): the KP's 13, then the K-1 II
-@ grid order of the six. Fixed at BASE + 0x1000 (the module points at it).
+@ grid order of the six. Fixed at BASE + 0x2000 (the module points at it).
 sellist: .byte	0x0C, 0x01, 0x00, 0x02, 0x03, 0x04, 0x08, 0x05, 0x0A, 0x07, 0x06, 0x0B, 0x09
 	.byte	0x2B, 0x30, 0x2C, 0x2D, 0x2E, 0x2F
 @ control-panel cycle (panel indices; 12 stands for Cross Processing's
-@ variants), the KP's 13 then the six in the same order. At BASE + 0x1013.
+@ variants), the KP's 13 then the six in the same order. At BASE + 0x2013.
 panlist: .byte	0x00, 0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C
 	.byte	20, 25, 21, 22, 23, 24
 cimtab:	.byte	0x0C, 0x0E, 0x0F, 0x10, 0x11, 0x0D

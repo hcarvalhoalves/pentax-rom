@@ -87,7 +87,16 @@ instruction it replaced and branches back.
   0x0C..0x11 (K-1 II FUN_405C07A8). The look item of RawDevelopmentParameter-
   SetMode: icon position 19..24 for the new codes (0x4089E140; its list
   0x40A88FD0 gets their icons) and the dial cycle after Cross Processing
-  (0x408A0B8C).
+  (0x408A0B8C). Its Parameter Adj. (RawDevelopmentCustomImageParameter-
+  SetMode) keys everything by the row's CI type (13..18 for the new looks):
+  restriction 0x40879AEC and the switches 0x40879428, 0x4087CD18,
+  0x4087D044, 0x4087DA28, 0x4087DE84 treat them as plain looks, its
+  per-look default table gets rows past the object's end (0xF4 -> 0x130 at
+  0x406ECA90; fill loop 0x4087A21C, 18 readers), and its write-back
+  (0x4087CDAC, byte 0 = byte 1) stores the code; GetCiMode takes the CI type
+  as an alias. Playback of a RAW-developed JPEG: ExtractImageTouchup
+  0x404F816C passes the new looks through as the K-1 II does; the playback
+  info list 0x40A8172C (ImageTone + 1) gets the icons.
 - Labels: six 20-language string blocks in the cave, every language the
   romaji (the K-1 II's Japanese labels add kanji the KP font lacks), added to
   copies of the code-keyed name lists (Custom Image screen 0x40A649F4, RAW
@@ -117,7 +126,10 @@ the next still has ImageTone 15 and Saturation High) and the screen opens on
 the selected new look's cell; in RAW development (a PEF the patched KP took)
 the 18-cell grid shows each new look with its label and its parameters, the
 main screen shows the chosen look's icon, and the developed JPEG has the
-look's ImageTone (FUYUNO: 16, its contrast and sharpness); the emulator does
+look's ImageTone (FUYUNO: 16, its contrast and sharpness; HARUBENI after
+Parameter Adj. saturation +1: 13, Saturation High), the dial on the look item
+cycles through the new looks, and the playback menu's Digital Filter opens on
+the developed JPEG without asserting; the emulator does
 not decode the RAW, so its pixels are the board's flat stand-in; each look
 is selected with the smart-function dial and from the control panel (label
 and icon there, on the dial and on the status screen; English and Japanese),
@@ -128,8 +140,9 @@ saturation change within a few units, Gold +35 on both), the selected look
 survives a power cycle, a stock NAND boots without asserts, and a Bright still
 is pixel-identical to stock firmware's (deterministic keys= runs).
 
-Not done yet (see TODO.md): Parameter Adj. inside RAW development
-(RawDevelopmentCustomImageParameterSetMode's switches 0x40879428..), the maker note's
+HARUBENI's toning parameter shows as hue in RAW development's Parameter Adj.
+(the KP's switches there have no Muted/Bleach-style group with that item).
+Not done yet (see TODO.md): the maker note's
 RAW-development parameter entry, the scene-limited setting 0xEA, the movie
 Custom Image block, the playback info icon list 0x40A8172C, live view's
 10-slot matrix block (0x403DC424..), the second reset variant 0x40730B9C.
@@ -146,8 +159,8 @@ DONOR = (b"PENTAX K-1 Mark II", "41b9f53f4b1c9b1520bec1ce098b4f60233675bf")
 
 VA = 0x40000000
 BASE = 0x40F64A00            # kp_custom_image_k1.s: entry table at BASE
-SELLIST = BASE + 0x1000      # 19-byte selector list (.org 0x1000 in the .s)
-PANLIST = BASE + 0x1013      # 19-byte control-panel cycle, right after it
+SELLIST = BASE + 0x2000      # 19-byte selector list (.org 0x2000 in the .s)
+PANLIST = BASE + 0x2013      # 19-byte control-panel cycle, right after it
 DON = 0x40F68000             # donor matrices; Gold curves at DON + 0x100
 
 
@@ -189,6 +202,20 @@ _X = [(0x406E268C, 0xE350000D, 0xE, 0),   # smart-function dial state
       (0x406A1774, 0xE351000C, 0xE, 0),   # CiMode row fill: CiMode -> code
       (0x4089E140, 0xE351000C, 0xE, 0),   # RAW development look icon position
       (0x408A0B8C, 0xE355000C, 0xE, 0),   # RAW development look dial cycle
+      (0x40879AEC, 0xE352000C, 0xE, 0),   # RAW Parameter Adj.: restriction
+      (0x40879428, 0xE350000C, 0xE, 0),   # RAW Parameter Adj.: code switches
+      (0x4087CD18, 0xE350000C, 0xE, 0),
+      (0x4087D044, 0xE350000C, 0xE, 0),
+      (0x4087DA28, 0xE350000C, 0xE, 0),
+      (0x4087DE84, 0xE352000C, 0xE, 0),
+      (0x4087A150, 0xE0861186, 0xE, 1),   # its default table: writer slot (bl)
+      (0x4087A21C, 0xE356000D, 0xE, 0),   # its fill loop end
+      (0x404F816C, 0xE350000C, 0xE, 0),   # ExtractImageTouchup
+      (0x4087CDAC, 0xE5CD0000, 0xE, 1)] + [  # RAW Parameter Adj. write-back; readers (bl)
+      (a, 0xE0800180, 0xE, 1) for a in (
+          0x40877F94, 0x40878404, 0x40878600, 0x408787FC, 0x40878C08, 0x40878ECC,
+          0x408790EC, 0x40879218, 0x40879688, 0x408797B4, 0x4087D9FC, 0x4087DA64,
+          0x4087DA7C, 0x4087DAA8, 0x4087DAC4, 0x4087DAE0, 0x4087DAFC, 0x4087DB18)] + [
       (0x4077026C, 0xE356000D, 0xE, 0)] + [  # fill loop end; readers (bl)
       (a, 0xE0800180, 0xE, 1) for a in (
           0x4076E7F4, 0x4076ECCC, 0x4076EF20, 0x4076F16C, 0x4076F3A8, 0x4076F618,
@@ -206,6 +233,7 @@ EDITS.update({
     0x6A0288: (0xE3A0100C, 0xE3A01012),   # D6 CiMode rows: mov r1,#12 -> #18
     0x6EBC50: (0xE3000108, 0xE3000140),   # CustomImageParameterMode object size
     0x6A19A8: (0xE354000C, 0xE3540012),   # RAW development: fill 18 CiMode rows
+    0x6ECA90: (0xE3A000F4, 0xE3A00E13),   # its Parameter Adj. object: 0xF4 -> 0x130
     # control panel (still, movie): the cycle list GetNextValue walks, and
     # its last index (mov r1,#12 -> #18)
     0x7A0028: (0x40A69FFC, PANLIST), 0x79F384: (0xE3A0100C, 0xE3A01012),
@@ -257,6 +285,7 @@ _LISTS = [
     (0x40A68784, (0x40A69664, 0x40A69CC4), _PANEL),   # by control-panel index
     (0x40A6A17C, (0x40A6AC18, 0x40A6AF18), _PANEL),   # (movie panel)
     (0x40A88FD0, (0x40A893F8,), (19, 21, 22, 23, 24, 20)),   # RAW development look item
+    (0x40A8172C, (0x40A81D70,), (13, 14, 15, 16, 17, 18)),   # playback info, ImageTone + 1
 ]
 
 

@@ -74,10 +74,11 @@ for. Optional, for patches that add code or data:
   level offsets), the default parameters, the per-look user parameters in the
   NAND settings, ImageTone 12..17 in the maker note, the smart-function dial
   and control-panel selectors, the Custom Image screen's cells and parameter
-  editing, RAW development's look grid, labels and icons. Stubs in
+  editing, RAW development (look grid and Parameter Adj.), labels and icons.
+  Stubs in
   [`kp_custom_image_k1.s`](kp_custom_image_k1.s); the module docstring lists
-  every site and what is still missing (Parameter Adj. inside RAW
-  development, the maker note's RAW-development entry).
+  every site and what is still missing (the maker note's RAW-development
+  entry, movie and scene-limited Custom Image).
 
 ## Audit the effective change
 
