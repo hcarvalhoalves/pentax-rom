@@ -1561,17 +1561,17 @@ shows E000, and playback, MENU and the capture JPEG are unchanged.
 
 ### Buttons (KP)
 
-A's live key scan is FUN_400D2D3C (FUN_400D33C8 calls FUN_400D2600 instead only when the board revision `[0x40200824] & 0xF` is 2 or more). The KP's switch ids, names (FUN_4037486C) and bitmap bits (location table 0x40106994) are its own, not the K-1 II's. The same host keys as the K-1 II are used where the function matches:
+A's live key scan is FUN_400D2D3C (FUN_400D33C8 calls FUN_400D2600 instead only when the board revision `[0x40200824] & 0xF` is 2 or more). The two scans read three switches from different rows (F, disassembly): from board revision 2 FUN_400D2600 takes `sw_afmode`, `sw_raw` and `sw_afmdsel` (bitmap byte 1 bits 2, 4, 5) from DPU row 0 bits 5, 3, 4 instead of row 1 bit 5, row 2 bit 3 and row 1 bit 4, and `sw_flpop` from PD.0 only (row 2 bit 4 then qualifies the live-view and movie bits), so the board maps J, R and F by board ID (`PentaxKey.rev`). F, KP with the default board ID 0x0F through the launcher: J shows MF and a 3 s half-press drives nothing; F held highlights the AF area panel (before, J did nothing). The KP's switch ids, names (FUN_4037486C) and bitmap bits (location table 0x40106994) are its own, not the K-1 II's. The same host keys as the K-1 II are used where the function matches:
 
 | Host key | KP input | Wire (0 = pressed) |
 |---|---|---|
 | Enter / I / M | OK / INFO / MENU | DPU row 0 bits 0 / 1 / 2 |
 | Arrows | 4-way pad | row 1 bits 0-3 (left, right, up, down) |
 | Backspace, Delete | `sw_erase`: delete in playback, Fx2 when shooting (toggles `Electronic Level`) | row 2 bit 7 |
-| R | `sw_raw`, Fx1 (the guide shows `Fx1 → RAW+`; `Fx1 Check` in the Custom Image screen) | row 2 bit 3 |
-| F | `sw_afmdsel`, the AF mode button: held, the status screen highlights the AF mode (front-dial icon) and the AF area (rear-dial icon; with `af=1`, AF.S and AUTO) | row 1 bit 4 |
-| X | `sw_flpop`, the flash pop-up switch (the KP has no built-in flash): only a factory release test reads it | row 2 bit 4 |
-| J | `sw_afmode`, the AF/MF lever, a toggle (starts at AF); set, the status screen shows MF | row 1 bit 5 |
+| R | `sw_raw`, Fx1 (the guide shows `Fx1 → RAW+`; `Fx1 Check` in the Custom Image screen) | row 2 bit 3; row 0 bit 3 from board ID 2 |
+| F | `sw_afmdsel`, the AF mode button: held, the status screen highlights the AF mode (front-dial icon) and the AF area (rear-dial icon; with `af=1`, AF.S and AUTO) | row 1 bit 4; row 0 bit 4 from board ID 2 |
+| X | `sw_flpop`, the flash pop-up switch (the KP has no built-in flash): only a factory release test reads it | row 2 bit 4 below board ID 2; PD.0 |
+| J | `sw_afmode`, the AF/MF lever, a toggle (starts at AF); set, the status screen shows MF | row 1 bit 5; row 0 bit 5 from board ID 2 |
 | L | `sw_live`: live view on, L again off (a toggle, see Live view below) | row 2 bit 5 |
 | V | `sw_movie`, a toggle like L: movie live view, V again back to stills ([Movie](#movie)) | row 2 bit 6 |
 | E / G | `sw_xvavset` (EV) / green, as on the K-1 II (common keys) | DPU reg 1 bits 3 / 5 |
@@ -1629,7 +1629,7 @@ With the board ID 0x0F ([Board ID (KP)](#board-id-kp)) CaptureBayer runs the mir
 - **DspState wait**: 1 ms timeout instead of none (as on the K-1 II).
 - **SRIC information date** (Exif tag 0x241): not formatted, because the record an SRIC would fill is zeros and its 36-character date overflowed a 20-byte buffer.
 - **JPEG rate passes** (board): compressed at the 1/8 and 1/4 output size the firmware asks for.
-- **Release gate**: ReleaseCheck FUN_4045EB5C refuses while +0xED, A's release lock (CpuCoreState bit 0x21, copied at 0x4045F688), is set; `k1hle` clears it at 0x4045F68C while A has no AF sensor (`af=0`: the M100's SP line 0xD0002044 b2 reads high), as on the K-1 II. With `af=1` (the board default) A keeps it set until it focuses (AF-S, focus priority), which the KP's AF does not do yet, so a still never releases (F, launch.sh: no `drive event 400001` in VF; none in LV either); J did not switch the status screen to MF in two runs (not traced). Use `af=0` for KP stills until the KP AF focuses.
+- **Release gate**: ReleaseCheck FUN_4045EB5C refuses while +0xED, A's release lock (CpuCoreState bit 0x21, copied at 0x4045F688), is set; `k1hle` clears it at 0x4045F68C while A has no AF sensor (`af=0`: the M100's SP line 0xD0002044 b2 reads high), as on the K-1 II. With `af=1` (the board default) A keeps it set until it focuses (AF-S, focus priority), which the KP's AF does not do yet, so a still never releases (F, launch.sh: no `drive event 400001` in VF; none in LV either); J did not switch the status screen to MF with board ID 0x0F: the revision-2 key scan reads it from row 0 bit 5 (fixed, see Buttons (KP)). Use `af=0` for KP stills until the KP AF focuses.
 - **Flash pop-up switch** PD.0 (0xD0002034 b0, active low; sinu0/pentax-kp-fw, facts only): from ID 2 B reads `sw_flpop` there, and while it read 0 ReleaseCheck never released (traced). It reads 1 (flash down) and X drives it with DPU row 2 bit 4.
 Not needed on the KP: the ShootingInformation guard and the port 0x7E clear.
 
