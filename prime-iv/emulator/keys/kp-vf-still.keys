@@ -1,0 +1,14 @@
+# KP: a viewfinder still (Space is the full press, half-press included); the
+# run then ends.
+#   MACHINE_OPTS=keys=prime-iv/emulator/keys/kp-vf-still.keys ICOUNT=shift=3,sleep=off \
+#     DISPLAY_OPT="-display none" ./launch.sh kp_v131.zip
+# QEMU exits 0 after the shot, 3 if a wait times out.
+# the status screen is up and takes keys
+wait 60000 New Mode Id 1
++500 spc down
++1000 spc up
+# capture, then the instant review
+wait 30000 New Mode Id 4
+# back at the status screen: the JPEG is on the card
+wait 30000 New Mode Id 1
++500 quit

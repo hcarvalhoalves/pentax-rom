@@ -29,6 +29,9 @@
 #              of it here); any other value goes to -icount as is, e.g.
 #              shift=3,sleep=off for runs that repeat exactly; off = host time,
 #              both cores in parallel threads
+# Exit status: QEMU's (launch.sh execs it). A run ends itself with a keys= script's
+# "MS quit [STATUS]" (default 0), a wait that times out (3) or stop-on=TEXT (0); see
+# prime-iv/emulator/EMULATION.md, "Scripted runs".
 set -e
 [ $# -eq 1 ] || [ $# -eq 2 ] || { sed -n '2,6p' "$0"; exit 2; }
 for f in "$@"; do [ -f "$f" ] || { echo "launch: $f: no such file"; exit 1; }; done

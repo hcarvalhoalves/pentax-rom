@@ -10,7 +10,7 @@ How this file is organised: [Common to every body](#common-to-every-body) covers
 
 - [Status](#status)
 - [Common to every body](#common-to-every-body)
-  - [Why QEMU needs a custom board](#why-qemu-needs-a-custom-board) · [Build](#build) · [Machines and adding a body](#machines-and-adding-a-body) · [Run](#run) · [Serial console shell](#serial-console-shell) · [Clock (`ICOUNT`)](#clock-icount) · [Board options](#board-options) · [The k1hle plugin](#the-k1hle-plugin)
+  - [Why QEMU needs a custom board](#why-qemu-needs-a-custom-board) · [Build](#build) · [Machines and adding a body](#machines-and-adding-a-body) · [Run](#run) · [Serial console shell](#serial-console-shell) · [Clock (`ICOUNT`)](#clock-icount) · [Board options](#board-options) · [Scripted runs (`keys=`)](#scripted-runs-keys) · [The k1hle plugin](#the-k1hle-plugin)
   - [Rear LCD](#rear-lcd) · [Buttons (host keyboard)](#buttons-host-keyboard) · [Power-off and the main switch](#power-off-and-the-main-switch) · [SD card](#sd-card) · [Playback](#playback) · [Live view](#live-view) · [Capture (shutter)](#capture-shutter) · [Live view development](#live-view-development) · [AE/AWB statistics](#aeawb-statistics) · [AE metering sensor (K-1 II)](#ae-metering-sensor-k-1-ii) · [AE metering sensor (KP)](#ae-metering-sensor-kp) · [Exposure](#exposure) · [Histograms](#histograms) · [Live-view zoom](#live-view-zoom) · [Face detection (AHIP)](#face-detection-ahip) · [Movie](#movie) · [Autofocus (`af=1`, in progress)](#autofocus-af1-in-progress) · [NAND (`nand-image=`)](#nand-nand-image) · [E000](#e000) · [What the adjust data covers](#what-the-adjust-data-covers-and-whether-defaults-are-adequate)
   - [What the board models](#what-the-board-models) · [Debugging](#debugging) · [Capturing what the firmware programs](#capturing-what-the-firmware-programs-into-the-imaging-pipeline) · [Performance](#performance) · [Open problems (common)](#open-problems-common)
 - [PENTAX K-1 Mark II 2.51](#pentax-k-1-mark-ii-251): [Status (K-1 II)](#status-k-1-ii) · [Boot (K-1 II)](#boot-k-1-ii) · [SRIC (K-1 II)](#sric-k-1-ii) · [Buttons (K-1 II)](#buttons-k-1-ii) · [SD card and playback (K-1 II)](#sd-card-and-playback-k-1-ii) · [Live view (K-1 II)](#live-view-k-1-ii) · [Capture (K-1 II)](#capture-k-1-ii) · [Development and statistics (K-1 II)](#development-and-statistics-k-1-ii) · [Exposure (K-1 II)](#exposure-k-1-ii) · [E000 (K-1 II)](#e000-k-1-ii) · [Resolved: the self-shutdown at 19.5 s](#resolved-the-self-shutdown-at-195-s) · [Open problems (K-1 II)](#open-problems-k-1-ii)
@@ -321,8 +321,53 @@ Each machine takes the same properties (`-M pentax-k1ii,PROP=VALUE` or `-M penta
 - **`scene-focus=PULSES`** (with `af=1`; default 400) is where the subject is sharp: the lens position in AF motor pulses from the infinity end (0-1200; the lens starts at 600). The AF sensor's phase difference follows the lens position minus this value. It can be changed while the camera runs: **Machine > Subject Distance...** in the QEMU window (macOS) asks for the value, showing the current one; or, with the launcher started as `QMP=/tmp/k1.sock ./launch.sh ...`, `python3 prime-iv/emulator/qmp.py /tmp/k1.sock qom-set '{"path": "/machine", "property": "scene-focus", "value": 800}'`.
 - **`scene-faces=X:Y:W:H[/X:Y:W:H...]`** (default none, at most 8) lists the faces in the scene, as rectangles in 0..1 of the raw's picture area (the table above; the LV picture shows that area): the live-view face detector reports each one instead of the faces it finds itself (see [Face detection (AHIP)](#face-detection-ahip)). Make the rectangle the inner face, cheek to cheek, centred between the eyes and the mouth; the firmware then checks it on the picture itself, so it must hold a real face. The check is sensitive to the placement: on one test raw 1 of 8 rectangles drew the frame, and the same-size rectangle centred on the frame the detector itself drew (about 0.01 of the width away) did not; on a raw whose face the library rejects no rectangle draws it. It can be changed while the camera runs (`qom-set` as for `scene-ev`, `"value": ""` for none). For the test portrait below (`arm720.jpg`, from before the board went raw-only): `scene-faces=0.54:0.348:0.12:0.185`.
 - **`jack=0|1|2|3`** (KP only; default 0) is the plug in the cable switch / microphone jack, sent as byte 4 of the sub-MCU's CpuSwitch (0x41) reply: 0 none, 1 a plug (no icon), 2 a cable switch, 3 a microphone (F: one KP boot each through `launch.sh`, the status screen shows a cable-switch or microphone icon at the bottom right with 2 or 3, nothing with 0 or 1). The plug is read at start; a cable switch's release signals are not modelled. See the sub-MCU row in [What differs from the K-1 II](#what-differs-from-the-k-1-ii-and-the-fix-for-each).
-- **`keys=FILE`** is a key script on the virtual clock, one event a line: `MS KEY [down|up]`, MS virtual milliseconds from power-on (fractions allowed), KEY a QKeyCode name as for QMP `send-key` (`spc`, `p`, `ret`, ...); without `down`/`up` the key is held 100 ms; `#` starts a comment. **`keys-log=FILE`** writes every key the board gets (window, QMP, script) in that format. See [Clock](#clock-icount) for exact replay.
+- **`keys=FILE`** is a key script on the virtual clock, one event a line: `MS KEY [down|up]`, MS virtual milliseconds from power-on (fractions allowed), KEY a QKeyCode name as for QMP `send-key` (`spc`, `p`, `ret`, ...); without `down`/`up` the key is held 100 ms; `#` starts a comment line. `MS quit [STATUS]` ends the run and `wait MS TEXT` waits for a console line; see [Scripted runs (`keys=`)](#scripted-runs-keys). **`keys-log=FILE`** writes every key the board gets (window, QMP, script) in that format, plus each wait's match and the quit. See [Clock](#clock-icount) for exact replay.
+- **`stop-on=TEXT[;TEXT...]`** ends the run (QEMU exits 0) on the first console line holding any TEXT, e.g. `stop-on=New Mode Id 4` (the instant review) or an assertion's text; stderr says which and when (`pentax: stop-on "..." at 3325.076 ms`).
 - **`mmio-log=FILE`** logs the writes the firmware programs (see [Capturing what the firmware programs](#capturing-what-the-firmware-programs-into-the-imaging-pipeline)).
+
+### Scripted runs (`keys=`)
+
+A `keys=` script can end the run and wait for the firmware, so a test needs no fixed sleep and the launcher returns when the test is done ([`io.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/io.c), `pentax_ks_*`). The lines:
+
+| Line | What it does |
+|---|---|
+| `MS KEY [down\|up]` | a key at MS (without `down`/`up`: held 100 ms) |
+| `MS quit [STATUS]` | ends the run at MS: a clean shutdown, QEMU (and so `launch.sh`) exits with STATUS, default 0; the console file is complete |
+| `wait MS TEXT` | waits, at most MS, for a console line holding TEXT (the rest of the line, spaces included; plain text, not a pattern) |
+| `# ...` | a comment (on its own line only) |
+
+- MS counts from power-on until the first `wait`, and from the moment the last wait's line came after it (write `+500` there to read as relative: the `+` is allowed anywhere). Scripts without `wait` read as before.
+- A wait listens only once every line before it has fired, so a text that comes before the last key of its block is missed: put the wait right after the key that causes it. On its timeout the run ends with exit status 3 and stderr says `pentax: keys: FILE:LINE: no "TEXT" in MS ms`.
+- A line is matched when the firmware writes its line end on the console UART (ch5); the board only watches those bytes host-side and reads the virtual clock, so the firmware sees nothing new. The ANSI colour codes are in the line too, so TEXT must not span one.
+- Under `ICOUNT=shift=3,sleep=off` the match is at the same instruction every run, and so are the keys after it: two K-1 II runs of `k1-vf-still.keys` from copies of the same NAND and card logged the same key times (`keys-log`: ready 811.070494, `spc` 3311.070494, quit 6300.895470) and gave byte-identical consoles and SD images (F). One run in 21 K-1 II boots under heavy host load (load average 10-15) printed a boot line 1 ms later and became ready at 811.454998 instead; its keys followed the ready line as scripted, and the JPEG had the same size. Cause unknown (open in [Open problems (common)](#open-problems-common)).
+
+Ready markers (F, both bodies, colour bars, through the launcher, `ICOUNT=shift=3,sleep=off`):
+
+| Console line (`[GuiApp  ]`) | Meaning | K-1 II | KP |
+|---|---|---|---|
+| `New Mode Id 1` | the status screen; keys are taken from here (first one: about 0.8 s virtual from power-on on the K-1 II, 1.25 s on the KP) | yes | yes |
+| `New Mode Id 281` / `259` | capture in progress (also once at boot, before mode 1) | 281 | 259 |
+| `New Mode Id 4` | the instant review after a still | yes | yes |
+| `New Mode Id 3` | live view (the KP passes through mode 2 first) | yes | yes |
+| `New Mode Id 1` after mode 4 | back at the status screen; the JPEG is on the card | yes | yes |
+
+The ready-made scripts in [`keys/`](keys/) wait for these, take one still and quit: [`k1-vf-still.keys`](keys/k1-vf-still.keys) (K-1 II, viewfinder, half-press then full press), [`kp-vf-still.keys`](keys/kp-vf-still.keys) (KP, viewfinder) and [`lv-still.keys`](keys/lv-still.keys) (either body, live view; run it with `af=0`: with `af=1` contrast AF never confirms focus in LV and the release waits). Each wrote `DCIM/101_0101/IMGP0001.JPG` (K-1 II 840,219 bytes, KP 749,305, colour bars) and exited 0, at 6.3 s (K-1 II VF), 4.8 s (KP VF), 6.9 s (K-1 II LV) and 10.9 s (KP LV) virtual:
+
+```sh
+ICOUNT=shift=3,sleep=off DISPLAY_OPT="-display none" \
+  MACHINE_OPTS=keys=$PWD/prime-iv/emulator/keys/k1-vf-still.keys,keys-log=/tmp/k1.keys.log \
+  ./launch.sh k1II_v251.zip; echo "exit $?"     # 0: done; 3: a wait timed out
+```
+
+How agents (and other scripts) should run tests:
+
+- Block on the launcher's exit: end the script with `quit` (or give `stop-on=`) and run `./launch.sh` in the foreground, or in the background and wait for that process. Never sleep a fixed time and then grep, and never wait on a file appearing. Keep a wall-clock cap only as a safety net (`gtimeout 600 ./launch.sh ...`, exit 124 = the cap hit, so the script's waits were too long or the run hung).
+- Key times: wait for the ready marker instead of guessing the boot (the old `15000 s down` waited 14 s of virtual time for nothing: the K-1 II is ready at 0.8 s). Give each wait a timeout a few times what it needs.
+- Exact repeats: `ICOUNT=shift=3,sleep=off`, a separate `PENTAX_CACHE` per run (or copies of the same `nand.img` and `sd.img`: each run writes back to both). A script holding only `0 quit` makes the cache's NAND and card without running the firmware (6 s wall).
+- Run independent variants in parallel: each QEMU under icount uses about one core (the Mac has 8, 6 of them performance cores), so up to about 6 at once cost no more wall time than one.
+- Check results from the files: the console (`$PENTAX_CACHE/<body>/console.txt`), the key log, and the card (`hdiutil attach -readonly -nobrowse -imagekey diskimage-class=CRawDiskImage $PENTAX_CACHE/k1/sd.img` on macOS).
+
+Measured (F, `k1II_v251.zip`, colour bars, fresh cache, host load average about 13 from other runs, the two side by side): the old way, the keys `15000 s down`, `18000 spc down`, `18500 spc up`, `18600 s up` under `gtimeout 200` as agents ran it, gave its JPEG after 200 s wall (exit 124); `k1-vf-still.keys` gave the same JPEG (840,219 bytes) and exited 0 after 63 s wall (6.3 s virtual). In a later batch (load average about 11, five runs at once) the same script took 17 s wall.
 
 ### The k1hle plugin
 
@@ -1276,6 +1321,7 @@ Behaviour checks, all passing: K-1 II `reg.sh` (status, playback, menu, LV-exit 
 
 Most important first; body-specific ones are in [Open problems (K-1 II)](#open-problems-k-1-ii) and [Open problems (KP)](#open-problems-kp).
 
+- **A rare boot that differs under icount.** With `ICOUNT=shift=3,sleep=off` and the same NAND and card, 20 of 21 K-1 II boots (up to 7 QEMUs at once, host load average 10-19) printed byte-identical consoles; one printed `Recipe Attached Buffer` at 587 ms instead of 586 and reached the status screen 0.38 ms later (virtual), the timing an older fork build (Dec 1, 08:34) printed in 4 of 4 runs. Nothing in the board or `k1hle` reads host time; the host threads (develop, face search) are joined before the guest goes on. Unknown; a wait-driven script keeps its keys relative to the ready line, so the test still runs as scripted. See [Scripted runs (`keys=`)](#scripted-runs-keys).
 - **After a capture.**
    - The review and the JPEG are the board's model of the firmware's development, about 0.5 EV darker than the camera's own on the K-1 II and about 1.5-2 EV on the KP (see Capture and the KP section); no sharpness, NR or chroma-suppress stages (their controls are on the `develop` log line: `EE` the two edge units 0x20060900/0x20060980, `CLPF` the colour LPF 0x20060BA0; see [ARCHITECTURE.md 4b](../firmware/ARCHITECTURE.md#4b-development-of-a-still-pro-read-and-b2y-k-1-ii)); the AE/AWB statistics are the hardware's (see AE/AWB statistics), but the still's exposure does not come from them; the same frame, scaled by the still's ISO, Tv and Av; Tv and Av reach no modelled bus and come from `k1hle`'s report (see [Exposure](#exposure)). The thumbnail takes a thin pad band. The APP7 preview is encoded at the lowest quality (also without raw). On the K-1 II, `k1hle` replays only port 0x7e of the skipped shutter-close / mirror-down branches (not their Mtos/Stom handshake or state +0x12C). Drive-task flag 0x40000 also clears bit 7 and then waits for the 0x96 pulse (static), so it would hang on the board's edge-armed ack; when it runs is unknown.
    - **What is HLE or missing in a shot.** DspState is HLE on the KP (see Capture); AF is not modelled; AE and AWB run on the board's statistics (see AE/AWB statistics); the JPEG is encoded from the guest's development of the raw frame (a DNG's or the colour bars). RAW capture works (PEF and DNG, verified by a dcraw round trip on both bodies), with developed previews. The K-1 II also needs the release gate, mirror and exposure HLE (see [Open problems (K-1 II)](#open-problems-k-1-ii)).

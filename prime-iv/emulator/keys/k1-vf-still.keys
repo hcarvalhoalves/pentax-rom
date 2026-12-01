@@ -1,0 +1,17 @@
+# K-1 Mark II: a viewfinder still with a half-press first; the run then ends.
+#   MACHINE_OPTS=keys=prime-iv/emulator/keys/k1-vf-still.keys ICOUNT=shift=3,sleep=off \
+#     DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip
+# QEMU exits 0 after the shot, 3 if a wait times out. After a wait, times
+# count from the moment its text came on the console.
+# the status screen is up and takes keys
+wait 60000 New Mode Id 1
+# half-press (AE, AF), then the full press
++500 s down
++2500 spc down
++3000 spc up
++3000 s up
+# capture, then the instant review
+wait 30000 New Mode Id 4
+# back at the status screen: the JPEG is on the card
+wait 30000 New Mode Id 1
++500 quit

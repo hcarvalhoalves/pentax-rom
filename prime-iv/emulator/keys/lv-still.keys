@@ -1,0 +1,17 @@
+# K-1 Mark II or KP: a live-view still; the run then ends. Needs af=0: with
+# af=1 contrast AF never confirms focus in LV and the release waits for it.
+#   MACHINE_OPTS=af=0,keys=prime-iv/emulator/keys/lv-still.keys ICOUNT=shift=3,sleep=off \
+#     DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip   (or kp_v131.zip)
+# QEMU exits 0 after the shot, 3 if a wait times out.
+# the status screen is up and takes keys
+wait 60000 New Mode Id 1
+# LV (K-1 II: the LV button; KP: L is a toggle)
++500 l
+# live view is up
+wait 30000 New Mode Id 3
++2000 spc down
++2500 spc up
+# capture, the instant review, back to live view: the JPEG is on the card
+wait 30000 New Mode Id 4
+wait 30000 New Mode Id 3
++500 quit
