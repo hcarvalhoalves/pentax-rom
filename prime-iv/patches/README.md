@@ -36,6 +36,21 @@ for.
   unconditional "true" path satobi and gold already take. See the module
   docstring for the full reverse-engineering notes.
 
+## Audit the effective change
+
+The repacked firmware's compressed bytes differ from factory -- `pcomp` is a
+valid but different LZ77 encoder, so the whole stream re-encodes (a no-op repack
+is not byte-identical). The change that actually matters is the *decompressed*
+image diff, which is reproducible and compression-independent:
+
+```sh
+python3 prime-iv/firmware/fwdiff.py k1II_v251.zip k1II_v251_seasonal_custom_image.zip
+# 0x8a4994  VA 0x408a4994   1 B  03 -> 31   ... (the four patched bytes, and nothing else)
+```
+
+A no-op round-trip shows 0 changed regions here, so `fwdiff` confirms a patched
+build contains only its intended edits.
+
 ## Notes
 
 - Offsets are into the **decompressed** flat image (`firmware/pdecomp.py`
