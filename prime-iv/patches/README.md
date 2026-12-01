@@ -23,6 +23,12 @@ emulator:
 ./launch.sh k1II_v251_seasonal_custom_image.zip [SAMPLE.DNG]
 ```
 
+The emulator's `k1hle` plugin still stands in for the firmware at a few fixed
+PCs. If a patch changes the code at one of them, QEMU prints
+`k1hle: WARNING: firmware differs at hooked PC ...` on stderr at boot or when
+the code first runs: that change may be bypassed in the emulator, so test it
+on a body.
+
 ## Patches
 
 Each patch is a small module: `NAME`, `MODEL` (guard), `DESCRIPTION`, and
