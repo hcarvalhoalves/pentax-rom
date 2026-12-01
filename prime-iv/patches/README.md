@@ -77,8 +77,9 @@ for. Optional, for patches that add code or data:
   editing, RAW development (look grid and Parameter Adj.), labels and icons.
   Stubs in
   [`kp_custom_image_k1.s`](kp_custom_image_k1.s); the module docstring lists
-  every site and what is still missing (the maker note's RAW-development
-  entry, movie and scene-limited Custom Image).
+  every site and what is still missing (movie and scene-limited Custom
+  Image, live view's look matrices). The maker note carries the looks in
+  ImageTone and the RAW-development entry (tag 0x021A).
 
 ## Audit the effective change
 

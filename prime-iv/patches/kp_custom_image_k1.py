@@ -94,9 +94,18 @@ instruction it replaced and branches back.
   per-look default table gets rows past the object's end (0xF4 -> 0x130 at
   0x406ECA90; fill loop 0x4087A21C, 18 readers), and its write-back
   (0x4087CDAC, byte 0 = byte 1) stores the code; GetCiMode takes the CI type
-  as an alias. Playback of a RAW-developed JPEG: ExtractImageTouchup
-  0x404F816C passes the new looks through as the K-1 II does; the playback
-  info list 0x40A8172C (ImageTone + 1) gets the icons.
+  as an alias. The playback info list 0x40A8172C (ImageTone + 1) gets the
+  icons.
+- Reading a file's look back: four switches map a file's ImageTone 0..11 to
+  the CI type and assert or fall back to 0 otherwise (ExtractImageTouchup
+  0x404F816C, the extractors 0x4031FA58 / 0x405780A0, RAW development's file
+  look 0x40337140); ImageTone 12..17 -> CI type 13..18.
+- F2 maker note tag 0x021A, the RAW-development parameter entry (a 13-u16
+  block per code, led by the look's id): size 0x47A -> 0x516 (buffer
+  0x405D2180, tag count 0x404AF948), codes 43 -> 49 (0x405D22E8, 0x405D22F8,
+  loop 0x405D2C10), the new codes' ids 0x1C..0x21 and layouts from the K-1
+  II's FUN_404E5FE4 (0x405D23AC; HARUBENI takes Bleach Bypass's block,
+  0x405D28D0), without the K-1 II's seasonal gate.
 - Labels: six 20-language string blocks in the cave, every language the
   romaji (the K-1 II's Japanese labels add kanji the KP font lacks), added to
   copies of the code-keyed name lists (Custom Image screen 0x40A649F4, RAW
@@ -142,9 +151,12 @@ is pixel-identical to stock firmware's (deterministic keys= runs).
 
 HARUBENI's toning parameter shows as hue in RAW development's Parameter Adj.
 (the KP's switches there have no Muted/Bleach-style group with that item).
-Not done yet (see TODO.md): the maker note's
-RAW-development parameter entry, the scene-limited setting 0xEA, the movie
-Custom Image block, the playback info icon list 0x40A8172C, live view's
+A PEF taken with SATOBI opens in RAW development with SATOBI and develops
+to ImageTone 12; its tag 0x021A is 1302 bytes with blocks 0x1C..0x21 (CI
+types 13..18). A deterministic Bright still (keys=, sleep=off) has the
+stock firmware's pixels; its maker note differs only in tag 0x021A.
+Not done yet (see TODO.md): the scene-limited setting 0xEA, the movie
+Custom Image block, live view's
 10-slot matrix block (0x403DC424..), the second reset variant 0x40730B9C.
 Downgrading: stock firmware asserts on a saved Custom Image of 0x2B..0x30;
 select a stock look before flashing stock firmware.
@@ -211,7 +223,12 @@ _X = [(0x406E268C, 0xE350000D, 0xE, 0),   # smart-function dial state
       (0x4087A150, 0xE0861186, 0xE, 1),   # its default table: writer slot (bl)
       (0x4087A21C, 0xE356000D, 0xE, 0),   # its fill loop end
       (0x404F816C, 0xE350000C, 0xE, 0),   # ExtractImageTouchup
-      (0x4087CDAC, 0xE5CD0000, 0xE, 1)] + [  # RAW Parameter Adj. write-back; readers (bl)
+      (0x4087CDAC, 0xE5CD0000, 0xE, 1),   # RAW Parameter Adj. write-back (bl)
+      (0x405D23AC, 0xE3560029, 0xE, 0),   # maker note RAW-development entry: id
+      (0x405D28D0, 0xE3560007, 0xE, 0),   # ... HARUBENI's layout
+      (0x4031FA58, 0xE350000C, 0xE, 0),   # ImageTone -> CI type
+      (0x40337140, 0xE353000C, 0xE, 0),
+      (0x405780A0, 0xE350000C, 0xE, 0)] + [  # readers (bl)
       (a, 0xE0800180, 0xE, 1) for a in (
           0x40877F94, 0x40878404, 0x40878600, 0x408787FC, 0x40878C08, 0x40878ECC,
           0x408790EC, 0x40879218, 0x40879688, 0x408797B4, 0x4087D9FC, 0x4087DA64,
@@ -234,6 +251,10 @@ EDITS.update({
     0x6EBC50: (0xE3000108, 0xE3000140),   # CustomImageParameterMode object size
     0x6A19A8: (0xE354000C, 0xE3540012),   # RAW development: fill 18 CiMode rows
     0x6ECA90: (0xE3A000F4, 0xE3A00E13),   # its Parameter Adj. object: 0xF4 -> 0x130
+    # F2 maker note RAW-development entry: size, count, running count, loop end
+    0x5D2180: (0xE300047A, 0xE3000516), 0x5D22E8: (0xE3A0202B, 0xE3A02031),
+    0x5D22F8: (0xE3A0702B, 0xE3A07031), 0x5D2C10: (0xE356002B, 0xE3560031),
+    0x4AF948: (0xE300347A, 0xE3003516),   # ... its maker-note tag 0x021A count
     # control panel (still, movie): the cycle list GetNextValue walks, and
     # its last index (mov r1,#12 -> #18)
     0x7A0028: (0x40A69FFC, PANLIST), 0x79F384: (0xE3A0100C, 0xE3A01012),

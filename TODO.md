@@ -159,10 +159,10 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
   - [x] Custom Image screen cells for the six (builder FUN_40769C4C hook, focus links, HandleInitialFocus, OnFocus/SetCode, CustomImageParameterMode's restriction switch and default table): 19 cells in the K-1 II's order, parameters edited and kept over a power cycle
   - [x] RAW development: the 18-cell look grid, the per-CiMode parameter rows (18), the look item's icon and dial cycle; a PEF developed with FUYUNO gives a JPEG with ImageTone 16 (the emulator does not decode the RAW, so not its pixels)
   - [x] RAW development's Parameter Adj. for the new looks (keyed by CI type: restriction, item switches, default table, write-back); the look item's dial; playback touch-up (ExtractImageTouchup) and info icon list. HARUBENI's toning shows as hue there (plain-look layout)
-  - [ ] maker note RAW-development parameter entry (0x405D2180 size, 0x405D22E8 count, 0x405D23AC switch), so a DNG keeps the look for in-camera RAW development
+  - [x] maker note RAW-development parameter entry (tag 0x021A, 1302 bytes, 49 codes, ids 0x1C..0x21) and ImageTone 12..17 read back (four ImageTone -> CI type switches): a PEF taken with SATOBI opens in RAW development with SATOBI and develops to ImageTone 12
   - [ ] scene-limited Custom Image (key 0x21, setting 0xEA), movie Custom Image block (+0x4E6), the second reset path 0x40730B9C
   - [ ] live view's 10-slot look-matrix block (0x403DC424..0x403DC4A8; the K-1 II's has 16): check whether LV previews the new looks
-  - [ ] manual: the looks' colour on the KP against the K-1 II (same DNG/scene), the icons' look on every screen, palette 206..235 elsewhere; a Bright still with the icons differs from stock only in 3 bytes of the ShotInfo maker-note block (0x0226; the boot runs a few ms differently with the larger Icon.bin), its pixels are identical
+  - [ ] manual: the looks' colour on the KP against the K-1 II (same DNG/scene), the icons' look on every screen, palette 206..235 elsewhere; a deterministic Bright still now differs from stock only in maker-note tag 0x021A (the six new blocks), its pixels are identical
 
 - [x] Boot to the status screen and menus; keys, mode, function and setting dials
 - [x] Playback

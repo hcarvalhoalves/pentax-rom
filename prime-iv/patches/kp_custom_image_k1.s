@@ -69,14 +69,19 @@ cave:
 	b	s_rsw5			@ 69 0x4087DE84
 	b	s_rdslotw		@ 70 0x4087A150 (bl) its default table: writer slot
 	b	s_rdfl			@ 71 0x4087A21C its fill loop end
-	b	s_touch			@ 72 0x404F816C ExtractImageTouchup (CiMode)
+	b	s_touch			@ 72 0x404F816C ExtractImageTouchup (ImageTone)
 	b	s_rwb			@ 73 0x4087CDAC (bl) RAW Parameter Adj. write-back
+	b	s_mnid			@ 74 0x405D23AC maker note RAW-development entry: id
+	b	s_mnh			@ 75 0x405D28D0 ... HARUBENI takes code 7's layout
+	b	s_it1			@ 76 0x4031FA58 ImageTone -> CI type
+	b	s_it2			@ 77 0x40337140
+	b	s_it3			@ 78 0x405780A0
 	.rept	18
-	b	s_rdslot		@ 74.. (bl) its readers
+	b	s_rdslot		@ 79.. (bl) its readers
 	.endr
-	b	s_dfl			@ 92 0x4077026C default table fill loop end
+	b	s_dfl			@ 97 0x4077026C default table fill loop end
 	.rept	20
-	b	s_dslot			@ 93.. (bl) default table slot, readers
+	b	s_dslot			@ 98.. (bl) default table slot, readers
 	.endr
 
 @ ---- A: engine (CI type) ----
@@ -624,25 +629,50 @@ s_rwb:	sub	r12, r0, #13
 	PLAIN	s_rsw4, r0, 0x4087DA2C, 0x4087DA64
 	PLAIN	s_rsw5, r2, 0x4087DE88, 0x4087DEC0
 
-@ Playback of a RAW-developed JPEG: ExtractImageTouchup (0x404F8150) maps the
-@ file's RAW-development look (0..11) to the KP's touch-up look value and
-@ asserts on anything else (line 1497). The K-1 II's (0x4047C0B8) passes the
-@ value through; so do the new looks here (12..17 or 0x2B..0x30, whichever
-@ the file holds).
-	FW	TOUCH_back, 0x404F8170
-	FW	TOUCH_set, 0x404F821C
-s_touch: cmp	r0, #12
+@ ImageTone -> CI type: four switches read a file's ImageTone (maker note
+@ 0x004F; the inverse of A5) and map 0..11 to the look's CI type, asserting
+@ or falling back to 0 on anything else: ExtractImageTouchup 0x404F816C
+@ (playback of a RAW-developed JPEG), 0x4031FA58 and 0x405780A0 (the other
+@ extractors) and 0x40337140 (a file's look for RAW development). ImageTone
+@ 12..17 -> CI type 13..18.
+	.macro	ITCI name, in, out, back, exit
+\name:	sub	r12, \in, #12
+	cmp	r12, #5
+	addls	\out, \in, #1
+	bls	cave + (\exit - BASE)
+	cmp	\in, #12
+	b	cave + (\back - BASE)
+	.endm
+	ITCI	s_touch, r0, r4, 0x404F8170, 0x404F821C
+	ITCI	s_it1, r0, r4, 0x4031FA5C, 0x4031FB08
+	ITCI	s_it2, r3, r0, 0x40337144, 0x403371D0
+	ITCI	s_it3, r0, r4, 0x405780A4, 0x40578150
+
+@ F2 the maker note's RAW-development parameter entry (0x405D2154..): a
+@ 13-u16 block per code 0..42, each led by the look's id, a code the KP
+@ lacks dropping out of the count. The module raises the size 0x47A ->
+@ 0x516, the count and the loop end 43 -> 49 (the K-1 II's numbers); the
+@ new codes get the K-1 II's ids 0x1C..0x21 (FUN_404E5FE4, without its
+@ seasonal gate) and its parameter layout: the plain looks' block, HARUBENI
+@ Bleach Bypass's (code 7, with the toning).
+	FW	MN_back, 0x405D23B0
+	FW	MN_block, 0x405D28C0	@ r0 r10, r1 block, r2 id, r3 r9
+s_mnid:	cmp	r6, #0x2B
 	blo	1f
-	cmp	r0, #17
-	bls	2f
-	cmp	r0, #0x2B
-	blo	1f
-	cmp	r0, #0x30
+	cmp	r6, #0x30
 	bhi	1f
-2:	mov	r4, r0
-	b	TOUCH_set
-1:	cmp	r0, #12
-	b	TOUCH_back
+	ldr	r2, =mnidtab_abs - 0x2B
+	ldrb	r2, [r2, r6]
+	ldr	r0, [r5]
+	mov	r3, r9
+	add	r1, r0, r4, lsl #1
+	b	MN_block
+1:	cmp	r6, #41
+	b	MN_back
+	FW	MNH_back, 0x405D28D4
+s_mnh:	cmp	r6, #7
+	cmpne	r6, #0x2C
+	b	MNH_back
 
 @ ---- C: per-look user parameters, rows code + 0x40 (bank +0x880..+0x8BB) ----
 	.set	ST_SET, 0x40708C88	@ (obj, row, idx, value, [sp] bank)
@@ -796,6 +826,7 @@ s_reset: movw	r1, #0x70E
 	.set	linktab_abs, BASE + (linktab - cave)
 	.set	rcelltab_abs, BASE + (rcelltab - cave)
 	.set	rpostab_abs, BASE + (rpostab - cave)
+	.set	mnidtab_abs, BASE + (mnidtab - cave)
 	.set	rcyctab_abs, BASE + (rcyctab - cave)
 	.set	rlinktab_abs, BASE + (rlinktab - cave)
 
@@ -852,6 +883,7 @@ gridtab: .byte	0x2B, 0x30, 0x2C, 0x2D, 0x2E, 0x2F
 @ RAW development look item: icon position per code 0x2B..0x30, and the
 @ dial's order (the KP's 12, then the six)
 rpostab: .byte	19, 21, 22, 23, 24, 20
+mnidtab: .byte	0x1C, 0x1D, 0x1E, 0x1F, 0x20, 0x21	@ maker-note look id per code
 rcyctab: .byte	1, 0, 2, 3, 4, 8, 5, 10, 7, 6, 11, 9, 0x2B, 0x30, 0x2C, 0x2D, 0x2E, 0x2F
 	.align	2
 @ {id, layout 0 x, y, layout 1 x, y}: the K-1 II's cells 0x1207014..19
