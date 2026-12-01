@@ -12,11 +12,12 @@ python3 prime-iv/patches/apply.py k1II_v251.zip seasonal_custom_image
 ```
 
 `apply.py FACTORY.zip PATCH [-o OUT.zip]` uncompresses the update file, applies
-the patch to the flat image, recompresses (re-encoding only the LZ77 blocks the
-edit lands in), reassembles the update file with the second image / resource
-package / size unchanged, **verifies** it decompresses back to exactly the
-patched image, restores the whole-file checksum, and repackages the zip. Test
-the result with the emulator:
+the patch to the flat image, recompresses the whole image with the vendor's
+LZ77 format (`firmware/pcomp.py`), reassembles the update file with the second
+image / resource package / size unchanged, **verifies** it decompresses back to
+exactly the patched image, restores the whole-file checksum (the integrity check
+the camera runs when flashing), and repackages the zip. Test the result with the
+emulator:
 
 ```sh
 ./launch.sh k1II_v251_seasonal_custom_image.zip [SAMPLE.DNG]
