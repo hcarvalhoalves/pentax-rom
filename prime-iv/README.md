@@ -158,6 +158,7 @@ Details, including which wire each key drives, are in EMULATION.md, Buttons (hos
 - `firmware/`: the analysis.
   - [ARCHITECTURE.md](firmware/ARCHITECTURE.md) covers the boot, the RTOS, the split between the two cores, the memory map, the peripherals and the imaging pipeline, with a section on how the KP differs.
   - [`pdecomp.py`](firmware/pdecomp.py) decompresses a firmware update file into the flat image the camera runs.
+  - [`decomp.py`](firmware/decomp.py) searches a Ghidra C export (function bodies, callers, references) with ripgrep ([ARCHITECTURE.md](firmware/ARCHITECTURE.md#tools)).
   - [`respkg.py`](firmware/respkg.py) extracts the A: drive files (menus, fonts, JPEG resources, sensor-shift firmware) from it.
   - `notes/` holds the service-call, task, shared-variable and register tables.
 - `emulator/`: running it.
