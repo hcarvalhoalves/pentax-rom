@@ -349,7 +349,7 @@ The rear LCD is scanned out to a QEMU display (`DISPLAY_OPT`, see Run) and to QM
 
 ### Buttons (host keyboard)
 
-The board registers a QEMU keyboard handler, so the keys below work in a `-display cocoa` window, over VNC, and from QMP (`input-send-event`, or HMP `sendkey` through `human-monitor-command`). Hold each key for at least 150 ms: A scans the keys about every 42 ms, and B's GUI makes the key repeat and long press itself.
+The board registers a QEMU keyboard handler, so the keys below work in a `-display cocoa` window, over VNC, and from QMP (`input-send-event`, or HMP `sendkey` through `human-monitor-command`). A scans the keys about every 42 ms, and B's GUI makes the key repeat and long press itself. Key events go through a queue on the board: each is applied once that key's last change has stood 150 ms and the last key-down of any key 500 ms, in virtual time, so a short host tap is held long enough and a burst of taps is played out one by one instead of lost (B's GUI, slower on the emulated core than on the camera, drops a press that comes while it still draws the previous one: 7 menu taps at 200 ms down / 200 ms up moved 6 tabs). Host autorepeat downs are dropped. A fast burst therefore lags, about 2 taps a second.
 
 ```sh
 python3 prime-iv/emulator/qmp.py qmp.sock human-monitor-command '{"command-line": "sendkey m 300"}'  # MENU, held 300 ms
