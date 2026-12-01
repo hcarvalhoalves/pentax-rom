@@ -73,10 +73,11 @@ for. Optional, for patches that add code or data:
   the KP: develop (look matrices, Gold's tone curves, HARUBENI's toning, the
   level offsets), the default parameters, the per-look user parameters in the
   NAND settings, ImageTone 12..17 in the maker note, the smart-function dial
-  and control-panel selectors, labels and icons. Stubs in
+  and control-panel selectors, the Custom Image screen's cells and parameter
+  editing, labels and icons. Stubs in
   [`kp_custom_image_k1.s`](kp_custom_image_k1.s); the module docstring lists
-  every site and what is still missing (the Custom Image screen's cells, RAW
-  development, the maker note's RAW-development entry).
+  every site and what is still missing (RAW development, the maker note's
+  RAW-development entry).
 
 ## Audit the effective change
 

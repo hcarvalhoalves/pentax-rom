@@ -45,6 +45,15 @@ cave:
 	b	s_scp			@ 48 0x4071AE34 SetCustomImagePanel
 	b	s_pcx			@ 49 0x4079F394 (bls) panel cycle, still
 	b	s_pcxm			@ 50 0x407A709C (bls) panel cycle, movie
+	b	s_cells			@ 51 0x4076BCB0 Custom Image screen builder end
+	b	s_onf			@ 52 0x4076CEE8 its OnFocus (cell -> code)
+	b	s_setc			@ 53 0x4076CD7C its SetCode
+	b	s_rap			@ 54 0x40770008 RestrictionArrangeParameter default
+	b	s_dslotw		@ 55 0x407701A0 (bl) default table slot, writer
+	b	s_dfl			@ 56 0x4077026C default table fill loop end
+	.rept	20
+	b	s_dslot			@ 57.. (bl) default table slot, readers
+	.endr
 
 @ ---- A: engine (CI type) ----
 @ A1 descriptor for a CI type (leaf; r0 = k0 preloaded)
@@ -131,15 +140,149 @@ s_cim:	cmp	r1, #0x2B
 1:	cmp	r1, #12
 	b	D4_back
 
-@ D9 Custom Image screen initial focus: the new codes focus the Auto cell
+@ D9 Custom Image screen initial focus (HandleInitialFocus, code -> cell id;
+@ its default asserts): the new codes focus their own cells
 	FW	D9_back, 0x4076BCE0
-	FW	D9_auto, 0x4076BD1C
+	FW	D9_exit, 0x4076BDA0	@ mov r0, r4; pop
 s_focus: cmp	r0, #0x2B
 	blo	1f
 	cmp	r0, #0x30
-	bls	D9_auto
+	bhi	1f
+	ldr	r4, =focustab_abs - 0x2B
+	ldrb	r4, [r4, r0]
+	orr	r4, r4, #0x1200000
+	orr	r4, r4, #0x7000
+	b	D9_exit
 1:	cmp	r0, #13
 	b	D9_back
+
+@ D13 Custom Image screen builder (FUN_40769C4C, unrolled): it ends with a
+@ tail call root->+0x26c(cell 0x1207012). The edit replaces the call's
+@ `ldr r1,[sp,#0x40]`; with the frame still live (factory at [sp+0xB0]) the
+@ stub makes that call, then creates six 64x48 icon cells 0x1207045..4A
+@ (component table: the module's copy of 0x40A64A64 plus their entries),
+@ adds them to the root (+0x22C), places them for both layouts (+0x3C, the
+@ K-1 II's 19-cell grid: row 2 gets three, a row 3 three), registers them
+@ (+0x26C) and rewrites the focus links (+0x128 {cell, 2, dir 4..7, next})
+@ to the K-1 II's grid order. A link that exists is rewritten in place:
+@ +0x128 asserts on a duplicate (type, dir).
+	.set	CREATE, 0x406E8F0C	@ (factory, id, x, y, [sp] w, [sp+4] h)
+s_cells: mov	r6, r0			@ root
+	ldr	r1, [sp, #0x40]
+	blx	r4
+	ldr	r7, =celltab_abs
+	mov	r8, #6
+1:	ldr	r0, [sp, #0xB0]
+	ldr	r1, [r7]
+	mov	r2, #0
+	mov	r3, #0
+	mov	r12, #64
+	str	r12, [sp]
+	mov	r12, #48
+	str	r12, [sp, #4]
+	BLA	CREATE
+	mov	r5, r0
+	mov	r0, r6
+	mov	r1, r5
+	ldr	r12, [r6]
+	ldr	r12, [r12, #0x22C]
+	blx	r12
+	mov	r9, #0
+2:	add	r12, r7, r9, lsl #3
+	ldr	r2, [r12, #4]
+	ldr	r3, [r12, #8]
+	mov	r0, r5
+	mov	r1, r9
+	ldr	r12, [r5]
+	ldr	r12, [r12, #0x3C]
+	blx	r12
+	add	r9, r9, #1
+	cmp	r9, #2
+	blo	2b
+	mov	r0, r6
+	mov	r1, r5
+	mov	r2, #0
+	mov	r3, #0
+	ldr	r12, [r6]
+	ldr	r12, [r12, #0x26C]
+	blx	r12
+	add	r7, r7, #20
+	subs	r8, r8, #1
+	bne	1b
+	ldr	r7, =linktab_abs
+3:	ldrb	r1, [r7, #2]		@ neighbour
+	orr	r1, r1, #0x1200000
+	orr	r1, r1, #0x7000
+	mov	r0, r6
+	ldr	r12, [r6]
+	ldr	r12, [r12, #8]		@ root->find(id)
+	blx	r12
+	mov	r5, r0
+	ldrb	r1, [r7]		@ cell
+	orr	r1, r1, #0x1200000
+	orr	r1, r1, #0x7000
+	mov	r0, r6
+	ldr	r12, [r6]
+	ldr	r12, [r12, #8]
+	blx	r12
+	ldrb	r2, [r7, #1]		@ dir
+	ldr	r12, [r0, #0xF4]	@ links {next, u8 type, dir}
+	ldr	r1, [r0, #0xF8]
+4:	cmp	r12, r1
+	beq	5f
+	ldr	r10, [r12], #4
+	ldrb	r11, [r10, #4]
+	cmp	r11, #2
+	ldreq	r11, [r10, #8]
+	cmpeq	r11, r2
+	bne	4b
+	str	r5, [r10]
+	b	6f
+5:	mov	r3, r5
+	mov	r1, #0
+	str	r1, [sp]
+	mov	r1, #2
+	ldr	r12, [r0]
+	ldr	r12, [r12, #0x128]
+	blx	r12
+6:	add	r7, r7, #3
+	ldrb	r1, [r7]
+	cmp	r1, #0
+	bne	3b
+	add	sp, sp, #372
+	pop	{r4, r5, r6, r7, r8, r9, r10, r11, lr}
+	bx	lr
+
+@ OnFocus (0x4076CECC, r1 = cell id): cells 0x1207045..4A -> their code,
+@ then SetCode(code, 1) as for the KP's cells
+	FW	ONF_back, 0x4076CEEC
+	FW	ONF_set, 0x4076CF3C	@ mov r0, r4; bl SetCode
+s_onf:	sub	r12, r1, #0x1200000
+	sub	r12, r12, #0x7000
+	sub	r12, r12, #0x45
+	cmp	r12, #5
+	bhi	1f
+	ldr	r1, =gridtab_abs
+	ldrb	r1, [r1, r12]
+	mov	r2, #1
+	b	ONF_set
+1:	cmp	r0, #13
+	b	ONF_back
+
+@ SetCode (0x4076CD78): code -> setting value is the identity for 0..12;
+@ the new codes are their own value too
+	FW	SETC_back, 0x4076CD80
+	FW	SETC_set, 0x4076CE48	@ strh r6, [r5, #70]; r4 = value
+s_setc:	cmp	r1, #0x2B
+	blo	1f
+	cmp	r1, #0x30
+	bhi	1f
+	mov	r6, r1
+	mov	r5, r0
+	mov	r4, r1
+	b	SETC_set
+1:	cmp	r1, #13
+	b	SETC_back
 
 @ smart-function dial (C1 = Custom Image) display state: the KP-only
 @ GetSmartFunctionDisplayState asserts on an unknown look (GuiModeTool.cpp
@@ -195,6 +338,53 @@ s_pcx:	mov	r0, #12
 s_pcxm:	mov	r0, #12
 	strb	r0, [r4, #0x45]
 	b	PCXM_back
+
+@ CustomImageParameterMode RestrictionArrangeParameter (0x4076FFBC): which
+@ parameters a look offers, a switch on the code whose default asserts
+@ (line 1752). The edit replaces its default branch (code >= 12). As the
+@ K-1 II's FUN_4073CE54: HARUBENI flags +52 +57 (the KP's +58..+5B after,
+@ the K-1 II's +59..+5C), the others take the plain looks' case.
+	FW	RAP_plain, 0x4077003C
+	FW	RAP_tail, 0x40770050
+	FW	RAP_assert, 0x40770084
+s_rap:	cmp	r2, #0x2C
+	beq	1f
+	cmp	r2, #0x2B
+	blo	RAP_assert
+	cmp	r2, #0x30
+	bls	RAP_plain
+	b	RAP_assert
+1:	strb	r0, [r4, #0x52]
+	strb	r0, [r4, #0x57]
+	b	RAP_tail
+
+@ CustomImageParameterMode keeps each look's parameter defaults in a table
+@ in its object, 9 bytes per code at +0x5E + 9 * code, filled for codes
+@ 0..12 (0x40770180) and read at 20 sites (`add r0,r0,r0,lsl#3` before
+@ `add r0,r0,this`). The module grows the object (0x108 -> 0x140 at
+@ 0x406EBC50) and puts the new codes' rows after its end, at 0x108 + 9 * k:
+@ every `code * 9` becomes a bl to these stubs (flags kept), and the fill
+@ loop runs on through 0x2B..0x30.
+s_dslot: mrs	r12, apsr
+	cmp	r0, #0x2B
+	addlo	r0, r0, r0, lsl #3
+	subhs	r0, r0, #0x2B
+	addhs	r0, r0, r0, lsl #3
+	addhs	r0, r0, #0x108 - 0x5E
+	msr	apsr_nzcvq, r12
+	bx	lr
+s_dslotw: cmp	r6, #0x2B
+	addlo	r1, r6, r6, lsl #3
+	subhs	r1, r6, #0x2B
+	addhs	r1, r1, r1, lsl #3
+	addhs	r1, r1, #0x108 - 0x5E
+	bx	lr
+	FW	DFL_loop, 0x4077018C
+s_dfl:	cmp	r6, #13
+	moveq	r6, #0x2B
+	cmp	r6, #0x31
+	blo	DFL_loop
+	pop	{r4, r5, r6, pc}
 
 @ ---- C: per-look user parameters, rows code + 0x40 (bank +0x880..+0x8BB) ----
 	.set	ST_SET, 0x40708C88	@ (obj, row, idx, value, [sp] bank)
@@ -342,6 +532,10 @@ s_reset: movw	r1, #0x70E
 	.set	nodetab_abs, BASE + (nodetab - cave)
 	.set	desctab_abs, BASE + (desctab - cave)
 	.set	cimtab_abs, BASE + (cimtab - cave)
+	.set	focustab_abs, BASE + (focustab - cave)
+	.set	gridtab_abs, BASE + (gridtab - cave)
+	.set	celltab_abs, BASE + (celltab - cave)
+	.set	linktab_abs, BASE + (linktab - cave)
 
 	.org	0x1000
 @ D2 selector list (GuiSwitchState key 0x20): the KP's 13, then the K-1 II
@@ -388,3 +582,26 @@ desc\n:	.word	0x40B76610, DON + 18 * \n, 0x41003974, 0x40B766E8, 0x40B76708
 	.endif
 	.word	0x40B7691C, 0x40B7692E, 0x40B76940, 0x40B76952
 	.endr
+
+@ Custom Image screen cells (D13): cell id low byte per code 0x2B..0x30,
+@ code per cell 0x45..0x4A (grid order SATOBI, Gold, HARUBENI..FUYUNO)
+focustab: .byte	0x45, 0x47, 0x48, 0x49, 0x4A, 0x46
+gridtab: .byte	0x2B, 0x30, 0x2C, 0x2D, 0x2E, 0x2F
+	.align	2
+@ {id, layout 0 x, y, layout 1 x, y}: the K-1 II's cells 0x1207014..19
+celltab: .word	0x1207045, 0x1C0, 0x80, 0x2D8, 0x90
+	.word	0x1207046, 0x210, 0x80, 0x328, 0x90
+	.word	0x1207047, 0x260, 0x80, 0x378, 0x90
+	.word	0x1207048, 0x030, 0xC0, 0x148, 0xD0
+	.word	0x1207049, 0x080, 0xC0, 0x198, 0xD0
+	.word	0x120704A, 0x0D0, 0xC0, 0x1E8, 0xD0
+@ focus links {cell, dir, next} (id low bytes; dir 4 left, 5 right, 6 up,
+@ 7 down): the K-1 II builder FUN_40736230's links, its 0x14..0x19 read as
+@ 0x45..0x4A, where they differ from the KP's. Ends with 0.
+linktab: .byte	0x07, 4, 0x4A, 0x07, 6, 0x47, 0x08, 6, 0x48, 0x09, 6, 0x49, 0x0A, 6, 0x4A, 0x0C, 7, 0x45
+	.byte	0x0D, 6, 0x45, 0x0D, 7, 0x46, 0x0E, 6, 0x46, 0x0E, 7, 0x47, 0x0F, 7, 0x48, 0x10, 7, 0x49
+	.byte	0x11, 7, 0x4A, 0x13, 5, 0x45, 0x45, 4, 0x13, 0x45, 5, 0x46, 0x45, 6, 0x0C, 0x45, 7, 0x0D
+	.byte	0x46, 4, 0x45, 0x46, 5, 0x47, 0x46, 6, 0x0D, 0x46, 7, 0x0E, 0x47, 4, 0x46, 0x47, 5, 0x48
+	.byte	0x47, 6, 0x0E, 0x47, 7, 0x07, 0x48, 4, 0x47, 0x48, 5, 0x49, 0x48, 6, 0x0F, 0x48, 7, 0x08
+	.byte	0x49, 4, 0x48, 0x49, 5, 0x4A, 0x49, 6, 0x10, 0x49, 7, 0x09, 0x4A, 4, 0x49, 0x4A, 5, 0x07
+	.byte	0x4A, 6, 0x11, 0x4A, 7, 0x0A, 0

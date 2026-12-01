@@ -60,9 +60,23 @@ instruction it replaced and branches back.
   state (GetSmartFunctionDisplayState 0x406E268C, keyed by the look's CI type)
   gives them states 0x6C..0x71. D4 GetCiMode 0x406A105C maps the new codes (its
   default asserts); D6 the RAW-develop CiMode row buffer is allocated with 18
-  rows (0x406A0288); D9 the Custom Image screen's initial focus (0x4076BCDC,
-  which asserts on an unknown code) puts the new codes on the Auto cell until
-  the screen has cells for them.
+  rows (0x406A0288).
+- Custom Image screen (CustomImageMode, 13 cells in two rows on the KP, 19 in
+  three on the K-1 II): its builder FUN_40769C4C is unrolled, so D13 hooks its
+  last call (0x4076BCB0) and, with the frame live, creates six 64x48 icon
+  cells 0x1207045..4A (after the KP's last id; a copy of the component table
+  0x40A64A64 with their entries, literal 0x4076A0F0) at the K-1 II's grid
+  places for both layouts, registers them and rewrites the focus links
+  (+0x128) to the K-1 II builder FUN_40736230's order (in place where a link
+  exists: +0x128 asserts on a duplicate). D9 HandleInitialFocus 0x4076BCDC
+  (code -> cell, asserts on an unknown code), OnFocus 0x4076CEE8 (cell ->
+  code) and SetCode 0x4076CD7C take the new cells and codes.
+  CustomImageParameterMode: RestrictionArrangeParameter's default (0x40770008)
+  gives the new codes the K-1 II's rows (FUN_4073CE54: HARUBENI +52 +57, the
+  others the plain looks' case); its per-code default table (9 bytes at
+  +0x5E + 9 * code, codes 0..12) gets rows for the new codes past the object's
+  end (allocation 0x108 -> 0x140 at 0x406EBC50): the fill loop runs on
+  through 0x2B..0x30 and the 21 `code * 9` sites call a stub.
 - Labels: six 20-language string blocks in the cave, every language the
   romaji (the K-1 II's Japanese labels add kanji the KP font lacks), added to
   copies of the code-keyed name lists (Custom Image screen 0x40A649F4, RAW
@@ -84,7 +98,12 @@ build time, each checked against a SHA-1 (names against their text), so the
 repo holds no firmware bytes; the 13-byte records and the KP descriptor/node
 words are short numeric facts kept in the .s.
 
-Verified on the stock emulator (launch.sh, KP DNG and colour bars): each look
+Verified on the stock emulator (launch.sh, KP DNG and colour bars): the
+Custom Image screen shows the 19 cells with their icons, the cursor walks
+them in the K-1 II's order, each new cell shows its label and parameters,
+Parameter Adj. edits them (KYUSHU saturation +2 kept over a power cycle,
+the next still has ImageTone 15 and Saturation High) and the screen opens on
+the selected new look's cell; each look
 is selected with the smart-function dial and from the control panel (label
 and icon there, on the dial and on the status screen; English and Japanese),
 a still with each is written with ImageTone 12..17 and the K-1 II's contrast/
@@ -94,9 +113,7 @@ saturation change within a few units, Gold +35 on both), the selected look
 survives a power cycle, a stock NAND boots without asserts, and a Bright still
 is pixel-identical to stock firmware's (deterministic keys= runs).
 
-Not done yet (see TODO.md): cells on the Custom Image screen (so no parameter
-editing of the new looks from the UI yet: the setter/getter stubs are in, the
-setter is untested), the RAW-develop look list, the maker note's
+Not done yet (see TODO.md): the RAW-develop look list, the maker note's
 RAW-development parameter entry, the scene-limited setting 0xEA, the movie
 Custom Image block, the playback info icon list 0x40A8172C, live view's
 10-slot matrix block (0x403DC424..), the second reset variant 0x40730B9C.
@@ -142,7 +159,18 @@ _X = [(0x406E268C, 0xE350000D, 0xE, 0),   # smart-function dial state
       (0x4071ACEC, 0xE356000D, 0xE, 0),   # GetCustomImagePanel
       (0x4071AE34, 0xE3510014, 0xE, 0),   # SetCustomImagePanel
       (0x4079F394, 0x95C41048, 0x9, 0),   # panel cycle: strbls -> bls stub
-      (0x407A709C, 0x95C41045, 0x9, 0)]   # (movie panel)
+      (0x407A709C, 0x95C41045, 0x9, 0),   # (movie panel)
+      (0x4076BCB0, 0xE59D1040, 0xE, 0),   # D13 Custom Image screen builder
+      (0x4076CEE8, 0xE350000D, 0xE, 0),   # its OnFocus (cell -> code)
+      (0x4076CD7C, 0xE351000D, 0xE, 0),   # its SetCode
+      (0x40770008, 0xEA00001D, 0xE, 0),   # RestrictionArrangeParameter default
+      (0x407701A0, 0xE0861186, 0xE, 1),   # its default table: writer slot (bl)
+      (0x4077026C, 0xE356000D, 0xE, 0)] + [  # fill loop end; readers (bl)
+      (a, 0xE0800180, 0xE, 1) for a in (
+          0x4076E7F4, 0x4076ECCC, 0x4076EF20, 0x4076F16C, 0x4076F3A8, 0x4076F618,
+          0x4076F870, 0x4076FA24, 0x4076FC68, 0x4076FDE4, 0x407744DC, 0x40774508,
+          0x40774544, 0x40774570, 0x4077458C, 0x407745A8, 0x407745C4, 0x407745E0,
+          0x407745FC, 0x40774618)]
 
 EDITS = {}
 for i, (site, orig, cond, link) in enumerate(
@@ -152,6 +180,7 @@ EDITS.update({
     0xA5E264: (0x0000000D, 19),           # key 0x20 (setting 0xE6): 19 values
     0xA5E268: (0x40A5DE38, SELLIST),      # ... from the cave list
     0x6A0288: (0xE3A0100C, 0xE3A01012),   # D6 CiMode rows: mov r1,#12 -> #18
+    0x6EBC50: (0xE3000108, 0xE3000140),   # CustomImageParameterMode object size
     # control panel (still, movie): the cycle list GetNextValue walks, and
     # its last index (mov r1,#12 -> #18)
     0x7A0028: (0x40A69FFC, PANLIST), 0x79F384: (0xE3A0100C, 0xE3A01012),
@@ -220,6 +249,28 @@ _LABEL_LISTS = [(0x40A649F4, 0x40A64ABC, _CODES),     # Custom Image screen
                 (0x40A68BEC, 0x40A68DD4, _PANEL),     # control panel
                 (0x40A6A2FC, 0x40A6A4B8, _PANEL)]     # movie control panel
 LABEL_LISTS = 0x40F6F800
+CITAB = 0x40F70000            # Custom Image screen component table (D13)
+# its new cells {id, type 0x105 (icon cell), icon, 2}, grid order
+_CELLS = [(0x1207045, 1241), (0x1207046, 1246), (0x1207047, 1242),
+          (0x1207048, 1243), (0x1207049, 1244), (0x120704A, 1245)]
+
+
+def _citab(factory, out):
+    """Copy of the Custom Image screen's component table (16-byte entries
+    {id, type, param, 2} ended by id 0) with the six new icon cells."""
+    import struct
+    kp, o = factory.flat, 0x40A64A64 - VA
+    end = o
+    while struct.unpack_from("<I", kp, end)[0]:
+        end += 16
+    body = bytearray(kp[o:end])
+    for a, (_, new) in out.items():       # entries already repointed (labels)
+        if o <= a < end:
+            body[a - o:a - o + len(new)] = new
+    body = bytes(body) + b"".join(struct.pack("<4I", i, 0x105, ic, 2) for i, ic in _CELLS) \
+        + bytes(16)
+    out[CITAB - VA] = (bytes(len(body)), body)
+    out[0x4076A0F0 - VA] = (kp[0x76A0F0:0x76A0F4], struct.pack("<I", CITAB))
 
 
 def _labels(donor, factory, out):
@@ -255,6 +306,7 @@ def _labels(donor, factory, out):
         out[dst - VA] = (bytes(len(body)), body)
         out[ptr - VA] = (kp[ptr - VA:ptr - VA + 4], struct.pack("<I", dst))
         dst += len(body)
+    assert dst <= CITAB
 
 
 def _icons(donor, factory, out):
@@ -323,4 +375,5 @@ def build(donor, factory):
             assert hashlib.sha1(p).hexdigest() == h, "donor data at 0x%08x" % va
         out[dst - VA] = (bytes(n), data)
     _labels(donor, factory, out)
+    _citab(factory, out)
     return out, _icons(donor, factory, out)
