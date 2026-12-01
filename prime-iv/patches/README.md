@@ -74,12 +74,12 @@ for. Optional, for patches that add code or data:
   level offsets), the default parameters, the per-look user parameters in the
   NAND settings, ImageTone 12..17 in the maker note, the smart-function dial
   and control-panel selectors, the Custom Image screen's cells and parameter
-  editing, RAW development (look grid and Parameter Adj.), labels and icons.
-  Stubs in
+  editing, movie Custom Image (dial, screen, its own per-look parameters),
+  RAW development (look grid and Parameter Adj.), HARUBENI's toning item,
+  labels and icons. Stubs in
   [`kp_custom_image_k1.s`](kp_custom_image_k1.s); the module docstring lists
-  every site and what is still missing (movie and scene-limited Custom
-  Image, live view's look matrices). The maker note carries the looks in
-  ImageTone and the RAW-development entry (tag 0x021A).
+  every site. The maker note carries the looks in ImageTone, HARUBENI's
+  toning tag and the RAW-development entry (tag 0x021A), as the K-1 II's.
 
 ## Audit the effective change
 

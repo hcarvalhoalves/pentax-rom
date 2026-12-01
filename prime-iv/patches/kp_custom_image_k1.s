@@ -83,6 +83,19 @@ cave:
 	.rept	20
 	b	s_dslot			@ 98.. (bl) default table slot, readers
 	.endr
+	b	s_mset			@ 118 C4 0x40731250 movie user parameter set
+	b	s_mget			@ 119 C5 0x407312F4 movie user parameter get
+	b	s_mreset		@ 120 C6 0x40731488 (bl) movie bank reset
+	b	s_vis			@ 121 0x4076C7D4 Custom Image screen: toning item
+	b	s_sgu			@ 122 0x4074BDF8 USER-mode guide: toning item
+	b	s_rpk1			@ 123 0x40877944 RAW Parameter Adj.: HARUBENI's items
+	b	s_rpk2			@ 124 0x40878380
+	b	s_rpk3			@ 125 0x408795BC
+	b	s_rvis			@ 126 0x4087F118 RAW development CI screen: toning item
+	b	s_mnt1			@ 127 0x40327C40 maker note: toning tag (still)
+	b	s_mnh1			@ 128 0x40327F88 maker note: hue tag (still)
+	b	s_mnt2			@ 129 0x405D3130 maker note: toning tag (JPEG)
+	b	s_mnh2			@ 130 0x405D34D4 maker note: hue tag (JPEG)
 
 @ ---- A: engine (CI type) ----
 @ A1 descriptor for a CI type (leaf; r0 = k0 preloaded)
@@ -425,10 +438,15 @@ s_rcyc:	sub	r12, r5, #13
 	ldrb	r4, [r12, r4]
 	b	RCYC_set
 
-@ its HandleInitialFocus (code at +0x4C -> cell; asserts on an unknown code)
+@ its HandleInitialFocus (code at +0x4C -> cell; asserts on an unknown code).
+@ Opened on a file's look, +0x4C holds the CI type (13..18 for the new
+@ looks, from the ImageTone): taken as its code.
 	FW	RF_back, 0x40880DE8
 	FW	RF_exit, 0x40880E9C	@ mov r0, r4; pop
-s_rfocus: cmp	r0, #0x2B
+s_rfocus: sub	r12, r0, #13
+	cmp	r12, #5
+	addls	r0, r0, #0x2B - 13
+	cmp	r0, #0x2B
 	blo	1f
 	cmp	r0, #0x30
 	bhi	1f
@@ -598,7 +616,9 @@ s_dfl:	cmp	r6, #13
 @ fill loop going on through codes 0x2B..0x30 (same order). Its restriction
 @ (0x40879AEC: which items show) and the four switches that draw and reset
 @ the items (plain looks / Muted and Bleach Bypass / Monochrome groups) take
-@ the new looks as plain looks.
+@ the new looks as plain looks, except HARUBENI (14), which joins Muted and
+@ Bleach Bypass's toning group (as on the Custom Image screen), and so do
+@ the three item pickers 0x40877944, 0x40878380 and 0x408795BC (14 as 7).
 	SLOT	s_rdslot, s_rdslotw, 0xF4 - 0x68, 13
 	FW	RDFL_loop, 0x4087A13C
 s_rdfl:	cmp	r6, #13
@@ -614,20 +634,40 @@ s_rwb:	sub	r12, r0, #13
 	movhi	r12, r0
 	strb	r12, [sp]
 	bx	lr
-	.macro	PLAIN name, reg, back, plain
+	.macro	PLAIN name, reg, back, plain, toning
 \name:	cmp	\reg, #13
 	blo	1f
+	.ifnb	\toning
+	cmp	\reg, #14
+	beq	cave + (\toning - BASE)
+	.endif
 	cmp	\reg, #18
 	bls	cave + (\plain - BASE)
 1:	cmp	\reg, #12
 	b	cave + (\back - BASE)
 	.endm
 	PLAIN	s_rrap, r2, 0x40879AF0, 0x40879B28
-	PLAIN	s_rsw1, r0, 0x4087942C, 0x408795EC
+	PLAIN	s_rsw1, r0, 0x4087942C, 0x408795EC, 0x4087954C
 	PLAIN	s_rsw2, r0, 0x4087CD1C, 0x4087CD54
-	PLAIN	s_rsw3, r0, 0x4087D048, 0x4087D080
-	PLAIN	s_rsw4, r0, 0x4087DA2C, 0x4087DA64
-	PLAIN	s_rsw5, r2, 0x4087DE88, 0x4087DEC0
+	PLAIN	s_rsw3, r0, 0x4087D048, 0x4087D080, 0x4087D0C8
+	PLAIN	s_rsw4, r0, 0x4087DA2C, 0x4087DA64, 0x4087DA7C
+	PLAIN	s_rsw5, r2, 0x4087DE88, 0x4087DEC0, 0x4087DEEC
+	.macro	HARU7 name, site, insn	@ r0 = CI type, dead after the test
+\name:	cmp	r0, #14
+	moveq	r0, #7
+	.word	\insn
+	b	cave + (\site + 4 - BASE)
+	.endm
+	HARU7	s_rpk1, 0x40877944, 0xE350000B
+	HARU7	s_rpk2, 0x40878380, 0xE3500007
+	HARU7	s_rpk3, 0x408795BC, 0xE3500007
+@ Maker note: the toning tag (0x0069) is written for CI types 5 and 7 and the
+@ hue tag (0x0067) is not; HARUBENI (14) is written as they are, as the
+@ K-1 II does (its JPEGs: Hue None, Bleach Bypass Toning Red).
+	HARU7	s_mnt1, 0x40327C40, 0xE3500007
+	HARU7	s_mnh1, 0x40327F88, 0xE3500007
+	HARU7	s_mnt2, 0x405D3130, 0xE3500007
+	HARU7	s_mnh2, 0x405D34D4, 0xE3500007
 
 @ ImageTone -> CI type: four switches read a file's ImageTone (maker note
 @ 0x004F; the inverse of A5) and map 0..11 to the look's CI type, asserting
@@ -674,26 +714,26 @@ s_mnh:	cmp	r6, #7
 	cmpne	r6, #0x2C
 	b	MNH_back
 
-@ ---- C: per-look user parameters, rows code + 0x40 (bank +0x880..+0x8BB) ----
-	.set	ST_SET, 0x40708C88	@ (obj, row, idx, value, [sp] bank)
-	.set	ST_GET, 0x40708CE0	@ (obj, row, idx, bank)
-	.set	UP_GET, 0x40730A5C	@ (this, code, idx, bank): user value or default
+@ ---- C: per-look user parameters, still rows code + 0x40 (bank +0x880..+0x8BB),
+@ movie rows code + 0x38 (the +0x4E6 block: bank +0x8C4..+0x8FF) ----
+@ The still (C1-C3) and movie (C4-C6) paths are twins with the same registers.
 
-@ C1 setter (r4 code, r5 bank, r6 this, r7 value, r8 idx; r9 free).
+@ Setter (r4 code, r5 bank, r6 this, r7 value, r8 idx; r9 free).
 @ A row whose p0 (base CI type) is 0 has never been written: fill it with the
-@ defaults first (p9..p1, then p0, so UP_GET keeps returning defaults).
-	FW	C1_back, 0x407309E8
-	FW	C1_write, 0x407309EC
-s_set:	cmp	r4, #0x2B
+@ defaults first (p9..p1, then p0, so UPGET keeps returning defaults).
+@ ST_SET (obj, row, idx, value, [sp] bank), ST_GET (obj, row, idx, bank),
+@ UPGET (this, code, idx, bank): user value or default.
+	.macro	USET name, back, write, st_set, st_get, upget, row
+\name:	cmp	r4, #0x2B
 	blo	1f
 	cmp	r4, #0x30
 	bhi	1f
 	sub	sp, sp, #8		@ [sp] bank argument, [sp+4] value
 	add	r0, r6, #24
-	add	r1, r4, #0x40
+	add	r1, r4, #\row
 	mov	r2, #0
 	mov	r3, r5
-	BLA	ST_GET
+	BLA	\st_get
 	cmp	r0, #0
 	bne	3f
 	mov	r9, #9
@@ -701,58 +741,61 @@ s_set:	cmp	r4, #0x2B
 	mov	r1, r4
 	mov	r2, r9
 	mov	r3, r5
-	BLA	UP_GET
+	BLA	\upget
 	str	r0, [sp, #4]
 	mov	r3, r0
 	str	r5, [sp]
 	add	r0, r6, #24
-	add	r1, r4, #0x40
+	add	r1, r4, #\row
 	mov	r2, r9
-	BLA	ST_SET
+	BLA	\st_set
 	ldr	r3, [sp, #4]
 	str	r5, [sp]
 	ldr	r0, [r6, #0x10]
-	add	r1, r4, #0x40
+	add	r1, r4, #\row
 	mov	r2, r9
-	BLA	ST_SET
+	BLA	\st_set
 	subs	r9, r9, #1
 	bpl	2b
 3:	add	sp, sp, #8
-	add	r4, r4, #0x40
-	b	C1_write
+	add	r4, r4, #\row
+	b	cave + (\write - BASE)
 1:	cmp	r4, #13
-	b	C1_back
+	b	cave + (\back - BASE)
+	.endm
 
-@ C2 getter (r5 code, r6 this, r7 bank, r8 idx): the row, or the defaults
-	FW	C2_back, 0x40730A8C
-	FW	C2_def, 0x40730ABC	@ master-preset defaults for r5
-	FW	C2_exit, 0x40730B10	@ mov r4, r0 ...
-s_get:	cmp	r5, #0x2B
+@ Getter (r5 code, r6 this, r7 bank, r8 idx): the row, or the defaults (DEF:
+@ the master-preset defaults for r5; EXIT: mov r4, r0 ...).
+	.macro	UGET name, back, def, exit, st_get, row
+\name:	cmp	r5, #0x2B
 	blo	1f
 	cmp	r5, #0x30
 	bhi	1f
 	add	r0, r6, #24
-	add	r1, r5, #0x40
+	add	r1, r5, #\row
 	mov	r2, #0
 	mov	r3, r7
-	BLA	ST_GET
+	BLA	\st_get
 	cmp	r0, #0
-	beq	C2_def
+	beq	cave + (\def - BASE)
 	add	r0, r6, #24
-	add	r1, r5, #0x40
+	add	r1, r5, #\row
 	mov	r2, r8
 	mov	r3, r7
-	BLA	ST_GET
-	b	C2_exit
+	BLA	\st_get
+	b	cave + (\exit - BASE)
 1:	cmp	r5, #13
-	b	C2_back
+	b	cave + (\back - BASE)
+	.endm
 
-@ C3 reset of a bank (r4 bank, r5 this): mark the six rows unwritten in both
+@ Reset of a bank (r4 bank, r5 this): mark the six rows unwritten in both
 @ copies, then the call the site made (lr still points back into the reset).
 	FW	MP_OBJ, 0x40333D28
-s_reset: movw	r1, #0x70E
+	.macro	URESET name, off
+\name:	movw	r1, #0x70E
 	mul	r1, r4, r1
-	add	r1, r1, #0x880
+	movw	r0, #\off
+	add	r1, r1, r0
 	add	r2, r5, #24
 	ldr	r3, [r5, #0x10]
 	mov	r0, #0
@@ -763,6 +806,30 @@ s_reset: movw	r1, #0x70E
 	subs	r12, r12, #1
 	bne	1b
 	b	MP_OBJ
+	.endm
+
+	USET	s_set, 0x407309E8, 0x407309EC, 0x40708C88, 0x40708CE0, 0x40730A5C, 0x40
+	UGET	s_get, 0x40730A8C, 0x40730ABC, 0x40730B10, 0x40708CE0, 0x40
+	URESET	s_reset, 0x880
+	USET	s_mset, 0x40731254, 0x40731258, 0x40708D30, 0x40708D88, 0x407312C8, 0x38
+	UGET	s_mget, 0x407312F8, 0x40731328, 0x4073137C, 0x40708D88, 0x38
+	URESET	s_mreset, 0x8C4
+
+@ HARUBENI shows the toning item in place of hue, as Muted (5) and Bleach
+@ Bypass (7) do (K-1 II FUN_407394D8 and FUN_407193F0 test 5, 7 and 0x2C).
+	FW	VIS_back, 0x4076C7D8	@ moveq r6, #1 (r1 = code is 7)
+s_vis:	cmp	r1, #0x2C
+	cmpne	r1, #7
+	b	VIS_back
+	FW	RVIS_back, 0x4087F11C	@ RAW development's grid: +0x4C code or CI type
+s_rvis:	cmp	r0, #0x2C
+	cmpne	r0, #14
+	cmpne	r0, #7
+	b	RVIS_back
+	FW	SGU_back, 0x4074BDFC	@ cmpne r5, #7
+s_sgu:	cmp	r5, #0x2C
+	cmpne	r5, #5
+	b	SGU_back
 
 @ ---- B: master-preset getters: codes 0x2B..0x30 -> the cave nodes ----
 @ Each getter is `cmp r1,#42; movgt r1,#42` at SITE, then bank 0

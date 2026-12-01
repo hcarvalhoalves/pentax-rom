@@ -47,11 +47,18 @@ instruction it replaced and branches back.
   0x40730A88 (a row whose p0 is 0 was never written: defaults), C3 reset
   0x40730CAC (marks the six rows unwritten). Settings saved by stock firmware
   load unchanged: their rows read 0, so the new looks start at defaults.
+  Movie has its own block (+0x4E6, rows code+0x38, i.e. bank +0x8C4..
+  +0x8FF) behind twins of the same three: C4 setter 0x40731250, C5 getter
+  0x407312F4 (its defaults are master-preset bank 1), C6 reset 0x40731488.
+  The other reset, 0x40730B9C, only selects a stock look per exposure mode
+  and needs nothing.
 - Maker note: ImageTone (tag 0x004F) CI type 13..18 -> 12..17, as the K-1
   II, at both KP writers (0x4032800C and the JPEG's 0x405D3558).
 - Selectors: GuiSwitchState key 0x20 (setting 0xE6: the smart-function dial's
   Custom Image position with the setting dial) gets a 19-value list (the KP's
-  13, then 2B 30 2C 2D 2E 2F, the K-1 II grid order). The control panel has
+  13, then 2B 30 2C 2D 2E 2F, the K-1 II grid order); key 0x21 (setting
+  0xEA, the movie Custom Image: the setting dial in movie mode walks it)
+  gets the same list. The control panel has
   its own index space (0..19: Auto, the looks, Cross Processing's variants):
   GetCustomImagePanel 0x4071ACEC / SetCustomImagePanel 0x4071AE34 map the new
   codes to 20..25, and its cycle list (GetNextValue at 0x4079F37C, movie
@@ -149,15 +156,30 @@ saturation change within a few units, Gold +35 on both), the selected look
 survives a power cycle, a stock NAND boots without asserts, and a Bright still
 is pixel-identical to stock firmware's (deterministic keys= runs).
 
-HARUBENI's toning parameter shows as hue in RAW development's Parameter Adj.
-(the KP's switches there have no Muted/Bleach-style group with that item).
+HARUBENI has a toning parameter where the plain looks have hue, as Muted
+and Bleach Bypass do: the Custom Image screen's item visibility (0x4076C7D4,
+K-1 II FUN_407394D8), the USER-mode guide (0x4074BDF8, K-1 II FUN_407193F0),
+RAW development's grid (0x4087F118) and its Parameter Adj. (switches
+0x40879428 / 0x4087D044 / 0x4087DA28 / 0x4087DE84 take CI type 14 into the
+toning group; item pickers 0x40877944 / 0x40878380 / 0x408795BC take it as
+7), and the maker note writes the toning tag (Bleach Bypass Toning) and no
+hue for it (0x40327C40 / 0x40327F88 still, 0x405D3130 / 0x405D34D4 JPEG).
+RAW development's grid opened on a file's look holds the CI type, which
+HandleInitialFocus (0x40880DE4) now takes as the code.
 A PEF taken with SATOBI opens in RAW development with SATOBI and develops
 to ImageTone 12; its tag 0x021A is 1302 bytes with blocks 0x1C..0x21 (CI
 types 13..18). A deterministic Bright still (keys=, sleep=off) has the
 stock firmware's pixels; its maker note differs only in tag 0x021A.
-Not done yet (see TODO.md): the scene-limited setting 0xEA, the movie
-Custom Image block, live view's
-10-slot matrix block (0x403DC424..), the second reset variant 0x40730B9C.
+Movie: the setting dial in movie mode and the movie control panel's Custom
+Image screen select the six (verified: KATEN, HARUBENI, Gold on the dial),
+a movie look's parameters are its own (KYUSHU saturation +2 in movie, still
+KYUSHU unchanged) and survive a power cycle with the movie look, and a clip
+recorded with Gold has ImageTone 17 in its maker note. Live view previews
+each look as its still develops (the colour bars' bar colours in LV equal
+the still's within a few levels for every look), so the 10-slot block at
+0x403DC424.. is not the live-view path. Every look's still now has the
+K-1 II's maker-note Hue / Bleach Bypass Toning / Saturation / Contrast /
+Sharpness / ImageTone values (same colour bars on both bodies).
 Downgrading: stock firmware asserts on a saved Custom Image of 0x2B..0x30;
 select a stock look before flashing stock firmware.
 """
@@ -238,7 +260,18 @@ _X = [(0x406E268C, 0xE350000D, 0xE, 0),   # smart-function dial state
           0x4076E7F4, 0x4076ECCC, 0x4076EF20, 0x4076F16C, 0x4076F3A8, 0x4076F618,
           0x4076F870, 0x4076FA24, 0x4076FC68, 0x4076FDE4, 0x407744DC, 0x40774508,
           0x40774544, 0x40774570, 0x4077458C, 0x407745A8, 0x407745C4, 0x407745E0,
-          0x407745FC, 0x40774618)]
+          0x407745FC, 0x40774618)] + [
+      (0x40731250, 0xE354000D, 0xE, 0),   # C4 movie user parameter set
+      (0x407312F4, 0xE355000D, 0xE, 0),   # C5 movie user parameter get
+      (0x40731488, _b(0x40731488, 0x40333D28, 0xE, 1), 0xE, 1),   # C6 movie reset (bl)
+      (0x4076C7D4, 0xE3510007, 0xE, 0),   # Custom Image screen: HARUBENI's toning item
+      (0x4074BDF8, 0xE3550005, 0xE, 0),   # USER-mode guide: the same
+      (0x40877944, 0xE350000B, 0xE, 0),   # RAW Parameter Adj.: HARUBENI's items
+      (0x40878380, 0xE3500007, 0xE, 0),
+      (0x408795BC, 0xE3500007, 0xE, 0),
+      (0x4087F118, 0xE3500007, 0xE, 0)] + [   # RAW development CI screen: toning item
+      (a, 0xE3500007, 0xE, 0) for a in (   # maker note toning / hue tags for HARUBENI
+          0x40327C40, 0x40327F88, 0x405D3130, 0x405D34D4)]
 
 EDITS = {}
 for i, (site, orig, cond, link) in enumerate(
@@ -247,6 +280,8 @@ for i, (site, orig, cond, link) in enumerate(
 EDITS.update({
     0xA5E264: (0x0000000D, 19),           # key 0x20 (setting 0xE6): 19 values
     0xA5E268: (0x40A5DE38, SELLIST),      # ... from the cave list
+    0xA5E280: (0x0000000D, 19),           # key 0x21 (setting 0xEA): the same
+    0xA5E284: (0x40A5DE38, SELLIST),
     0x6A0288: (0xE3A0100C, 0xE3A01012),   # D6 CiMode rows: mov r1,#12 -> #18
     0x6EBC50: (0xE3000108, 0xE3000140),   # CustomImageParameterMode object size
     0x6A19A8: (0xE354000C, 0xE3540012),   # RAW development: fill 18 CiMode rows
