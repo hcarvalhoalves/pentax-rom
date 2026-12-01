@@ -115,7 +115,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Shell input on the serial console: blocked. Cause: it has nothing to do with `cmd_dc.txt`. B's shell (0x406788A4) reads only when DebugService's stored "serial input" flag is set (0x4050785C), and only the factory mode-set service ("SERIAL INPUT : %s", 0x409050A8) sets that flag. That service reads an authenticated factory file from the card, and we don't bypass or forge it. Without the flag, the console is output only
 - [x] Launcher SD-card step on Linux (it uses macOS `hdiutil` today): off macOS, `mksd.sh` runs `mksd.py`, a python FAT32 writer with diskutil's layout (no root, no mtools). Checked on macOS: `fsck_msdos` clean, files byte-identical, and both bodies boot with its card and write a JPEG on Space. Not yet run on a Linux host.
 - [x] Board source files in the repository: QEMU is a submodule, `qemu/`, the project's [fork](https://github.com/hcarvalhoalves/qemu/tree/pentax) (was one patch, `prime-iv/qemu/pentax.patch`)
-- [ ] Host CPU: image A spins a core in menus, LV and capture; lock-free timer and B2YFLAG reads; JPEG encode and per-block card writes ([Performance](prime-iv/emulator/EMULATION.md#performance))
+- [ ] Host CPU under icount (one host thread, busy 85-95% on the status screen and in LV): the LV face search no longer runs on the vCPU thread (split over host threads, same candidates); left: TCG's per-call cost of image A's settings pass (no spin: A runs about 32 M instructions a second), the main-loop notify per 100 us quantum, JPEG encode and per-block card writes (wall time only); lock-free reads help only `ICOUNT=off` ([Performance](prime-iv/emulator/EMULATION.md#performance))
 
 ### PENTAX K-1 Mark II 2.51
 
