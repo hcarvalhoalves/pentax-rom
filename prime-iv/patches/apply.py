@@ -14,9 +14,10 @@ package again:
   5. reassemble the update file: original 0x200 header, the new stream, zero
      padding, then the trailing sections (a 2nd image + the resource package,
      which are stored uncompressed after the stream) copied unchanged
-  6. VERIFY the rebuilt update file decompresses back to exactly the patched
-     flat image
-  7. restore the whole-file 32-bit LE checksum to 0 (one padding word)
+  6. restore the whole-file 32-bit LE checksum to 0 (one padding word)
+  7. VERIFY the final update file decompresses back to exactly the patched
+     flat image, and fwdiff it against factory: every changed byte must lie
+     inside a declared EDIT (prints the effective change)
   8. write the patched zip (all other entries copied unchanged)
 
 The trailing-section offset is read from the firmware (the first non-zero byte
@@ -35,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "firmware"))
 import pdecomp   # noqa: E402
 import pcomp     # noqa: E402
+import fwdiff    # noqa: E402
 
 HDR = 0x200
 
@@ -77,8 +79,9 @@ def main():
         others = [(i, zf.read(i.filename)) for i in zf.infolist()
                   if i.filename != name]
 
-    flat, _, _, stream_end = pdecomp.decompress(fw)
-    flat = bytearray(flat)
+    factory, _, _, stream_end = pdecomp.decompress(fw)
+    factory = bytes(factory)
+    flat = bytearray(factory)
     if patch.MODEL not in flat:
         sys.exit("firmware is not a %s image" % patch.MODEL.decode())
 
@@ -100,16 +103,28 @@ def main():
     out = bytearray(fw[:HDR]) + stream + bytearray(pad) + bytearray(fw[tail:])
     assert len(out) == len(fw), (len(out), len(fw))
 
-    check, _, _, _ = pdecomp.decompress(bytes(out))
-    if bytes(check) != bytes(flat):
-        sys.exit("VERIFY failed: rebuilt image does not match the patched image")
-
     # restore the whole-file 32-bit LE sum to 0 via one word of the zero padding
     corr = HDR + len(stream)
     corr += (-corr) & 3
     assert corr + 4 <= tail and not any(out[corr:corr + 4]), "no free pad word"
     struct.pack_into("<I", out, corr, (-checksum(out)) & 0xFFFFFFFF)
     assert checksum(out) == 0, "checksum fixup failed"
+
+    # VERIFY the final update file: it must decompress to exactly the patched
+    # image, and (fwdiff) differ from factory only inside the declared EDITS.
+    check, _, _, _ = pdecomp.decompress(bytes(out))
+    if bytes(check) != bytes(flat):
+        sys.exit("VERIFY failed: rebuilt image does not match the patched image")
+    ranges = fwdiff.diff_ranges(factory, bytes(check))
+    stray = [(s, e) for s, e in ranges
+             if not all(any(o <= i < o + 4 for o in patch.EDITS)
+                        for i in range(s, e))]
+    if stray:
+        sys.exit("VERIFY failed: changes outside EDITS at %s"
+                 % ", ".join("0x%06x" % s for s, _ in stray))
+    for s, e in ranges:
+        print("  0x%06x  VA 0x%08x  %s -> %s" % (s, fwdiff.VA_BASE + s,
+              factory[s:e].hex(), check[s:e].hex()))
 
     outzip = args.out or args.zip.rsplit(".", 1)[0] + "_%s.zip" % (
         patch.NAME.replace("-", "_"))
