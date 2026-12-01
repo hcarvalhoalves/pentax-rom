@@ -1066,13 +1066,13 @@ The decompile is **not always right**. `FUN_403a29b4` is shown as an endless loo
 
 - **What it is**: a 4-bit hardware strap that the firmware calls the board version. B prints it as `BoardVer : %02X` (K-1 II `FUN_409df41c`, KP `FUN_40A5091C`) and a test screen shows it as `BOARD VER:%08lx` (K-1 II `FUN_4050fd7c`, KP `FUN_405EEFC4`). DspVersionInfoToCpuService sends it to A as the low nibble of byte 5 of B's version record (KP `FUN_4034AA78` / `FUN_403EDFC4`, K-1 II `FUN_40254368` / `FUN_4036b9d0`).
 - **How it is read**: once, then cached (K-1 II 0x41211859, KP 0x41011B61). The four pins are set to inputs (DDR +0x100 cleared) with their pulls programmed (+0x300 and +0x400 bits set; the KP first clears +0x300, sets +0x400, then sets +0x300 again). The code then waits 0x2741 private-timer ticks and reads them as ID = P11.4 << 3 | P11.3 << 2 | Pn.1 << 1 | Pn.0. P11 is 0xD000202C. Pn is port 9 (0xD0002024) on the K-1 II and port 10 (0xD0002028) on the KP. [INF: +0x400 set selects pull-up, so a pin with no strap resistor reads 1 and a board with no straps reads 0xF.]
-- **The emulator reads 0 on both bodies.** GPIO reads return the stored PDR word, and nothing writes those bits.
+- **The emulator** reads 0 on the K-1 II (the stored PDR word) and 0x0F on the KP, a production KP's value (Development Menu7 `BOARD VER 0x0F`; sinu0/pentax-kp-fw, facts only), through the straps in [`io.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/io.c); `board-id=` sets another.
 
 The two bodies give the values different meanings. On the K-1 II only one value is special. On the KP the firmware tells apart 0, 1, 2 or 3, and 4 and up.
 
 | Behaviour (K-1 II function / KP function) | K-1 II | KP |
 |---|---|---|
-| No AE sensor: AeSensorControl +0xC = 0 `VALID AE SENSEOR FUNC CALL` (`FUN_4038d1bc` / `FUN_40936760`), AeSensorService and AeSensorExposureService idle | 10 | 0 |
+| AE-sensor services off: AeSensorControl +0xC = 0 `VALID AE SENSEOR FUNC CALL` (`FUN_4038d1bc` / `FUN_40936760`), AeSensorService and AeSensorExposureService idle | 10 | 0 |
 | CaptureBayer and LV skip the mirror and shutter (+0x16E / +0x17E = 1: `FUN_403853c4` / `FUN_4092EB88`) | 10 | 0 |
 | Firmware update waits 3 s (`please wait %d s until the fw update is starting...`, `FUN_40515630` / `FUN_405F64BC`) | 10 | 0 |
 | Other services skip a step: `FUN_405169f0` / `FUN_405F78C0`, `FUN_404b07f8` / `FUN_404DA4E8`, `FUN_40672758` / `FUN_40738DC8`, `FUN_403ac940` / `FUN_4041C53C`. K-1 II only: the media power driver (`FUN_4035f5c4`). KP only: the step before `Good bye` (`FUN_405F50F4`) and the port opened by `FUN_4047A204` | 10 | 0 |
@@ -1088,13 +1088,10 @@ The two bodies give the values different meanings. On the K-1 II only one value 
 | Boot (`FUN_40313A3C`) chooses which status bits decide the warm-start path | - | one rule below 2, another from 2 up |
 
 **Meaning** [INF]:
-- The KP's 0 and the K-1 II's 10 mark the same kind of board: no AE sensor, no mirror or shutter mechanism, and a slower firmware update start. That is a development or DSP-only board.
+- The KP's 0 and the K-1 II's 10 get the same treatment: the firmware leaves the AE-sensor services off, skips the mirror and shutter drives and waits 3 s before a firmware update (FACT). That they mark a board without those parts (development or DSP-only) is inferred. It does not concern the K-1 II as emulated: it reads 0, not 10, so its AE sensor runs.
 - On the KP, 1, 2/3 and 4 and up look like successive board revisions. Revision 1 still uses a near-identity port table. Each later step changes a few port assignments or adds a feature: a GPIO detect input from 2, two FrontEnd ports from 3, and no DSP-core handshake from 4. 0xF (no straps fitted) is handled as one more special case.
 
-**What a real KP reads** [INF; it cannot be read without a body]:
-- The ID is not 0, because a production KP has an AE sensor and a mirror and shutter.
-- Most likely it is 4 or more: the newest distinctions in 1.31 are "3 and up" and "4 and up", and the else branches of the pin set-up and the port table are what the shipping firmware treats as the default.
-- On a real body the value can be read from B's `BoardVer : %02X` console line, from the test screen's `BOARD VER`, or from byte 5 of the DSP version record.
+**What a real KP reads**: 0x0F, seen on a body's Development Menu7 (`BOARD VER 0x0F`, `DSP CHIP VER 0x03`; fact from sinu0/pentax-kp-fw, facts only). That is "4 and up" in the table, as inferred before, and the separate 0xF case of the sensor-input set-up.
 
 GIC SPIs whose priority B sets in `FUN_4021a4c8`:
 
