@@ -17,6 +17,9 @@ cave:
 	.macro	BLA va			@ bl to a firmware VA (a plain bl relocates)
 	.word	0xEB000000 | (((\va - BASE - (. - cave) - 8) >> 2) & 0xFFFFFF)
 	.endm
+	.macro	BLL label		@ bl to a cave label (a plain bl relocates)
+	.word	0xEB000000 | (((\label - . - 8) >> 2) & 0xFFFFFF)
+	.endm
 	.macro	ABS label		@ absolute VA of a cave label
 	.word	BASE + (\label - cave)
 	.endm
@@ -50,9 +53,17 @@ cave:
 	b	s_setc			@ 53 0x4076CD7C its SetCode
 	b	s_rap			@ 54 0x40770008 RestrictionArrangeParameter default
 	b	s_dslotw		@ 55 0x407701A0 (bl) default table slot, writer
-	b	s_dfl			@ 56 0x4077026C default table fill loop end
+	b	s_rcells		@ 56 0x40880DAC RAW-development CI screen builder end
+	b	s_rfocus		@ 57 0x40880DE4 its HandleInitialFocus
+	b	s_ronf			@ 58 0x40880EF4 its OnFocus
+	b	s_rbox			@ 59 0x4087F540 (bl) its cell container's size
+	b	s_cinv1			@ 60 0x406A0F9C CiMode -> code (row byte 0)
+	b	s_cinv2			@ 61 0x406A1774 CiMode row fill: CiMode -> code
+	b	s_rpos			@ 62 0x4089E140 RAW development: code -> icon position
+	b	s_rcyc			@ 63 0x408A0B8C RAW development: dial cycle
+	b	s_dfl			@ 64 0x4077026C default table fill loop end
 	.rept	20
-	b	s_dslot			@ 57.. (bl) default table slot, readers
+	b	s_dslot			@ 65.. (bl) default table slot, readers
 	.endr
 
 @ ---- A: engine (CI type) ----
@@ -210,12 +221,21 @@ s_cells: mov	r6, r0			@ root
 	subs	r8, r8, #1
 	bne	1b
 	ldr	r7, =linktab_abs
-3:	ldrb	r1, [r7, #2]		@ neighbour
+	BLL	s_links
+	add	sp, sp, #372
+	pop	{r4, r5, r6, r7, r8, r9, r10, r11, lr}
+	bx	lr
+
+@ focus links {cell, dir, next} from the table at r7 (id low bytes, ended by
+@ 0) on the cells under r6 (found with r6->+8(id)): a link that exists is
+@ rewritten in place, else added with +0x128 {cell, 2, dir, next, 0}.
+s_links: push	{r0, lr}		@ [sp] is +0x128's fifth argument
+3:	ldrb	r1, [r7, #2]		@ next
 	orr	r1, r1, #0x1200000
 	orr	r1, r1, #0x7000
 	mov	r0, r6
 	ldr	r12, [r6]
-	ldr	r12, [r12, #8]		@ root->find(id)
+	ldr	r12, [r12, #8]
 	blx	r12
 	mov	r5, r0
 	ldrb	r1, [r7]		@ cell
@@ -249,9 +269,159 @@ s_cells: mov	r6, r0			@ root
 	ldrb	r1, [r7]
 	cmp	r1, #0
 	bne	3b
-	add	sp, sp, #372
+	pop	{r0, pc}
+
+@ RAW development's Custom Image screen (RawDevelopmentCustomImageSetMode,
+@ builder 0x4087F3F0, 12 cells, cells under 0x1207001 placed at creation):
+@ the K-1 II's 18-cell grid (builder FUN_4085DC1C). The edit replaces the
+@ builder's `add sp,sp,#412` before its tail call r4->+0x26C(cell 0x13); the
+@ stub makes the call, creates cells 0x1207044..49 (factory [sp+0x38]),
+@ adds and registers them under r4 and rewrites the links.
+s_rcells: mov	r0, r4
+	blx	r5
+	mov	r6, r4
+	ldr	r7, =rcelltab_abs
+	mov	r8, #6
+1:	ldr	r0, [sp, #0x38]
+	ldr	r1, [r7]
+	ldr	r2, [r7, #4]
+	ldr	r3, [r7, #8]
+	mov	r12, #64
+	str	r12, [sp]
+	mov	r12, #48
+	str	r12, [sp, #4]
+	BLA	CREATE
+	mov	r5, r0
+	mov	r0, r6
+	mov	r1, r5
+	ldr	r12, [r6]
+	ldr	r12, [r12, #0x22C]
+	blx	r12
+	mov	r0, r6
+	mov	r1, r5
+	mov	r2, #0
+	mov	r3, #0
+	ldr	r12, [r6]
+	ldr	r12, [r12, #0x26C]
+	blx	r12
+	add	r7, r7, #12
+	subs	r8, r8, #1
+	bne	1b
+	ldr	r7, =rlinktab_abs
+	BLL	s_links
+	add	sp, sp, #412
 	pop	{r4, r5, r6, r7, r8, r9, r10, r11, lr}
 	bx	lr
+
+@ its cell container 0x1207001 is 720 x 208 (`stm sp,{r0,r4}` with r4 = 208,
+@ which other components share); the K-1 II's is 720 x 256, room for row 3
+s_rbox:	str	r0, [sp]
+	mov	r12, #256
+	str	r12, [sp, #4]
+	bx	lr
+
+@ D5 RAW development keeps one 11-byte parameter row per CiMode (0x406A0D20);
+@ 0x406A198C fills rows 0..11 (made 18 at 0x406A19A8) with 0x406A1770,
+@ which takes the code from a CiMode switch (no default case: Bright) and
+@ stores 0x406A0F98's code (asserts on an unknown CiMode) in byte 0. The
+@ K-1 II's FUN_405C07A8 maps CiMode 0x0C..0x11 to 2B 30 2C 2D 2E 2F.
+	FW	CI1_back, 0x406A0FA0
+	FW	CI1_exit, 0x406A1050	@ mov r0, r4; pop
+s_cinv1: sub	r12, r1, #12
+	cmp	r12, #5
+	bhi	1f
+	ldr	r4, =gridtab_abs
+	ldrb	r4, [r4, r12]
+	b	CI1_exit
+1:	cmp	r1, #12
+	b	CI1_back
+	FW	CI2_back, 0x406A1778
+	FW	CI2_row, 0x406A180C	@ r6 = code, r7 = this
+s_cinv2: sub	r12, r1, #12
+	cmp	r12, #5
+	bhi	1f
+	mov	r7, r0
+	ldr	r6, =gridtab_abs
+	ldrb	r6, [r6, r12]
+	b	CI2_row
+1:	cmp	r1, #12
+	b	CI2_back
+
+@ RawDevelopmentParameterSetMode, its look item (code at +0x56): the icon
+@ position (0..18 the KP's; the default asserts) and the dial's cycle over
+@ the looks (r1 != 0: next). The new codes take positions 19..24 (the module
+@ adds them to the item's list 0x40A88FD0) and follow Cross Processing in
+@ the cycle, in the grid order.
+	FW	RPOS_back, 0x4089E144
+	FW	RPOS_set, 0x4089E25C
+s_rpos:	cmp	r1, #0x2B
+	blo	1f
+	cmp	r1, #0x30
+	bhi	1f
+	ldr	r4, =rpostab_abs - 0x2B
+	ldrb	r4, [r4, r1]
+	b	RPOS_set
+1:	cmp	r1, #12
+	b	RPOS_back
+	FW	RCYC_back, 0x408A0B90
+	FW	RCYC_set, 0x408A0CB8	@ strb r4, [r6, #0x56]
+s_rcyc:	cmp	r5, #0x2B
+	blo	2f
+	cmp	r5, #0x30
+	bls	1f
+2:	cmp	r5, #9			@ Cross Processing -> next: SATOBI
+	bne	4f
+	cmp	r1, #0
+	bne	1f
+4:	cmp	r5, #1			@ the first (1) -> previous: FUYUNO
+	bne	5f
+	cmp	r1, #0
+	beq	1f
+5:	cmp	r5, #12
+	b	RCYC_back
+1:	ldr	r12, =rcyctab_abs
+	mov	r4, #0
+3:	ldrb	r2, [r12, r4]
+	cmp	r2, r5
+	addne	r4, r4, #1
+	bne	3b
+	cmp	r1, #0
+	addne	r4, r4, #1
+	subeq	r4, r4, #1
+	cmp	r4, #18
+	movhs	r4, #0
+	cmn	r4, #1
+	moveq	r4, #17
+	ldrb	r4, [r12, r4]
+	b	RCYC_set
+
+@ its HandleInitialFocus (code at +0x4C -> cell; asserts on an unknown code)
+	FW	RF_back, 0x40880DE8
+	FW	RF_exit, 0x40880E9C	@ mov r0, r4; pop
+s_rfocus: cmp	r0, #0x2B
+	blo	1f
+	cmp	r0, #0x30
+	bhi	1f
+	ldr	r4, =focustab_abs - 0x2B
+	ldrb	r4, [r4, r0]
+	sub	r4, r4, #1		@ the RAW screen's ids are one lower
+	orr	r4, r4, #0x1200000
+	orr	r4, r4, #0x7000
+	b	RF_exit
+1:	cmp	r0, #12
+	b	RF_back
+
+@ its OnFocus (r1 = cell id - 0x1207009): cells 0x44..0x49 -> code
+	FW	RONF_back, 0x40880EF8
+	FW	RONF_set, 0x40880F3C	@ strb r1, [r4, #0x4C]
+s_ronf:	sub	r12, r1, #0x44 - 9
+	cmp	r12, #5
+	bhi	1f
+	ldr	r1, =gridtab_abs
+	ldrb	r1, [r1, r12]
+	b	RONF_set
+1:	cmp	r1, #12
+	b	RONF_back
 
 @ OnFocus (0x4076CECC, r1 = cell id): cells 0x1207045..4A -> their code,
 @ then SetCode(code, 1) as for the KP's cells
@@ -536,6 +706,10 @@ s_reset: movw	r1, #0x70E
 	.set	gridtab_abs, BASE + (gridtab - cave)
 	.set	celltab_abs, BASE + (celltab - cave)
 	.set	linktab_abs, BASE + (linktab - cave)
+	.set	rcelltab_abs, BASE + (rcelltab - cave)
+	.set	rpostab_abs, BASE + (rpostab - cave)
+	.set	rcyctab_abs, BASE + (rcyctab - cave)
+	.set	rlinktab_abs, BASE + (rlinktab - cave)
 
 	.org	0x1000
 @ D2 selector list (GuiSwitchState key 0x20): the KP's 13, then the K-1 II
@@ -587,6 +761,10 @@ desc\n:	.word	0x40B76610, DON + 18 * \n, 0x41003974, 0x40B766E8, 0x40B76708
 @ code per cell 0x45..0x4A (grid order SATOBI, Gold, HARUBENI..FUYUNO)
 focustab: .byte	0x45, 0x47, 0x48, 0x49, 0x4A, 0x46
 gridtab: .byte	0x2B, 0x30, 0x2C, 0x2D, 0x2E, 0x2F
+@ RAW development look item: icon position per code 0x2B..0x30, and the
+@ dial's order (the KP's 12, then the six)
+rpostab: .byte	19, 21, 22, 23, 24, 20
+rcyctab: .byte	1, 0, 2, 3, 4, 8, 5, 10, 7, 6, 11, 9, 0x2B, 0x30, 0x2C, 0x2D, 0x2E, 0x2F
 	.align	2
 @ {id, layout 0 x, y, layout 1 x, y}: the K-1 II's cells 0x1207014..19
 celltab: .word	0x1207045, 0x1C0, 0x80, 0x2D8, 0x90
@@ -605,3 +783,19 @@ linktab: .byte	0x07, 4, 0x4A, 0x07, 6, 0x47, 0x08, 6, 0x48, 0x09, 6, 0x49, 0x0A,
 	.byte	0x47, 6, 0x0E, 0x47, 7, 0x07, 0x48, 4, 0x47, 0x48, 5, 0x49, 0x48, 6, 0x0F, 0x48, 7, 0x08
 	.byte	0x49, 4, 0x48, 0x49, 5, 0x4A, 0x49, 6, 0x10, 0x49, 7, 0x09, 0x4A, 4, 0x49, 0x4A, 5, 0x07
 	.byte	0x4A, 6, 0x11, 0x4A, 7, 0x0A, 0
+	.align	2
+@ RAW development screen: {id, x, y}, the K-1 II's cells 0x1207015..1A
+rcelltab: .word	0x1207044, 368, 128
+	.word	0x1207045, 448, 128
+	.word	0x1207046, 528, 128
+	.word	0x1207047, 608, 128
+	.word	0x1207048, 48, 192
+	.word	0x1207049, 128, 192
+@ its links (K-1 II FUN_4085DC1C, 0x15..0x1A read as 0x44..0x49)
+rlinktab: .byte	0x09, 4, 0x49, 0x09, 6, 0x47, 0x0A, 6, 0x48, 0x0B, 6, 0x49, 0x0D, 7, 0x44, 0x0E, 6, 0x44
+	.byte	0x0E, 7, 0x45, 0x0F, 6, 0x45, 0x0F, 7, 0x46, 0x10, 6, 0x46, 0x10, 7, 0x47, 0x11, 7, 0x48
+	.byte	0x12, 7, 0x49, 0x14, 5, 0x44, 0x44, 4, 0x14, 0x44, 5, 0x45, 0x44, 6, 0x0D, 0x44, 7, 0x0E
+	.byte	0x45, 4, 0x44, 0x45, 5, 0x46, 0x45, 6, 0x0E, 0x45, 7, 0x0F, 0x46, 4, 0x45, 0x46, 5, 0x47
+	.byte	0x46, 6, 0x0F, 0x46, 7, 0x10, 0x47, 4, 0x46, 0x47, 5, 0x48, 0x47, 6, 0x10, 0x47, 7, 0x09
+	.byte	0x48, 4, 0x47, 0x48, 5, 0x49, 0x48, 6, 0x11, 0x48, 7, 0x0A, 0x49, 4, 0x48, 0x49, 5, 0x09
+	.byte	0x49, 6, 0x12, 0x49, 7, 0x0B, 0

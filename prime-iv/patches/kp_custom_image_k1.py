@@ -77,6 +77,17 @@ instruction it replaced and branches back.
   +0x5E + 9 * code, codes 0..12) gets rows for the new codes past the object's
   end (allocation 0x108 -> 0x140 at 0x406EBC50): the fill loop runs on
   through 0x2B..0x30 and the 21 `code * 9` sites call a stub.
+- RAW development: its Custom Image screen (RawDevelopmentCustomImageSetMode,
+  builder 0x4087F3F0, 12 cells) gets the K-1 II's 18-cell grid the same way
+  (0x40880DAC: cells 0x1207044..49 under container 0x1207001, grown from
+  720x208 to the K-1 II's 720x256 at 0x4087F540; its component table copied
+  with the cells; HandleInitialFocus 0x40880DE4, OnFocus 0x40880EF4). Its
+  per-CiMode parameter rows are filled for 18 CiModes (0x406A19A8); the
+  CiMode -> code maps 0x406A0F9C and 0x406A1774 (row fill) take CiMode
+  0x0C..0x11 (K-1 II FUN_405C07A8). The look item of RawDevelopmentParameter-
+  SetMode: icon position 19..24 for the new codes (0x4089E140; its list
+  0x40A88FD0 gets their icons) and the dial cycle after Cross Processing
+  (0x408A0B8C).
 - Labels: six 20-language string blocks in the cave, every language the
   romaji (the K-1 II's Japanese labels add kanji the KP font lacks), added to
   copies of the code-keyed name lists (Custom Image screen 0x40A649F4, RAW
@@ -103,7 +114,11 @@ Custom Image screen shows the 19 cells with their icons, the cursor walks
 them in the K-1 II's order, each new cell shows its label and parameters,
 Parameter Adj. edits them (KYUSHU saturation +2 kept over a power cycle,
 the next still has ImageTone 15 and Saturation High) and the screen opens on
-the selected new look's cell; each look
+the selected new look's cell; in RAW development (a PEF the patched KP took)
+the 18-cell grid shows each new look with its label and its parameters, the
+main screen shows the chosen look's icon, and the developed JPEG has the
+look's ImageTone (FUYUNO: 16, its contrast and sharpness); the emulator does
+not decode the RAW, so its pixels are the board's flat stand-in; each look
 is selected with the smart-function dial and from the control panel (label
 and icon there, on the dial and on the status screen; English and Japanese),
 a still with each is written with ImageTone 12..17 and the K-1 II's contrast/
@@ -113,7 +128,8 @@ saturation change within a few units, Gold +35 on both), the selected look
 survives a power cycle, a stock NAND boots without asserts, and a Bright still
 is pixel-identical to stock firmware's (deterministic keys= runs).
 
-Not done yet (see TODO.md): the RAW-develop look list, the maker note's
+Not done yet (see TODO.md): Parameter Adj. inside RAW development
+(RawDevelopmentCustomImageParameterSetMode's switches 0x40879428..), the maker note's
 RAW-development parameter entry, the scene-limited setting 0xEA, the movie
 Custom Image block, the playback info icon list 0x40A8172C, live view's
 10-slot matrix block (0x403DC424..), the second reset variant 0x40730B9C.
@@ -165,6 +181,14 @@ _X = [(0x406E268C, 0xE350000D, 0xE, 0),   # smart-function dial state
       (0x4076CD7C, 0xE351000D, 0xE, 0),   # its SetCode
       (0x40770008, 0xEA00001D, 0xE, 0),   # RestrictionArrangeParameter default
       (0x407701A0, 0xE0861186, 0xE, 1),   # its default table: writer slot (bl)
+      (0x40880DAC, 0xE28DDF67, 0xE, 0),   # RAW-development CI screen builder end
+      (0x40880DE4, 0xE350000C, 0xE, 0),   # its HandleInitialFocus
+      (0x40880EF4, 0xE351000C, 0xE, 0),   # its OnFocus
+      (0x4087F540, 0xE88D0011, 0xE, 1),   # its cell container's size (bl)
+      (0x406A0F9C, 0xE351000C, 0xE, 0),   # D5 CiMode -> code
+      (0x406A1774, 0xE351000C, 0xE, 0),   # CiMode row fill: CiMode -> code
+      (0x4089E140, 0xE351000C, 0xE, 0),   # RAW development look icon position
+      (0x408A0B8C, 0xE355000C, 0xE, 0),   # RAW development look dial cycle
       (0x4077026C, 0xE356000D, 0xE, 0)] + [  # fill loop end; readers (bl)
       (a, 0xE0800180, 0xE, 1) for a in (
           0x4076E7F4, 0x4076ECCC, 0x4076EF20, 0x4076F16C, 0x4076F3A8, 0x4076F618,
@@ -181,6 +205,7 @@ EDITS.update({
     0xA5E268: (0x40A5DE38, SELLIST),      # ... from the cave list
     0x6A0288: (0xE3A0100C, 0xE3A01012),   # D6 CiMode rows: mov r1,#12 -> #18
     0x6EBC50: (0xE3000108, 0xE3000140),   # CustomImageParameterMode object size
+    0x6A19A8: (0xE354000C, 0xE3540012),   # RAW development: fill 18 CiMode rows
     # control panel (still, movie): the cycle list GetNextValue walks, and
     # its last index (mov r1,#12 -> #18)
     0x7A0028: (0x40A69FFC, PANLIST), 0x79F384: (0xE3A0100C, 0xE3A01012),
@@ -231,6 +256,7 @@ _LISTS = [
      (0x6C, 0x6D, 0x6E, 0x6F, 0x70, 0x71)),      # by smart-function dial state
     (0x40A68784, (0x40A69664, 0x40A69CC4), _PANEL),   # by control-panel index
     (0x40A6A17C, (0x40A6AC18, 0x40A6AF18), _PANEL),   # (movie panel)
+    (0x40A88FD0, (0x40A893F8,), (19, 21, 22, 23, 24, 20)),   # RAW development look item
 ]
 
 
@@ -249,28 +275,32 @@ _LABEL_LISTS = [(0x40A649F4, 0x40A64ABC, _CODES),     # Custom Image screen
                 (0x40A68BEC, 0x40A68DD4, _PANEL),     # control panel
                 (0x40A6A2FC, 0x40A6A4B8, _PANEL)]     # movie control panel
 LABEL_LISTS = 0x40F6F800
-CITAB = 0x40F70000            # Custom Image screen component table (D13)
-# its new cells {id, type 0x105 (icon cell), icon, 2}, grid order
-_CELLS = [(0x1207045, 1241), (0x1207046, 1246), (0x1207047, 1242),
-          (0x1207048, 1243), (0x1207049, 1244), (0x120704A, 1245)]
+CITAB = 0x40F70000            # Custom Image screens' component tables (D13)
+# their new cells {id, type 0x105 (icon cell), icon, 2}, grid order SATOBI,
+# Gold, HARUBENI..FUYUNO: (table, literal, first new id)
+_CI_ICONS = (1241, 1246, 1242, 1243, 1244, 1245)
+_CITABS = [(0x40A64A64, 0x4076A0F0, 0x1207045),     # CustomImageMode
+           (0x40A84BA4, 0x4087FF9C, 0x1207044)]     # RawDevelopmentCustomImageSetMode
 
 
 def _citab(factory, out):
-    """Copy of the Custom Image screen's component table (16-byte entries
+    """Copies of the Custom Image screens' component tables (16-byte entries
     {id, type, param, 2} ended by id 0) with the six new icon cells."""
     import struct
-    kp, o = factory.flat, 0x40A64A64 - VA
-    end = o
-    while struct.unpack_from("<I", kp, end)[0]:
-        end += 16
-    body = bytearray(kp[o:end])
-    for a, (_, new) in out.items():       # entries already repointed (labels)
-        if o <= a < end:
-            body[a - o:a - o + len(new)] = new
-    body = bytes(body) + b"".join(struct.pack("<4I", i, 0x105, ic, 2) for i, ic in _CELLS) \
-        + bytes(16)
-    out[CITAB - VA] = (bytes(len(body)), body)
-    out[0x4076A0F0 - VA] = (kp[0x76A0F0:0x76A0F4], struct.pack("<I", CITAB))
+    kp, dst = factory.flat, CITAB
+    for tab, lit, first in _CITABS:
+        o = end = tab - VA
+        while struct.unpack_from("<I", kp, end)[0]:
+            end += 16
+        body = bytearray(kp[o:end])
+        for a, (_, new) in out.items():       # entries already repointed (labels)
+            if o <= a < end:
+                body[a - o:a - o + len(new)] = new
+        body = bytes(body) + b"".join(struct.pack("<4I", first + i, 0x105, ic, 2)
+                                      for i, ic in enumerate(_CI_ICONS)) + bytes(16)
+        out[dst - VA] = (bytes(len(body)), body)
+        out[lit - VA] = (kp[lit - VA:lit - VA + 4], struct.pack("<I", dst))
+        dst += len(body)
 
 
 def _labels(donor, factory, out):
