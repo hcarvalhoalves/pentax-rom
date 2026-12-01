@@ -123,7 +123,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Fix the ISO 3200+ still hang
 - [x] Viewfinder stills in P mode (the release waited for the AE sensor's metering)
 - [x] Image A's own release sequence (its 0x71 reply): A ends it itself on the drive task's phase 6 and 0x71 / 0 (which `k1hle` plays), clears the flag and replies 0x71, so the tick hook that hid the flag is gone; three stills, playback and back give the same GUI modes as with it (af=0), and AF runs after a still (af=1)
-- [ ] Release gate, mirror, exposure and ShootingInformation as device models instead of plugin jobs
+- [ ] Release gate, mirror, exposure and ShootingInformation as device models instead of plugin jobs. Done: the DspState timeout and the ShootingInformation NULL guard are dropped on the K-1 II (traced: the flag comes with no timeout, the pointer is never NULL). Left: the release gate (+0xF0 while A has no AF; +0xF1, the live-view bit, read 0 at every viewfinder still), the posted drive events (mirror up, exposure, readout, mirror down) and the sequence end, which need the drive task's motors, encoders and reload-timer IRQs; the two `IsPowerHoldOn()` assertions per shot (power hold off again by PermitExposure / mirror down) are a lead on what the skipped drive task holds
 - [ ] LCD switch-off after a shot (event 0x3F7's source; not A's `WaitNormalAdEnd`, not the AE sensor)
 - [x] Live view at 15 passes a second, no `FRAME DROP` every pass (B2Y busy window; it was 7/s on both bodies)
 - [x] Name the mode-dial positions (A's `emulate Mode Dial` table FUN_400BE1D0: the KP's codes; 12 is X; keys 1-9, 0 = P, Sv, Tv, Av, TAv, M, B, X, USER1, USER2)
