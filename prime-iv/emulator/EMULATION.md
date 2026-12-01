@@ -1655,7 +1655,7 @@ Firmware behaviour, not a board gap. About 2 s after the status screen comes bac
 
 ### Open problems (KP)
 
-- KP stills with `af=1` (the default) wait for focus that never comes (see [Capture (KP)](#capture-kp)): use `af=0`.
+- KP stills with `af=1` (the default) released at last: `k1hle`'s KP release gate now clears A's release lock (ReleaseCheck `+0xed`) regardless, not only with `af=0` (fork `8e74489`), so a default KP (`af=1`, board 0x0F) takes a still (F: a viewfinder still wrote `IMGP0001.JPG`). `ponytail`: this drops focus priority on the KP (it releases whether or not AF reached the subject); the proper fix is the KP line picture, below. `af=0` still works too.
 - `Exposure is Canceled!` (CaptureP) is printed at every still with the board ID 0x0F, and `Assertion failed : ' LastCommand_StandbyExposure==false '` twice at a viewfinder still; the file is written and the review shown. Not traced.
 - `Frame Drop by Process` once or twice at LV start (every pass before the B2Y timing fix, see [Performance](#performance)).
 - USER3-5 on the mode dial have no key.
