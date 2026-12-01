@@ -28,6 +28,7 @@ if grep -aq 'PENTAX KP' "$F/plain.bin"; then
     BODY=kp; MACH=pentax-kp; NAME="PENTAX KP"
 elif grep -aq 'PENTAX K-1 Mark II' "$F/plain.bin"; then
     BODY=k1; MACH=pentax-k1ii; NAME="PENTAX K-1 Mark II"
+    ALSO="PENTAX K-1"   # the original K-1: same 36 MP sensor and raw frame
 else
     echo "launch: not a K-1 Mark II or KP firmware (PRIME IV, other body?)"; exit 1
 fi
@@ -36,7 +37,10 @@ fi
 SENS=; DESC="colour bars"
 if [ -n "$DNG" ]; then
 MODEL=$(exiftool -s3 -Model "$DNG")
-[ "$MODEL" = "$NAME" ] || { echo "launch: $DNG is from a $MODEL, the firmware is a $NAME"; exit 1; }
+case $MODEL in
+"$NAME"|"${ALSO:-$NAME}") ;;
+*) echo "launch: $DNG is from a $MODEL, the firmware is a $NAME"; exit 1 ;;
+esac
 D=$C/dng-$(shasum "$DNG" | cut -c1-12)
 if [ ! -f "$D/sensor.raw" ]; then
     mkdir -p "$D"
