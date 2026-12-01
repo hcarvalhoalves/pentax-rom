@@ -57,7 +57,11 @@ open(sys.argv[1], "wb").write(a.tobytes())' "$D/sensor.raw"
     echo "$1:$2:${3:-8}" > "$D/exposure"
 fi
 # the file's black (128..1024 above ISO 800): the board rebases it to 64
-BLACK=$(exiftool -n -s3 -BlackLevel "$DNG" | cut -d' ' -f1)
+# Read it from the raw (CFA) image's IFD, the first SubIFD: some DNGs (an
+# original K-1's, for one) carry extra SubIFDs whose own BlackLevel a plain
+# lookup would return instead (10003 there, which blacked out the frame).
+BLACK=$(exiftool -n -s3 -SubIFD:BlackLevel "$DNG" | cut -d' ' -f1)
+[ -n "$BLACK" ] || BLACK=$(exiftool -n -s3 -BlackLevel "$DNG" | cut -d' ' -f1)
 SENS=",sensor-raw=$D/sensor.raw,sensor-raw-exposure=$(cat "$D/exposure"),sensor-raw-black=${BLACK:-64}"
 DESC="$(basename "$DNG") ($(cat "$D/exposure"))"
 fi
