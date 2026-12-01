@@ -18,7 +18,8 @@
 # env: QEMU_DIR  an already built tree of the fork (or its build dir) to use instead of building
 #      DISPLAY_OPT  display (default: -display cocoa on macOS, -vnc :0 elsewhere)
 #      PENTAX_CACHE  cache directory
-#      MACHINE_OPTS  extra machine options, e.g. af=1,scene-ev=2
+#      MACHINE_OPTS  extra machine options, e.g. af=0,scene-ev=2
+#      QMP  a QMP socket path to open (short: macOS caps it at 104 bytes), for prime-iv/emulator/qmp.py
 #      SD2  a second card image (mksd.sh) for the K-1 II's slot 2
 #      ICOUNT  the clock: on (default) = -icount shift=3,align=on: 8 ns of virtual time per
 #              guest instruction, held to the host clock's pace (about 0.85-0.9

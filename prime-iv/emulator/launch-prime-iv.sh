@@ -67,8 +67,9 @@ mkdir -p "$B"
 # the clock: host time, or instructions counted (-icount; see launch.sh)
 case ${ICOUNT:-on} in off) IC= ;; on) IC="-icount shift=3,align=on" ;; *) IC="-icount $ICOUNT" ;; esac
 
-echo "launch: $NAME, sensor $DESC; console: $B/console.txt"
+echo "launch: $NAME, sensor $DESC; console: $B/console.txt${QMP:+; QMP: $QMP}"
 exec "$QEMU" $IC -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_OPTS}" \
     -bios "$F/plain.bin" $DISPLAY_OPT -monitor none -serial file:"$B/console.txt" \
+    ${QMP:+-qmp unix:$QMP,server=on,wait=off} \
     -plugin "$PLUGIN,model=$BODY,dir=$F/drives" -drive if=sd,format=raw,file="$B/sd.img" \
     ${SD2:+-drive if=sd,index=1,format=raw,file="$SD2"}
