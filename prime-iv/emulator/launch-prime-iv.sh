@@ -10,6 +10,7 @@
 #   PLUGIN        the k1hle plugin
 #   DISPLAY_OPT   QEMU display options
 #   ICOUNT        the clock: off, on or -icount options (see launch.sh)
+#   SD2           a second card image for slot 2 (K-1 II only; mksd.sh)
 # Decompresses the firmware, picks the body, prepares the DNG as the sensor,
 # makes the NAND and SD images, and execs QEMU.
 set -e
@@ -67,4 +68,5 @@ case ${ICOUNT:-on} in off) IC= ;; on) IC="-icount shift=3,align=on" ;; *) IC="-i
 echo "launch: $NAME, sensor $DESC; console: $B/console.txt"
 exec "$QEMU" $IC -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_OPTS}" \
     -bios "$F/plain.bin" $DISPLAY_OPT -monitor none -serial file:"$B/console.txt" \
-    -plugin "$PLUGIN,model=$BODY,dir=$F/drives" -drive if=sd,format=raw,file="$B/sd.img"
+    -plugin "$PLUGIN,model=$BODY,dir=$F/drives" -drive if=sd,format=raw,file="$B/sd.img" \
+    ${SD2:+-drive if=sd,index=1,format=raw,file="$SD2"}

@@ -19,6 +19,7 @@
 #      DISPLAY_OPT  display (default: -display cocoa on macOS, -vnc :0 elsewhere)
 #      PENTAX_CACHE  cache directory
 #      MACHINE_OPTS  extra machine options, e.g. af=1,scene-ev=2
+#      SD2  a second card image (mksd.sh) for the K-1 II's slot 2
 #      ICOUNT  the clock: on (default) = -icount shift=3,align=on: 8 ns of virtual time per
 #              guest instruction, held to the host clock's pace (about 0.85-0.9
 #              of it here); any other value goes to -icount as is, e.g.
