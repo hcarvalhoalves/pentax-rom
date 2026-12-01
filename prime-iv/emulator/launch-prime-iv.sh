@@ -52,7 +52,9 @@ open(sys.argv[1], "wb").write(a.tobytes())' "$D/sensor.raw"
     set -- $(exiftool -n -s3 -ExifIFD:ExposureTime -ExifIFD:ISO -ExifIFD:FNumber "$DNG")
     echo "$1:$2:${3:-8}" > "$D/exposure"
 fi
-SENS=",sensor-raw=$D/sensor.raw,sensor-raw-exposure=$(cat "$D/exposure")"
+# the file's black (128..1024 above ISO 800): the board rebases it to 64
+BLACK=$(exiftool -n -s3 -BlackLevel "$DNG" | cut -d' ' -f1)
+SENS=",sensor-raw=$D/sensor.raw,sensor-raw-exposure=$(cat "$D/exposure"),sensor-raw-black=${BLACK:-64}"
 DESC="$(basename "$DNG") ($(cat "$D/exposure"))"
 fi
 
