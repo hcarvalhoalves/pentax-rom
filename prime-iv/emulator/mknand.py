@@ -10,15 +10,17 @@ the adjust data. Its pages are blank except one adjust item, ADJUST_GENERAL
 read as "not enabled", and the firmware fills them from its defaults and
 backup files as it does today.
 
-B: and E: (partitions 2 and 3, sectors 0x1E100 + 0x2000 and 0x20100 +
-0x14000) are mapped too, each a FAT volume with its boot sector at the
-partition's first sector (no MBR): B: FAT12, E: FAT16, 4 sectors a cluster,
-512 root entries. With DRIVES (respkg.py's output directory) their root
-directories get the package's B/ and E/ files, as the update writer
-(FUN_40514870) lays them down: LogData.bin, Mode.bin, ... on B:; Adjust.bin,
-AeSensor.bin, Hw1Pixl.bin, ... (the ROM's unadjusted templates) on E:.
-Without it they are empty. Partition 1 stays unmapped, so its 0xC0 blocks
-are the FTL's free pool.
+A: (partition 1, sectors 0x12100 + 0xC000), B: and E: (partitions 2 and
+3, sectors 0x1E100 + 0x2000 and 0x20100 + 0x14000) are FAT volumes, each
+with its boot sector at the partition's first sector (no MBR): A: FAT16,
+B: FAT12, E: FAT16, 4 sectors a cluster, 512 root entries. With DRIVES
+(respkg.py's output directory) they get the package's A/, B/ and E/ trees,
+as the update writer (FUN_40514870) lays them down: Icon/Icon.bin,
+Jpeg/*.jpg, fonts, sounds and the SRIC firmware on A:; LogData.bin,
+Mode.bin, ... on B:; Adjust.bin, AeSensor.bin, Hw1Pixl.bin, ... (the ROM's
+unadjusted templates) on E:. Without it they are empty. Of A: only the
+blocks its files fill are mapped; the rest of its 0xC0 blocks are the FTL's
+free pool.
 
 Chip (board): 1024 blocks x 64 pages x (2048 main + 64 spare), raw pages
 from block 0. FTL (B FUN_4054a884 / FUN_4054a6fc / FUN_4054a0f8, geometry
@@ -51,13 +53,15 @@ import sys
 MAIN, SPARE, PPB = 2048, 64, 64
 PAGE = MAIN + SPARE
 META, FIRST_PHYS, SECT_PER_BLOCK = 0x2C, 0xC0, 0x100
-P0, B, E = (0x100, 0x12000), (0x1E100, 0x2000), (0x20100, 0x14000)
+P0, A, B, E = ((0x100, 0x12000), (0x12100, 0xC000), (0x1E100, 0x2000),
+               (0x20100, 0x14000))
 SPC, NROOT = 4, 512                      # FAT: sectors a cluster, root entries
 
 
 def fat(nsect, files):
     """A FAT12/16 volume, its sectors up to the last one used (the rest stay
-    erased: free clusters only). files: [(name, data)], 8.3 names."""
+    erased: free clusters only). files: [(name, data)], 8.3 names; data is
+    bytes, or such a list for a subdirectory."""
     fat16 = nsect // SPC > 4084
     fatsz = -(-(nsect // SPC + 2) * (4 if fat16 else 3) // 2 // 512)
     root = 1 + 2 * fatsz
@@ -72,15 +76,38 @@ def fat(nsect, files):
                      b'NO NAME    ', b'FAT16   ' if fat16 else b'FAT12   ')
     bs[510:512] = b'\x55\xaa'
     ents = [0xFFF8, 0xFFFF] if fat16 else [0xFF8, 0xFFF]
-    dirs, data = bytearray(NROOT * 32), bytearray()
-    for i, (name, d) in enumerate(files):
-        base, ext = name.upper().split('.')
-        n = -(-len(d) // (SPC * 512))
+    cs, data = SPC * 512, bytearray()
+
+    def alloc(size):                    # a chain of clusters, zero-filled
+        n = -(-size // cs)
         c0 = len(ents) if n else 0
-        ents += [len(ents) + 1 for _ in range(n - 1)] + [ents[1]] * (n > 0)
-        struct.pack_into('<8s3sB14xHI', dirs, i * 32, base.ljust(8).encode(),
-                         ext.ljust(3).encode(), 0x20, c0, len(d))
-        data += d.ljust(n * SPC * 512, b'\0')
+        ents.extend([c0 + i + 1 for i in range(n - 1)] + [ents[1]] * (n > 0))
+        data.extend(bytes(n * cs))
+        return c0
+
+    def ent(name, attr, c, size):
+        base, _, ext = name.upper().partition('.')
+        if name in ('.', '..'):
+            base, ext = name, ''
+        return struct.pack('<8s3sB14xHI', base.ljust(8).encode(),
+                           ext.ljust(3).encode(), attr, c, size)
+
+    def entries(items, me=None, up=0):
+        out = [ent('.', 0x10, me, 0), ent('..', 0x10, up, 0)] if me else []
+        for name, d in items:
+            if isinstance(d, list):
+                c = alloc((len(d) + 2) * 32)
+                o = (c - 2) * cs
+                e = entries(d, c, me or 0)
+                data[o:o + len(e)] = e
+                out.append(ent(name, 0x10, c, 0))
+            else:
+                c = alloc(len(d))
+                data[(c - 2) * cs:(c - 2) * cs + len(d)] = d
+                out.append(ent(name, 0x20, c, len(d)))
+        return b''.join(out)
+
+    dirs = entries(files).ljust(NROOT * 32, b'\0')
     if fat16:
         ft = struct.pack('<%dH' % len(ents), *ents)
     else:
@@ -95,13 +122,21 @@ def drive(top, letter):
     d = top and os.path.join(top, letter)
     if not d or not os.path.isdir(d):
         return []
-    return [(n, open(os.path.join(d, n), 'rb').read())
-            for n in sorted(os.listdir(d))]
+    return tree(d)
+
+
+def tree(d):
+    return [(n, tree(p) if os.path.isdir(p) else open(p, 'rb').read())
+            for n in sorted(os.listdir(d)) for p in [os.path.join(d, n)]]
 
 
 def build(drives=None):
-    # the partitions' logical blocks, packed into physical blocks from 0xC0
-    lbs = [lb for s, n in (P0, B, E)
+    vols = [(s, fat(n, drive(drives, letter)))
+            for (s, n), letter in ((A, 'A'), (B, 'B'), (E, 'E'))]
+    # the partitions' logical blocks, packed into physical blocks from 0xC0;
+    # of A: only the blocks its files use (the rest is the FTL's free pool)
+    a = (A[0], -(-len(vols[0][1]) // 512 // SECT_PER_BLOCK) * SECT_PER_BLOCK)
+    lbs = [lb for s, n in (P0, a, B, E)
            for lb in range(s // SECT_PER_BLOCK, (s + n) // SECT_PER_BLOCK)]
     phys = {lb: FIRST_PHYS + i for i, lb in enumerate(lbs)}
     img = bytearray(b'\xff' * (FIRST_PHYS + len(lbs)) * PPB * PAGE)
@@ -117,8 +152,7 @@ def build(drives=None):
 
     sector(0x1100, b'ADJUST_GENERAL')
     sector(0x1101, struct.pack('<4I', 0xA55A5AA5, 1, 0, 0))
-    for (start, n), letter in ((B, 'B'), (E, 'E')):
-        v = fat(n, drive(drives, letter))
+    for start, v in vols:
         for i in range(0, len(v), 512):
             sector(start + i // 512, v[i:i + 512])
     return bytes(img), phys
@@ -134,9 +168,9 @@ def check(img, phys):
     p = b                                # sectors 0x1100.. live in page 0
     assert img[p:p + 0x20].rstrip(b'\0') == b'ADJUST_GENERAL'
     assert struct.unpack('<2I', img[p + 512:p + 520]) == (0xA55A5AA5, 1)
-    # FAT: read a two-cluster file back through its chain, both FAT kinds
+    # FAT: read a four-cluster file back through its chain, both FAT kinds
     for n in (B[1], E[1]):
-        d = bytes(range(256)) * 9
+        d = bytes(range(256)) * 27
         v = fat(n, [('Mode.bin', b'\xff' * 4), ('Big.bin', d)])
         spc, rsv, nf, nr, _, _, fsz = struct.unpack_from('<BHBHHBH', v, 13)
         root = (rsv + nf * fsz) * 512
@@ -152,6 +186,16 @@ def check(img, phys):
                 w = struct.unpack_from('<H', v, 512 + c * 3 // 2)[0]
                 c = w >> 4 if c & 1 else w & 0xFFF
         assert out[:size] == d and size == len(d)
+    # a file in a subdirectory (A:'s Icon\Icon.bin), FAT16
+    v = fat(A[1], [('cmd.txt', b'x'), ('Icon', [('Icon.bin', b'icon')])])
+    spc, rsv, nf, nr, _, _, fsz = struct.unpack_from('<BHBHHBH', v, 13)
+    root, cs = (rsv + nf * fsz) * 512, spc * 512
+    d0 = root + nr * 32
+    assert v[root + 32:root + 44] == b'ICON       \x10'
+    sub = d0 + (struct.unpack_from('<H', v, root + 58)[0] - 2) * cs
+    assert v[sub:sub + 11] == b'.          ' and v[sub + 64:sub + 75] == b'ICON    BIN'
+    c = struct.unpack_from('<H', v, sub + 64 + 26)[0]
+    assert v[d0 + (c - 2) * cs:][:4] == b'icon'
 
 
 def save(img, path):

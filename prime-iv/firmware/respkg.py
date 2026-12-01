@@ -5,8 +5,8 @@
 The package sits at 0x800200 in fwdc240b.bin (FUN_4051450c: header + u16[0x48]
 + u16[0x4A] * 0x10000). Layout (from the bytes): u32 count, then from +0x10
 count entries of {char name[24]; u32 off; u32 size}, off relative to the
-package. Names are drive paths such as A:\\Icon\\Icon.bin. Serve OUTDIR with
-the k1hle plugin (dir=OUTDIR).
+package. Names are drive paths such as A:\\Icon\\Icon.bin. emulator/mknand.py
+writes OUTDIR's A/, B/ and E/ into the NAND image as FAT drives.
 """
 import os
 import struct

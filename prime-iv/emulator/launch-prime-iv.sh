@@ -70,7 +70,12 @@ fi
 # ---- per-body state: NAND (settings) and SD card -------------------------
 B=$C/$BODY
 mkdir -p "$B"
-[ -f "$B/nand.img" ] || python3 -I "$R/emulator/mknand.py" "$B/nand.img" "$F/drives" >/dev/null
+# nand-a: the image has drive A: (older ones relied on the plugin's A: hooks)
+if [ -f "$B/nand.img" ] && [ ! -f "$B/nand-a" ]; then
+    echo "launch: remaking $B/nand.img with drive A: (resets the body's settings)"
+    rm -f "$B/nand.img"
+fi
+[ -f "$B/nand.img" ] || { python3 -I "$R/emulator/mknand.py" "$B/nand.img" "$F/drives" >/dev/null && touch "$B/nand-a"; }
 [ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 ${DNG:+"$DNG"} >/dev/null
 
 # the clock: host time, or instructions counted (-icount; see launch.sh)
@@ -81,5 +86,5 @@ exec "$QEMU" $IC -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_
     -bios "$F/plain.bin" $DISPLAY_OPT -monitor none \
     -chardev "${SERIAL:-file,path=$B/console.txt}${SERIAL:+,logfile=$B/console.txt},id=con" -serial chardev:con \
     ${QMP:+-qmp unix:$QMP,server=on,wait=off} \
-    -plugin "$PLUGIN,model=$BODY,dir=$F/drives" -drive if=sd,format=raw,file="$B/sd.img" \
+    -plugin "$PLUGIN,model=$BODY" -drive if=sd,format=raw,file="$B/sd.img" \
     ${SD2:+-drive if=sd,index=1,format=raw,file="$SD2"}

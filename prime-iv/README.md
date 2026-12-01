@@ -90,8 +90,8 @@ Prepare a body's firmware (K-1 II update file `fwdc240b.bin`, KP `fwdc232b.bin`)
 
 ```sh
 python3 prime-iv/firmware/pdecomp.py fwdc240b.bin k1ii_plain.bin     # flat firmware image
-python3 prime-iv/firmware/respkg.py fwdc240b.bin k1ii_drives          # A: drive files for the plugin (-> k1ii_drives/A/...)
-python3 prime-iv/emulator/mknand.py k1ii_nand.img k1ii_drives         # optional: internal flash (clears E000; B:, E: drives)
+python3 prime-iv/firmware/respkg.py fwdc240b.bin k1ii_drives          # A:, B:, E: drive files (-> k1ii_drives/A/...)
+python3 prime-iv/emulator/mknand.py k1ii_nand.img k1ii_drives         # internal flash: the A:, B:, E: drives (and clears E000)
 ```
 
 Run it with the LCD in a window:
@@ -99,7 +99,7 @@ Run it with the LCD in a window:
 ```sh
 qemu/build/qemu-system-arm -M pentax-k1ii,nand-image=k1ii_nand.img -bios k1ii_plain.bin \
   -display cocoa -monitor none -serial file:console.txt \
-  -plugin qemu/build/contrib/plugins/libk1hle.dylib,model=k1,dir=k1ii_drives [-drive if=sd,format=raw,file=sd.img]
+  -plugin qemu/build/contrib/plugins/libk1hle.dylib,model=k1 [-drive if=sd,format=raw,file=sd.img]
 ```
 
 For the KP, use `-M pentax-kp`, its own files and `model=kp`. [`prime-iv/emulator/run.sh`](emulator/run.sh) wraps the same command line for scripted runs (`MODEL=k1|kp`).

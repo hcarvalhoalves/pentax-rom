@@ -221,7 +221,7 @@ The KP (as for the K-1 II, with its own image, A: drive and plugin model):
 ```sh
 python3 prime-iv/firmware/pdecomp.py fwdc232b.bin kp_plain.bin          # "PENTAX KP" 1.31, 19 MB, VA 0x40000000
 python3 prime-iv/firmware/respkg.py ...                                  # as for the K-1 II: A/ holds Icon, Jpeg, LE, RT, Sound, KB581s.bin
-MODEL=kp FW=kp_plain.bin QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib,model=kp,dir=KP_ADRIVE [-drive if=sd,format=raw,file=sd.img]
+MODEL=kp FW=kp_plain.bin NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib,model=kp [-drive if=sd,format=raw,file=sd.img]
 ```
 
 - [`run.sh`](run.sh) loads the image with `-bios` at 0x40000000 and starts both CPUs at the body's image B entry (`PentaxBody.entry`: K-1 II 0x40200000, KP 0x40300000). Core 1 parks itself, exactly as on the camera.
@@ -322,16 +322,17 @@ Each machine takes the same properties (`-M pentax-k1ii,PROP=VALUE` or `-M penta
 ### The k1hle plugin
 
 ```sh
-python3 prime-iv/firmware/respkg.py k1II_v251/fwdc240b.bin Adrive  # A: (and B:, E:) files from the update package -> Adrive/A/...
-QMP=qmp.sock D="-d guest_errors,plugin" QEMU=... prime-iv/emulator/run.sh 55 \
-  -plugin ./libk1hle.dylib,dir=Adrive                        # add DISPLAY_OPT="-display cocoa" for a window
+python3 prime-iv/firmware/respkg.py k1II_v251/fwdc240b.bin Adrive  # A:, B:, E: files from the update package -> Adrive/A/...
+python3 prime-iv/emulator/mknand.py nand.img Adrive                 # the NAND with those drives (KP: kp_nand.img from its package)
+QMP=qmp.sock D="-d guest_errors,plugin" NAND=nand.img QEMU=... prime-iv/emulator/run.sh 55 \
+  -plugin ./libk1hle.dylib                        # add DISPLAY_OPT="-display cocoa" for a window
 python3 prime-iv/emulator/qmp.py qmp.sock screendump '{"filename": "/abs/path/lcd.png", "format": "png"}'
 ```
 
-- `k1hle` does seven high-level jobs, each marked `ponytail:` in [`contrib/plugins/k1hle.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/contrib/plugins/k1hle.c): it serves A: from `dir` by intercepting B's CFileSystemService (Open/Close/Read/Seek/GetSize), on the KP rewrites the startup listener's SRIC result from NG (0x11003) to OK (0x11002) so the camera starts in `Normal` instead of `DspOnly` (the K-1 II's SRIC boots on the board's model), writes the first-boot markers 0xA55A5AA5 at 0x429AE0E0/E4/F8 so the GUI starts in mode 1 rather than the language-select mode 159 (with `markers=0` it draws the Language/言語 grid, and Down moves its highlight), opens/closes the shutter instantly for live view (see Live view), plays the mirror/shutter drive and the release gate for a still (see Capture), and skips auto power off: SwitchService's `TriggerShutDown` (0x404B41B0) returns at once for cause 1, which comes about a minute after the last key (that cause 1 is auto power off is inferred), so long tests don't end with the camera off. Other causes (card door, battery) still shut down. Seventh, it reports each still's Tv and Av (the ISO only to its own log) and the aperture the live-view AE believes the lens is at to the board (see [Exposure](#exposure)). `sric=0` and `markers=0` turn the second and third off, `apo=1` keeps auto power off; its log lines (`k1hle: open A:\... -> served`, `k1hle: drive event 400007 (shutter open)`) go to `log.txt` with `-d plugin`.
+- `k1hle` does six high-level jobs (numbered as before; job 1, the A: drive, is gone: A: is a FAT volume in the NAND image, see [NAND](#nand-nand-image)), each marked `ponytail:` in [`contrib/plugins/k1hle.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/contrib/plugins/k1hle.c): on the KP rewrites the startup listener's SRIC result from NG (0x11003) to OK (0x11002) so the camera starts in `Normal` instead of `DspOnly` (the K-1 II's SRIC boots on the board's model), writes the first-boot markers 0xA55A5AA5 at 0x429AE0E0/E4/F8 so the GUI starts in mode 1 rather than the language-select mode 159 (with `markers=0` it draws the Language/言語 grid, and Down moves its highlight), opens/closes the shutter instantly for live view (see Live view), plays the mirror/shutter drive and the release gate for a still (see Capture), and skips auto power off: SwitchService's `TriggerShutDown` (0x404B41B0) returns at once for cause 1, which comes about a minute after the last key (that cause 1 is auto power off is inferred), so long tests don't end with the camera off. Other causes (card door, battery) still shut down. Seventh, it reports each still's Tv and Av (the ISO only to its own log) and the aperture the live-view AE believes the lens is at to the board (see [Exposure](#exposure)). `sric=0` and `markers=0` turn the second and third off, `apo=1` keeps auto power off; its log lines (`k1hle: drive event 400007 (shutter open)`) go to `log.txt` with `-d plugin`.
 - Hook guard: `k1hle` keeps an FNV-1a sum of the 16 stock bytes at every PC it hooks (both bodies) and checks it when the PC is first translated. A firmware or patch that changes those bytes gets `k1hle: WARNING: firmware differs at hooked PC 0x... (NAME, sum ..., stock ...): the hook may bypass the change` on stderr; the hook still runs. Bytes deeper in a function a hook replaces whole (the A: file calls, APO, SRDT) are not checked.
 
-How a boot on the board reaches the status screen, and where `k1hle`'s jobs 1-3 decide the path. QEMU's CPUs are dark blue, firmware steps purple, `k1hle`'s decisions white.
+How a boot on the board reaches the status screen, and where the NAND's A: drive and `k1hle`'s jobs 2-3 decide the path. QEMU's CPUs are dark blue, firmware steps purple, `k1hle`'s decisions white.
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'primaryTextColor': '#000000', 'textColor': '#000000', 'lineColor': '#333333', 'clusterBkg': '#ffffff', 'clusterBorder': '#333333', 'titleColor': '#000000', 'edgeLabelBackground': '#ffffff', 'fontSize': '15px'}}}%%
@@ -342,7 +343,7 @@ flowchart TB
     cpu0["CPU0 at PentaxBody.entry: image B<br/>(K-1 II 0x40200000, KP 0x40300000)"]
     cpu1["CPU1 at the same entry: parks until B releases it,<br/>then image A at 0x40000000"]
     rtos["Each image starts its REALOS,<br/>factories run (BasicFactory ... RootFactory)"]
-    adrv{{"A: served from dir?<br/>(k1hle job 1)"}}
+    adrv{{"A: in the NAND image?<br/>(mknand.py)"}}
     aempty["A: empty: B asserts on every missing file<br/>(icons, sounds, SRIC firmware)"]
     sric{{"SRIC result at the<br/>startup listener (job 2)"}}
     dsp["NG 0x11003:<br/>StartupMode : DspOnly"]
@@ -383,7 +384,7 @@ The plugin's hooks per firmware (FACT, [`contrib/plugins/k1hle.c`](https://githu
 
 | Job | K-1 Mark II 2.51 | KP 1.31 |
 |---|---|---|
-| 1. A: drive (CFileSystemService) | vtable 0x40DD08AC; Open 0x40635008, Close 0x406350FC, Read 0x40635188, Seek 0x406352E4, GetSize 0x406353FC | vtable 0x40E0F230; 0x40702BF4, 0x40702CE8, 0x40702D74, 0x40702ED0, 0x40702FE8 |
+| 1. A: drive (CFileSystemService): removed, A: is in the NAND image | was vtable 0x40DD08AC; Open 0x40635008, Close 0x406350FC, Read 0x40635188, Seek 0x406352E4, GetSize 0x406353FC | was vtable 0x40E0F230; 0x40702BF4, 0x40702CE8, 0x40702D74, 0x40702ED0, 0x40702FE8 |
 | 2. SRIC result OK (startup listener) | - (board SRIC model) | 0x404E0088 |
 | 3. First-boot markers | written on entry to FUN_40460BF0, at 0x429AE0E0/E4/F8 | mode select 0x404998EC, language mode 148, markers at 0x430ABCDC/E0/F4 |
 | 4. Shutter open / close (LV) | PermitShutterOpen FUN_4026232C / PermitShutterClose FUN_402623D0, branches at 0x402623B4 / 0x40262448, listener FUN_40261A68 (state +0x3B) | open only: PermitShutterOpen 0x40355690, branch 0x40355718, listener 0x40354E1C (state +0x38); the LV still's shutter close FUN_40355838 gets its power hold (FUN_4070C868 returns 1 there) |
@@ -482,7 +483,7 @@ Q is the main switch, a toggle: each release flips it (starts on), on both bodie
 
 ```sh
 prime-iv/emulator/mksd.sh sd.img 256 101_0707 ~/Desktop/101_0707/IMK12675.DNG  # MBR + FAT32, files in DCIM/101_0707/
-QMP=qmp.sock QEMU=... prime-iv/emulator/run.sh 60 -plugin ./libk1hle.dylib,dir=Adrive \
+QMP=qmp.sock NAND=nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin ./libk1hle.dylib \
   -drive if=sd,format=raw,file=sd.img
 ```
 
@@ -497,7 +498,7 @@ Verified results: [SD card and playback (K-1 II)](#sd-card-and-playback-k-1-ii);
 ### Playback
 
 ```sh
-QMP=qmp.sock QEMU=... prime-iv/emulator/run.sh 75 -plugin ./libk1hle.dylib,dir=Adrive -drive if=sd,format=raw,file=sd.img
+QMP=qmp.sock NAND=nand.img QEMU=... prime-iv/emulator/run.sh 75 -plugin ./libk1hle.dylib -drive if=sd,format=raw,file=sd.img
 python3 prime-iv/emulator/qmp.py qmp.sock human-monitor-command '{"command-line": "sendkey p 300"}'  # Playback
 python3 prime-iv/emulator/qmp.py qmp.sock screendump '{"filename": "/abs/path/pb.png", "format": "png"}'  # 7 s later
 python3 prime-iv/emulator/pbcheck.py /abs/path/pb.png ~/Desktop/101_0707/IMK12675.DNG  # the check: prints OK
@@ -549,7 +550,7 @@ Verified (both bodies, real launches through `launch.sh` with a fresh NAND and S
 ### Live view
 
 ```sh
-QMP=qmp.sock QEMU=... prime-iv/emulator/run.sh 60 -plugin ./libk1hle.dylib,dir=Adrive [-drive if=sd,format=raw,file=sd.img]
+QMP=qmp.sock NAND=nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin ./libk1hle.dylib [-drive if=sd,format=raw,file=sd.img]
 python3 prime-iv/emulator/qmp.py qmp.sock human-monitor-command '{"command-line": "sendkey l 300"}'  # LV (again: back)
 python3 prime-iv/emulator/qmp.py qmp.sock screendump '{"filename": "/abs/path/lv.png", "format": "png"}'  # 10 s later
 SENSOR=$PWD/X.raw QMP=... prime-iv/emulator/run.sh 60 ...      # a body's raw frame (Board options), = -M pentax-k1ii,sensor-raw=...
@@ -629,8 +630,8 @@ flowchart TB
 
 ```sh
 cp sd.img shot.img                                                     # the mksd.sh card; the camera writes to it
-QMP=qmp.sock D="-d guest_errors,plugin" QEMU=... prime-iv/emulator/run.sh 90 \
-  -plugin ./libk1hle.dylib,dir=Adrive -drive if=sd,format=raw,file=shot.img
+QMP=qmp.sock D="-d guest_errors,plugin" NAND=nand.img QEMU=... prime-iv/emulator/run.sh 90 \
+  -plugin ./libk1hle.dylib -drive if=sd,format=raw,file=shot.img
 python3 prime-iv/emulator/qmp.py qmp.sock human-monitor-command '{"command-line": "sendkey spc 1000"}'  # at the status screen
 # ~30 s later quit (QMP quit), then read a COPY of the card:
 cp shot.img look.img && hdiutil attach -readonly -mountrandom /tmp -imagekey diskimage-class=CRawDiskImage look.img
@@ -871,7 +872,7 @@ Grid display and highlight alert (K-1 II, colour bars, one run, QMP keys, screen
 Board, both bodies. **V** is the movie switch: the K-1 II's still/movie lever (DPU row 1 bit 1) or the KP's `sw_movie` (row 2 bit 6), a toggle like L. Set, the GUI enters movie live view (modes 2, 3); V again goes back to stills.
 
 ```sh
-QMP=qmp.sock QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib,dir=Adrive   # MODEL=kp for the KP
+QMP=qmp.sock NAND=nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib   # MODEL=kp for the KP
 python3 prime-iv/emulator/qmp.py qmp.sock human-monitor-command '{"command-line": "sendkey v 300"}'   # movie LV; V again: stills
 ```
 
@@ -1050,6 +1051,7 @@ before (no chip; every command times out).
   (seen in a run). A blank but readable partition reads as `eERROR_READ` ("not enabled"), and the
   firmware takes its defaults without wiping anything.
 
+- **A: (F, both bodies, through the launcher).** Partition 1 (logical sectors 0x12100 + 0xC000; FUN_4040551C maps A to 0x12100, NandFlashDriver's IsValidPartition expects type 4) holds A: as FAT16 (4 sectors a cluster, 512 root entries): [`mknand.py`](mknand.py) writes the package's `A/` tree into it, subdirectories (`Icon`, `Jpeg`, `LE`, `RT`, `Sound`; KP also `wlan`) as FAT directories with `.` and `..`, and maps only the logical blocks the files fill (0x2D of 0xC0 on the K-1 II), so the rest of the partition's blocks stay in the FTL's free pool. The firmware reads it through its own FTL and FAT code (`NAND Flash Mount Success! : A Drive`); `k1hle`'s A: hooks are gone. Checked: StartupMode Normal, no IconDecoder / AudioService / ResourceString assertions, icons on the status screen, VF and LV stills on both bodies. The launcher remakes a cached `nand.img` from before this once (it marks new ones with a `nand-a` file next to them), which resets the body's settings. Fixed with it: `fat()` chained every file of three clusters or more wrongly (every link pointed at the file's second cluster); B: and E: files are smaller, so it did not show there.
 - **B: and E: (F, both bodies, through the launcher).** [`mknand.py`](mknand.py) maps partitions 2 and 3 (physical blocks 0x1E0-0x33F, after partition 0's 0xC0-0x1DF; partition 1 is left unmapped, so blocks 0x340-0x3FF are the FTL's free pool) and writes a FAT volume into each: the boot sector at the partition's first sector, no MBR (the firmware mounts it: `NAND Flash Mount Success! : B Drive`), B: FAT12 and E: FAT16, 4 sectors a cluster, 512 root entries; the FAT and root sectors are written in full, since an erased page reads 0xFF. With the launcher the root directories hold the update package's B/ files (`LogData.bin`, `Mode.bin`; the K-1 II adds `SpFFlg01-16.bin`) and E/ files (65 on each body: `Adjust.bin`, `AeSensor.bin`, `Hw1Pixl.bin`, ...), as the update writer FUN_40514870 lays the package down. 64 of the 65 start with `ffffffff`, the "not adjusted" mark (61 are only those 4 bytes); `WifiInfo.bin` is 192 bytes starting `a55a5aa5 PENT`. What changes on the console (K-1 II; the KP's lines are the same apart from its own): `CCameraLogDataInfo::ReadFile Error`, `CWiFiInfo::ReadFile Error`, `WiFi backup read error` and `CWiFiInfo::Reset Read File error` are gone; `Default HWn defect is error` becomes `Default HWn defect length is error` (the file is read, its 4 bytes are too short); and the adjust restore now finds its backup files: `adjust data backup file is used.` lists the items it copied from E: (first boot 78 items plus `cpu adjust` and `test adjust`; ADJUST_GENERAL, 087, is not among them), and the boot reaches the A: mount at 2.6 s instead of 0.9 s (those writes) on the first boot, 0.9 s on the next. The copied items are the same unadjusted templates, so nothing the board models changes: the status screen is byte-identical to the old image's, Space writes a JPEG on both bodies, `E000` stays away. B: writes work: at shutdown (Q) the firmware rewrote `LogData.bin`'s directory entry (date 2018-01-01, the RTC's) in place. Cached NANDs from before this have no B:/E:; delete `$PENTAX_CACHE/<body>/nand.img` (this resets the body's settings) to get them.
 
 How the image file, the board's chip and the firmware's FTL fit together (F from the firmware, as above). The board is green, firmware code purple, NAND contents light blue; dashed edges are error or unmapped paths.
@@ -1299,7 +1301,7 @@ Most important first; body-specific ones are in [Open problems (K-1 II)](#open-p
 | Run without crashing | done | No aborts in 65 s with `-d int,guest_errors`; no `TriggerShutDown` in 180 s (firmware time >= 60 s) |
 | Body sub-MCU link | done (start-up info) | `cpu handshake result : 0`, `power monitor : sw0`. CpuInformation 0x58/0x4E/0x41 are delivered at about 150 ms (FUN_4032C4DC), and SwitchInfo bytes 12-15 read `ff fe 00 00` |
 | NAND | fail-fast stand-in without `nand-image`; a chip with it | Without an image: `FileSystem is started` at about 150 ms (was 14 s), every operation ends in TIME_OUT, so the drives are empty. With `nand-image=` the drive J items read back, `E000` is gone and settings are saved (see [NAND](#nand-nand-image) and [E000 (K-1 II)](#e000-k-1-ii)) |
-| Startup mode | Normal with `k1hle`, DspOnly without | Without the plugin A: is empty, `SAMBA-Z BOOT NG`, `StartupMode : DspOnly`. With it, A: is served from the update package, the SRIC boots on the board's model (see [SRIC (K-1 II)](#sric-k-1-ii)) and B prints `StartupMode : Normal`, `New Mode Id 281`, `New Mode Id 1` at about 0.37 s (1.4 s before the PPU link) |
+| Startup mode | Normal with `k1hle`, DspOnly without | Without the NAND's A: drive and the plugin, `SAMBA-Z BOOT NG`, `StartupMode : DspOnly`. With them, A: holds the update package's files, the SRIC boots on the board's model (see [SRIC (K-1 II)](#sric-k-1-ii)) and B prints `StartupMode : Normal`, `New Mode Id 281`, `New Mode Id 1` at about 0.37 s (1.4 s before the PPU link) |
 | Rear LCD | done (status screen, menus) | OSD0 + OSD1 composited into a 720x480 QEMU console; the status panel frame and the `E000` warning appear (see [Boot (K-1 II)](#boot-k-1-ii)) |
 | Body buttons | done (host keyboard) | See [Buttons (K-1 II)](#buttons-k-1-ii). Every mapped key changes A's key bitmap, and several change the screen at the status screen |
 | Menus | done (text, icons, background) | MENU draws the menu, Down/Right move the highlight and enter sub-menus (see [Buttons (K-1 II)](#buttons-k-1-ii)). The JPEG codec model completes the menu background's AnalyzeMarker and decodes `A:\Jpeg\Menu.jpg`, so `JpegCodecService.cpp:201` no longer fires and the draw dispatcher FUN_40617FE4 keeps running (270 hits before MENU, 977 after five keys). The grey gradient shows through the OSDs: an empty area reads 65 where `Menu.jpg` decodes to 67 in Pillow (limited range would give about 58) |
@@ -1334,7 +1336,7 @@ What a 30 s run without plugins prints (verified, abridged; the lines before Roo
 [CD] 00001448 [CCMain  ] M100 Communication NG.
 ```
 
-Without the `k1hle` plugin, A: is empty: B asserts on every missing file (icons, sounds, `kb597s.bin`), starts in `DspOnly` and enters LanguageSetMode 159. There is no shutdown. The GUI recipe is in [The k1hle plugin](#the-k1hle-plugin).
+Without a NAND image A: is empty: B asserts on every missing file (icons, sounds, `kb597s.bin`), starts in `DspOnly` and enters LanguageSetMode 159. There is no shutdown. The GUI recipe is in [The k1hle plugin](#the-k1hle-plugin).
 
 ### SRIC (K-1 II)
 
@@ -1590,7 +1592,7 @@ A's live key scan is FUN_400D2D3C (FUN_400D33C8 calls FUN_400D2600 instead only 
 ### Live view (KP)
 
 ```sh
-MODEL=kp FW=kp_plain.bin QMP=qmp.sock QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib,model=kp,dir=KP_ADRIVE
+MODEL=kp FW=kp_plain.bin QMP=qmp.sock NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib,model=kp
 python3 prime-iv/emulator/qmp.py qmp.sock human-monitor-command '{"command-line": "sendkey l 300"}'  # LV; L again leaves
 python3 prime-iv/emulator/qmp.py qmp.sock screendump '{"filename": "/abs/path/lv.png", "format": "png"}'  # 9 s later
 ```
@@ -1613,8 +1615,8 @@ Verified (60-80 s runs, keys from the status screen):
 
 ```sh
 cp sd.img shot.img                                                     # a copy: the camera writes to it
-MODEL=kp FW=kp_plain.bin QMP=qmp.sock D="-d guest_errors,plugin" QEMU=... prime-iv/emulator/run.sh 90 \
-  -plugin libk1hle.dylib,model=kp,dir=KP_ADRIVE -drive if=sd,format=raw,file=shot.img
+MODEL=kp FW=kp_plain.bin QMP=qmp.sock D="-d guest_errors,plugin" NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 90 \
+  -plugin libk1hle.dylib,model=kp -drive if=sd,format=raw,file=shot.img
 python3 prime-iv/emulator/qmp.py qmp.sock human-monitor-command '{"command-line": "sendkey spc 1000"}'  # status screen or LV
 # then read a copy of shot.img as for the K-1 II (Capture (shutter) above): DCIM/102_0101/IMGP0001.JPG
 ```
@@ -1681,7 +1683,7 @@ Histograms: the LV histogram is drawn and, with `sensor-raw`, moves with EV comp
 | Sub-MCU reply lengths (KP tables 0x40AA83FC / 0x40AA80A8): CpuSwitch 0x41 is 5 bytes, 0x4E 10, new command 0x53 (2); 0x75 is listed by the firmware but not answered (not in `kp_mcu`) | the KP dropped the frames: `cpu startup step 1 error!!!`, `Startup with CardDoorOpen!`, `TriggerShutDown(3)` and `Good-bye...` at 1.7 s | `PentaxBody.mcu` (`kp_mcu`: command and reply length); byte 4 of 0x41 is the cable switch / microphone jack (`jack`, default 0 = none): A's FUN_400D376C turns 1/2/3 into switch bitmap byte 16 = ~1/~5/~3, which B reads as switch ids 0x1B (a plug in), 0x3E (cable switch) and 0x3D (microphone) (bits 0/2/1, active low; B's location table 0x40AA74E0). B turns 0x3D/0x3E into press/release ids 0x44/0x45 (FUN_403753FC) and shows the jack's icon on the status screen and other GUI screens (FUN_40712DEC / FUN_40712E30) |
 | SRIC chip select 0xD000201C bit 6: the K-1 II's port init (lr 0x4021ABCC) writes it high; the KP's (lr 0x40313ACC) writes 0 and raises it (lr 0x4036596C) only after the MCU start-up frames | the MCU, which answers only while the line is high, stayed silent: same door-open shutdown | `PentaxBody.sric_cs_pullup` (set by the KP): the line reads high until B first drives it high (a pull-up; inference) |
 | A's key scan (FUN_400D2D3C) maps other rows, three Gray-coded dials and other reg 1 bits (see Buttons); all rows idle 0xFF | wrong keys | `PentaxBody.keys` (`kp_keys`, on top of the common keys), `keys_idle` and `dials` (`kp_dials`: Gray-code tables `kp_md/fd/sd`) |
-| Firmware addresses | - | `k1hle` table `fnpcs[1]`: A: drive (CFileSystemService vtable 0x40E0F230), SRIC OK (listener 0x404E0088), first-boot markers (mode select 0x404998EC, language mode 148), auto power off (TriggerShutDown 0x404A8290), shutter open (0x40355690 / 0x40355718, listener `mdls[1].relcb` 0x40354E1C), DspState wait and SRIC date (capture, rows below) |
+| Firmware addresses | - | `k1hle` table `fnpcs[1]`: SRIC OK (listener 0x404E0088), first-boot markers (mode select 0x404998EC, language mode 148), auto power off (TriggerShutDown 0x404A8290), shutter open (0x40355690 / 0x40355718, listener `mdls[1].relcb` 0x40354E1C), DspState wait and SRIC date (capture, rows below) |
 | LV start arms reload-timer ch3 and waits for IRQ 0x83 | L: GUI mode 2 over black for good | ch3 underflow interrupt, enabled by `PentaxBody.tmr_irqs` = bit 3 ([`kp.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/kp.c)) |
 | LV polls PPU register 0x1108 for SLVS-EC training | `TRAINING COMPLETE NG`, sensor restarts | 0x1108 reads 3 (`PentaxBody.ppu`, `kp_ppu`); HDMAC addresses advance (both) |
 | LV waits for "process done" (GIC 0xDA) every frame | `WaitForProcess() NG PATTERN:0x00000008` each second | EXIU ch 30 pulse per LV frame (`PentaxBody.lv_exiu_pulse`, set by the KP) |
