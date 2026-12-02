@@ -1,77 +1,61 @@
-"""Turn the K-1 Mark II's Gold Custom Image into a flat Log look (stills, live view, movie).
+"""Turn the K-1 Mark II's Flat Custom Image into a Log look (stills, live view, movie).
 
-Firmware: K-1 Mark II v2.51 (fwdc240b.bin).
+Firmware: K-1 Mark II v2.51 (fwdc240b.bin). The KP twin is
+log_custom_image_kp.py (same curve, KP addresses).
 
     ./patch.py k1II_v251.zip log_custom_image
 
-The look keeps Gold's name, icon and place in every selector; select Gold.
-Design, evidence and limits: ARCHITECTURE.md, "Log encoding".
+The look keeps Flat's name, icon, place and maker note (ImageTone 11); select
+Flat. Gold and every other look stay stock. Design, evidence and limits:
+ARCHITECTURE.md, "Log encoding".
 
-How the firmware builds a look's tone curve (FACT, K-1 II decompile)
+How Flat gets its tone (FACT, K-1 II decompile and a run-time dump)
 -------------------------------------------------------------------
-GammaService FUN_402333dc (UpdateParameter, stills, live view and movie)
-runs FUN_40233260 -> FUN_402320fc, the base curve: 256 u16 (14-bit output,
-entry i = 12-bit input 16 i) blended from ROM curve families by the look's
-contrast / highlight / shadow parameters. FUN_40232d10 then copies it to the
-R, G, B and Y tables, except for Gold (CI type 0x12, develop struct +0x44):
-there each channel is Gold's own curve applied to the base value,
-out[i] = FUN_40232a64(gold_c, base[i]) (interpolation at index v >> 6), the
-curves at 0x40AEAB5C / 0x40AEAD5C / 0x40AEAF5C (FUN_4023f100). FUN_40232068
-then makes the hardware tables (v >> 6 -> 8 bit, and a 16 x 2-bit fine-step
-pattern per segment from the 50-word table 0x40B3460C) that GammaService
-copies to the B2Y gamma RAM 0x24123500.. and 0x24122400.. every frame.
+Flat is CI type 10 (develop struct +0x44; FUN_40627DC0 writes it as
+ImageTone 11). It has no curve of its own: GammaService runs FUN_40233260 ->
+FUN_402320FC, the base curve shared by every look but Reversal Film (type 6,
+FUN_402330C8), from the look's contrast / high-low key / highlight / shadow
+parameters and the ISO knee; Flat's flatness is its default record (contrast
+-4; FUN_40612B64 record 10, the Custom Image screen shows -4). FUN_40232D10
+then copies the base curve to the R, G, B and Y tables (this + 0x1410 /
+0x1610 / 0x1810 / 0x1A10); only Gold (type 18) takes its own branch there
+(`cmp r1, #18` at 0x40232F00). Flat's look matrix is 0x40B1BA7A (8224 67 -99
+/ 620 7664 -92 / 268 194 7730, Q13), its descriptor's +4 (0x4125B3FC, built
+at run time; no other descriptor points there).
 
 The patch
 ---------
-- The six `ldrh r2, [r0]` that load base[i] in Gold's two loops (the Y-table
-  loop and the R/G/B loop) become `mov r2, r3, lsl #6` (r3 = i): Gold's curves
-  are then indexed by the curve input itself, out[i] = gold_c[i], so the
-  three ROM curves ARE the look's tone curve and the contrast / highlight /
-  shadow sliders no longer move it (by design: a Log curve should not change
-  with them).
-- Gold's three curves are replaced by one Log curve (the same on R, G, B):
-  curve() below, our own formula, not a vendor table.
-- Gold's look matrix (0x40B1BB2E, the sixth of the K-1 II's six extra look
-  matrices at 0x40B1BAD4, Q13) becomes the identity: the colour is the
-  camera's own base and white-balance matrices, without Gold's tint.
-  Saturation, hue and sharpness still act as on any look.
+- `cmp r1, #18` at 0x40232F00 becomes a branch to a stub in the zero run
+  before the .data load image (CAVE): type 10 copies the Log curve (256 u16,
+  14-bit, entry i at 12-bit input 16 i) into the four tables with the
+  function's own memcpy (FUN_40683FF4) and leaves through the Gold branch's
+  exit (0x40232EE8: tables changed, rebuild next time too); any other type
+  re-executes the compare and returns to the beq, so Gold and the plain
+  looks run stock code. The curve therefore ignores contrast, high/low key,
+  highlight/shadow correction's curve part, the ISO knee and D-Range.
+- Flat's look matrix becomes the identity: the colour is the camera's base
+  and white-balance matrices. Saturation, hue and sharpness still act (Flat's
+  defaults are 0, 0 and 0).
 
 Log curve (normalised code y in 0..1 of 8-bit full range, x = linear curve
-input in 0..1 of the 12-bit range, 1 = sensor clip):
+input in 0..1 of the 12-bit range, 1 = the 12-bit clip):
     y = A + B * log2(x + o)
 with A, B, o solved so that y(0) = BLACK, y(X_GREY) = GREY, y(1) = CLIP.
 X_GREY is the stock Bright curve's 18 % grey input moved down STOPS_UNDER
-stops: expose with EV compensation -STOPS_UNDER (that much more highlight
-headroom); at 0 EV the image is STOPS_UNDER stops brighter and clips where
-the stock look clips. Code values: python3 log_custom_image.py.
+stops: expose with EV compensation -STOPS_UNDER. Code values:
+python3 log_custom_image.py.
 
 Use: Highlight Correction Off, Shadow Correction Off, sharpness at minimum,
 EV -2.0, a fixed white balance. The LCD shows the flat picture (no assist).
-
-Verified (emulator, launcher, ICOUNT=shift=3,sleep=off, keys= script: Right,
-Down, Right x5, OK selects Gold; V, Space, 5 s, Space, V; a viewfinder still;
-colour bars; mmio-log): fwtest.py --update-fw PASS; the four gamma LUTs and
-the fine-step tables written for movie live view, held through the recording
-and written for the still equal this module's curve bit for bit (one curve
-throughout; stock Gold's changes with the ISO knee); the CC matrix loses
-Gold's tint; the bars: black 0 -> 29, the darkest blue 28 -> 88, the white
-bar 229 213 180 -> 226 226 226 in the still, the movie frame the same way.
-Not tested on a body: see README.md (manual test).
 """
 import math
 import struct
 
 NAME = "log-custom-image"
 MODEL = b"PENTAX K-1 Mark II"
-DESCRIPTION = "Gold Custom Image -> a flat Log tone curve with a neutral matrix (K-1 II)"
+DESCRIPTION = "Flat Custom Image -> a Log tone curve with a neutral matrix (K-1 II)"
 
 VA = 0x40000000
-LDRH = 0xE1D020B0            # ldrh r2, [r0]
-MOVI = 0xE1A02303            # mov r2, r3, lsl #6
-GOLD_LOADS = (0x40232F5C, 0x40232F7C, 0x40232FA0,      # Y-table loop
-              0x40233000, 0x40233024, 0x40233044)      # R, G, B loop
-GOLD_CURVES = 0x40AEAB5C     # 3 x 256 u16, R G B (FUN_4023f100)
-GOLD_MATRIX = 0x40B1BB2E     # 3x3 s16 Q13
 
 # design (see the docstring); X_GREY_STOCK from the stock Bright curve
 X_GREY_STOCK = 504 / 4095    # FACT: the stock Bright still curve reaches 8-bit 118 (sRGB 18 %) at 504
@@ -92,25 +76,68 @@ def log_params(xg):
     return BLACK - b * math.log2(o), b, o
 
 
-def curve(xg):
+def curve(xg=X_GREY_STOCK / 2 ** STOPS_UNDER):
     a, b, o = log_params(xg)
     # 14-bit output, read back as v >> 6 (FUN_40232068): +32 rounds the 8-bit code
     return [min(0x4000, round((a + b * math.log2(16 * i / 4095 + o)) * 255) * 64 + 32)
             for i in range(256)]
 
 
-EDITS = {va - VA: (LDRH, MOVI) for va in GOLD_LOADS}
+IDENTITY = struct.pack("<9h", 8192, 0, 0, 0, 8192, 0, 0, 0, 8192)
+
+
+def b_(site, target, cond=0xE, link=0):
+    """ARM b/bl at SITE to TARGET."""
+    return (cond << 28) | ((0xA | link) << 24) | (((target - site - 8) >> 2) & 0xFFFFFF)
+
+
+def mov16(op, rd, v):        # movw (op 0) / movt (op 4) rd, #v
+    return 0xE3000000 | op << 20 | (v >> 12) << 16 | rd << 12 | (v & 0xFFF)
+
+
+def copies(cave, at, regs, memcpy, table):
+    """memcpy(reg, table, 0x200) for each table register, from cave + at."""
+    w = []
+    for r in regs:
+        w += [0xE1A00000 | r,                       # mov r0, rN
+              mov16(0, 1, table & 0xFFFF),          # movw r1, #lo(table)
+              mov16(4, 1, table >> 16),             # movt r1, #hi(table)
+              0xE3A02C02]                           # mov r2, #0x200
+        w.append(b_(cave + at + 4 * len(w), memcpy, link=1))   # bl memcpy
+    return w
+
+
+SITE = 0x40232F00            # FUN_40232D10: ldr r1, [r1, #0x44]; >cmp r1, #18<; beq Gold
+CAVE = 0x40F40000            # zero run 0x40F3BED5..0x40FFFFFF, before the .data load image
+TABLE = CAVE + 0x80          # the Log curve, 256 u16
+FLAT_MATRIX = 0x40B1BA7A     # 3x3 s16 Q13 (Flat's descriptor +4)
+EDITS = {SITE - VA: (0xE3510012, b_(SITE, CAVE))}
+
+
+def stub():
+    w = [0xE351000A,                     # cmp r1, #10   (Flat)
+         0x0A000001,                     # beq flat
+         0xE3510012,                     # cmp r1, #18   (the replaced word)
+         b_(CAVE + 12, SITE + 4)]        # b   back to the Gold beq
+    w += copies(CAVE, 16, (10, 9, 8, 6), 0x40683FF4, TABLE)   # flat: R G B Y = Log
+    w.append(b_(CAVE + 4 * len(w), 0x40232EE8))   # b   the Gold branch's exit
+    assert 4 * len(w) <= TABLE - CAVE
+    return struct.pack("<%dI" % len(w), *w)
+
+
+def blobs(factory, parts):
+    out = {}
+    for va, new in parts:
+        o = va - VA
+        out[o] = (bytes(factory.flat[o:o + len(new)]), new)
+    return out
 
 
 def build(factory):
-    flat = factory.flat
-    c = struct.pack("<256H", *curve(X_GREY_STOCK / 2 ** STOPS_UNDER)) * 3
-    ident = struct.pack("<9h", 8192, 0, 0, 0, 8192, 0, 0, 0, 8192)
-    blobs = {}
-    for va, new in ((GOLD_CURVES, c), (GOLD_MATRIX, ident)):
-        o = va - VA
-        blobs[o] = (bytes(flat[o:o + len(new)]), new)
-    return blobs, {}
+    code = stub()
+    return blobs(factory, ((CAVE, code + bytes(TABLE - CAVE - len(code))
+                            + struct.pack("<256H", *curve())),
+                           (FLAT_MATRIX, IDENTITY))), {}
 
 
 if __name__ == "__main__":
@@ -120,7 +147,8 @@ if __name__ == "__main__":
     c = curve(xg)
     lut = [min(v >> 6, 255) for v in c]
     assert all(x <= y for x, y in zip(lut, lut[1:])), "not monotonic"
-    assert max(y - x for x, y in zip(lut, lut[1:])) <= 45, "steeper than the fine-step table"
+    # FUN_40232068 clamps a segment's step to 49 (the fine-step table's last row)
+    assert max(y - x for x, y in zip(lut, lut[1:])) <= 49, "steeper than the fine-step table"
     assert lut[0] == 16 and lut[-1] == 255
     print("A %.4f  B %.4f (%.1f codes a stop)  o %.6f (12-bit %.1f)" % (a, b, b * 255, o, o * 4095))
     print("grey 12-bit %.0f, %.2f stops under clip" % (xg * 4095, math.log2(1 / xg)))

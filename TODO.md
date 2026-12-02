@@ -218,13 +218,13 @@ Study in [ARCHITECTURE.md, Movie encoder](prime-iv/firmware/ARCHITECTURE.md#movi
 
 ### Log encoding (Custom Image)
 
-Study in [ARCHITECTURE.md, Log encoding](prime-iv/firmware/ARCHITECTURE.md#log-encoding): movie frames take the stills' B2Y curve and matrix; a Log curve fits the Gold slot.
+Study in [ARCHITECTURE.md, Log encoding](prime-iv/firmware/ARCHITECTURE.md#log-encoding): movie frames take the stills' B2Y curve and matrix; a Log look replaces the factory Flat look on both bodies.
 
 - [x] K-1 II: [`log_custom_image`](prime-iv/patches/log_custom_image.py) turns Gold into a Log look (Gold's curves made absolute, a Log curve of our own, identity look matrix); emulator: `fwtest.py` PASS, the gamma RAM in movie and stills equals the design
+- [x] Replace Flat instead of Gold, on both bodies: [`log_custom_image`](prime-iv/patches/log_custom_image.py) (K-1 II) / [`log_custom_image_kp`](prime-iv/patches/log_custom_image_kp.py) (KP), a stub on Flat's CI type 10 copies the Log curve, Flat's look matrix the identity; Gold stock again; composes with `seasonal_custom_image` / `serial_shell` and `kp_custom_image_k1` / `serial_shell_kp` in any order; emulator, both bodies: `fwtest.py` PASS alone and in the sets, Flat's gamma RAM equals the design in movie LV, recording and still, CC = Natural's, Natural / Bright / Gold write the stock streams
 - [ ] On a body: a stock clip's `ffprobe` color_range / VUI (sets the curve's top code, 255 or 235), then the patched look (see the manual test in [the patches README](prime-iv/patches/README.md))
-- [ ] KP: the same curve as an option of `kp_custom_image_k1` (its Gold stub and cave curves; a separate patch would overlap them)
-- [ ] Optional: a Rec.709 conversion LUT (.cube) from the formula; a label other than "Gold" (string and icon edits)
-- [ ] Open facts: the LV / movie sensor-direct scaling into the 12-bit B2Y input (assumed full scale like stills); the meaning of dev +0x56 (remap curve 0x40B346D4 and matrix 0x40B1BD62, never seen set); the 122 x 720 B2Y pass that rewrites the gamma RAM with a fixed curve around mode changes
+- [ ] Optional: a Rec.709 conversion LUT (.cube) from the formula; a label other than "Flat" (string and icon edits)
+- [ ] Open facts: the LV / movie sensor-direct scaling into the 12-bit B2Y input (assumed full scale like stills); the meaning of dev +0x56 (remap curve 0x40B346D4 and matrix 0x40B1BD62, never seen set) and of dev +0xD4 (curves from 0x41204264, applied before the look test, so it would bypass the Flat stub; never seen set) and the KP's dev +0xE9 (R/G/B filled with 0x1000); the 122 x 720 B2Y pass that rewrites the gamma RAM with a fixed curve around mode changes
 
 ### More PRIME IV bodies
 

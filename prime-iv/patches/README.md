@@ -105,30 +105,50 @@ for. Optional, for patches that add code or data:
   every site. The maker note carries the looks in ImageTone, HARUBENI's
   toning tag and the RAW-development entry (tag 0x021A), as the K-1 II's.
 
-- **`log_custom_image`** (K-1 II 2.51) — the **Gold** Custom Image becomes a
-  flat Log look for movies, live view and stills: Gold's three tone curves are
-  made absolute (six `ldrh` in GammaService's Gold loops, FUN_40232D10, become
-  `mov r2, r3, lsl #6`) and replaced by one Log curve of our own
+- **`log_custom_image`** (K-1 II 2.51) / **`log_custom_image_kp`** (KP 1.31) —
+  the factory **Flat** Custom Image becomes a Log look for movies, live view
+  and stills. Flat has no curve of its own (the shared base curve with
+  contrast -4), so a stub on Flat's CI type (10) in FUN_40232D10 [KP
+  0x4032D510] copies one Log curve of our own into the R, G, B and Y tables
   (y = A + B log2(x + o): black 16, 18 % grey 102 at EV -2, 90 % white 170,
-  clip 255, 32 codes a stop), and Gold's look matrix becomes the identity.
-  Name, icon and maker note stay Gold's. Limits: 8-bit 4:2:0 H.264 (bands
-  under strong grading); the LCD shows the flat picture (no assist); the
-  curve ignores contrast / high-low key / highlight / shadow and ISO, while
-  saturation, hue and sharpness still act. Use Highlight Correction Off,
+  clip 255, 32 codes a stop), and Flat's look matrix becomes the identity.
+  One branch word, a 640-byte cave (stub and curve) and 18 bytes of matrix per
+  body; Gold and every other look run stock code. Name, icon and maker note
+  stay Flat's (ImageTone 11). Composes with `seasonal_custom_image` and
+  `serial_shell` (K-1 II) and with `kp_custom_image_k1` and `serial_shell_kp`
+  (KP), in any order:
+
+  ```sh
+  ./patch.py k1II_v251.zip log_custom_image
+  ./patch.py k1II_v251.zip seasonal_custom_image serial_shell log_custom_image
+  ./patch.py kp_v131.zip log_custom_image_kp
+  ./patch.py kp_v131.zip kp_custom_image_k1 log_custom_image_kp
+  ```
+
+  Limits: 8-bit 4:2:0 H.264 (bands under strong grading); the LCD shows the
+  flat picture (no assist); the curve ignores contrast, high/low key, the
+  curve part of highlight/shadow correction, ISO and D-Range, while
+  saturation, hue and sharpness still act (Flat's defaults are 0); in-camera
+  RAW development with Flat gives Log too. Use Highlight Correction Off,
   Shadow Correction Off, sharpness minimum, EV -2.0, a fixed white balance.
   Design and evidence: [ARCHITECTURE.md, Log encoding](../firmware/ARCHITECTURE.md#log-encoding).
-  Verified in the emulator only (`fwtest.py --update-fw` PASS; the gamma RAM
-  written in movie LV, during the recording and for the still equals the
-  design bit for bit).
+  Verified in the emulator only, both bodies (`fwtest.py --update-fw` PASS
+  alone and in the sets; with Flat selected the gamma RAM written in movie
+  LV, during the recording and for the still equals the design bit for bit,
+  the CC matrix equals Natural's (identity look); Natural, Bright and Gold
+  write exactly the stock tables and matrices).
   **Manual test (a body, after the staged flashing below):** (1) before
   patching, record a stock clip and run `ffprobe -show_streams` on it: note
   `color_range` (pc = full; tv or unknown means players clip above 235: then
-  set `CLIP = 235 / 255` in the module and rebuild); (2) flash, Right on the
-  4-way pad, select Gold, OK; the LCD turns flat and grey-lifted; (3) with
+  set `CLIP = 235 / 255` in `log_custom_image.py` and rebuild); (2) flash,
+  select Flat (K-1 II: Right on the 4-way pad, Down, Left, OK; KP: INFO, OK
+  on Custom Image, Down, Left, OK; on the KP select it again in movie mode,
+  which keeps its own look); the LCD turns flat and grey-lifted; (3) with
   EV -2.0, record a scene with a grey card, a white card and sky; check in
   a scope that the grey card sits near code 102 (40 %), the white near 170,
   black near 16 and the sky not clipped where a stock Natural clip clips;
-  (4) take a JPEG the same way and compare.
+  (4) take a JPEG the same way and compare; (5) select Gold or Natural and
+  check they look as before.
 
 ## Audit the effective change
 
