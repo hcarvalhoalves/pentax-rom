@@ -4,11 +4,13 @@
 #     sh prime-iv/emulator/h264check.sh [qemu/hw/arm/pentax/codec.c]
 # Compiles pentax_h264_frame on its own, encodes a synthetic 1920x1088 frame
 # (noise, edges, gradients), decodes it with VideoToolbox and requires the
-# decode to equal the encoder's reconstruction (deblocking is off).
+# decode to equal the encoder's reconstruction (deblocking is off). Also
+# requires the board's own decoder (pentax_h264_dec_frame, movie playback)
+# to give that same picture.
 set -e
 C=$(cd "$(dirname "${1:-qemu/hw/arm/pentax/codec.c}")" && pwd)/$(basename "${1:-codec.c}")
 D=$(mktemp -d); trap 'rm -rf "$D"' EXIT; cd "$D"
-awk '/^typedef struct \{/{f=1} /^static void pentax_h264_encode/{f=0} f' "$C" |
+awk '/^typedef struct \{/{f=1} /^\/\* One-entry decode FIFO/{f=0} f' "$C" |
   sed 's/    g_free(r);/    keep = r;/' > frame.inc
 cat > t.c <<'C_EOF'
 #include <stdio.h>
@@ -22,6 +24,8 @@ cat > t.c <<'C_EOF'
 #define g_malloc malloc
 #define g_malloc0(n) calloc(1,n)
 #define g_free free
+static void freep(void *p){free(*(void**)p);}
+#define g_autofree __attribute__((cleanup(freep)))
 static uint8_t *keep;
 #define H264_QP 24
 static int clz32(uint32_t v){return v?__builtin_clz(v):32;}
@@ -33,6 +37,8 @@ int main(int c,char**v){int w=atoi(v[4]),h=atoi(v[5]);size_t fs=w*h*3/2;
  uint8_t*o=malloc(w*h/256*240+4096);uint32_t sz[4];size_t n=pentax_h264_frame(in,w,h,o,sz);
  f=fopen(v[2],"wb");fwrite(o,1,n,f);fclose(f);
  f=fopen(v[3],"wb");fwrite(keep,1,fs,f);fclose(f);
+ uint8_t*d=calloc(1,fs);if(!pentax_h264_dec_frame(o,n,d,w,h)||memcmp(d,keep,fs)){fprintf(stderr,"board decoder FAIL\n");return 1;}
+ fprintf(stderr,"board decoder: the reconstruction\n");
  fprintf(stderr,"%zu bytes\n",n);return 0;}
 C_EOF
 cat > dec.swift <<'SWIFT_EOF'
