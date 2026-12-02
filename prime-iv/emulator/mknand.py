@@ -119,6 +119,8 @@ def fat(nsect, files):
 
 
 def drive(top, letter):
+    if isinstance(top, dict):                # nandfw.package(): in memory
+        return top.get(letter, [])
     d = top and os.path.join(top, letter)
     if not d or not os.path.isdir(d):
         return []
@@ -200,11 +202,12 @@ def check(img, phys):
 
 def save(img, path):
     """Inverted, erased pages skipped (holes), extended to the whole chip."""
+    inv = bytes(range(255, -1, -1))
     with open(path, 'wb') as f:
         for o in range(0, len(img), PAGE):
             if img[o:o + PAGE] != b'\xff' * PAGE:
                 f.seek(o)
-                f.write(bytes(b ^ 0xff for b in img[o:o + PAGE]))
+                f.write(bytes(img[o:o + PAGE]).translate(inv))
         f.truncate(1024 * PPB * PAGE)
 
 

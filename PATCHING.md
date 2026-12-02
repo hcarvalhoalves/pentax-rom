@@ -40,25 +40,34 @@ factory zip downloaded from Ricoh, never from an earlier output.
 ```
 
 `fwtest.py --update-fw FIRMWARE [--boot-fw ZIP] [--display] [--manual] [--keep]`
-takes the file under test, an update zip or a bare update `.bin`, as `--update-fw`. The emulated camera boots the
-firmware in `--boot-fw` (the one already on the camera's flash), finds
-FIRMWARE on the card, runs that firmware's own user update and flashes its
-NAND. Before that, the NAND is pre-flashed with the `--boot-fw` firmware: the
-camera first runs its own update with that zip's update file (scripted,
-headless; about a minute more), so the test's update overwrites a real image,
-as on a body, and the report's `nand_before` line records it. `--boot-fw` is any firmware zip for the same
+takes the file under test, an update zip or a bare update `.bin`, as `--update-fw`.
+The emulated camera boots only from its NAND, as a body does, so the test is a
+body's whole update cycle, in three stages:
+
+1. **boot_before**: a fresh NAND is programmed with the `--boot-fw` firmware
+   (the one already on the camera's flash) the way the camera's own updater
+   lays it down (`prime-iv/emulator/nandfw.py write`), and the camera boots it
+   (the launcher's first-boot setup reaches the status screen). The board's
+   decoded image must be `--boot-fw`'s.
+2. **update**: FIRMWARE goes on a fresh card, the camera powers on with MENU
+   held and runs its own user update, which flashes the NAND.
+3. **boot_after**: the camera restarts from the NAND exactly as the update
+   left it (no programming) and must boot FIRMWARE's image, reach the status
+   screen and take a viewfinder still, with no assertion or `ERROR` line.
+
+`--boot-fw` is any firmware zip for the same
 body, patched or not: the default is the factory zip in the repository root
 (recognised by its update file's sha256 in the backend's `FACTORY` list, so a
 patched zip is never taken by default), and a patched `--boot-fw` tests that a
 patched camera still updates, e.g. back to stock:
-`./fwtest.py --update-fw kp_v131.zip --boot-fw kp_v131_kp_custom_image_k1.zip`. The emulator
-loads the `--boot-fw` image directly, not through the camera's boot loader from
-the pre-flashed NAND (see below). The report's `boot_fw` line names it and whether it is a
-factory file. Everything runs in
+`./fwtest.py --update-fw kp_v131.zip --boot-fw kp_v131_kp_custom_image_k1.zip`.
+The report's `boot_fw` line names it and whether it is a
+factory file. `--manual` hands you stage 2 only (the update screen); stages 1
+and 3 stay scripted. Everything runs in
 a private cache under `$TMPDIR`; your emulated camera's settings and card in
 `~/.cache/pentax-rom` are not touched (only the QEMU build is shared). The
 cache is removed on PASS unless `--keep`, and kept on a FAIL for its
-`console.txt`.
+`console.txt`. A run takes about 80 s (PRIME IV, headless).
 
 ### Reading `FIRMWARE.tested.txt`
 
@@ -77,11 +86,20 @@ The first block is the same for every generation:
 
 Then the backend's own fields. PRIME IV: `body`, `update_file` (the name the
 camera wants on the card), the decoded image's size and hash, `camera_checks`,
-`factory_stream_shape`, `flash` (the updater's last line and its virtual time),
-`nand_before` (the `--boot-fw` image the NAND was pre-flashed with), `nand`
-(the NAND holds exactly what the updater should have written over it),
-`sub_mcu`, `icount`, `keys`; then "What this proves" and the updater's key
-console lines.
+`factory_stream_shape`; one line per stage: `boot_before` (the `--boot-fw` zip
+the NAND was programmed with, the image sha256 the board booted and the
+virtual time of the status screen), `update` (the updater's last line and its
+virtual time), `nand` (the NAND holds exactly what the updater should have
+written), `sub_mcu`, `boot_after` (the image sha256 the board booted from the
+updated NAND, which must be the file's, the status screen's virtual time, the
+still, and whether E000 showed); then `icount`, `keys`, "What this proves" and
+the updater's key console lines.
+
+**E000 after the update is reported, not failed.** The emulated user update
+rewrites the factory record ADJUST_GENERAL with its "not adjusted" template
+(with the factory files too, on both bodies), so every updated NAND boots
+with the E000 warning; `boot_after` says so. Open: whether a real body does
+the same (TODO.md).
 
 **The sub-MCU verdict is decided from the run, not assumed.** A body's
 sub-MCU (PRIME IV: the body controller reflashed over CpuCom during the update)
@@ -91,10 +109,14 @@ lines, with a sub-MCU flash equal to the file's decoded sub-MCU image, no
 after a retry although its log says `user fw update complete!`). A run with
 no request line fails too: the step was skipped.
 
-A PASS says the emulated camera accepted the file and wrote it byte for byte.
-It does not say the real boot loader can decode it (not in the firmware, not
-emulated) or that the patch does what it should: boot the output with
-`./launch.sh OUT.zip` and check the feature.
+A PASS says the emulated camera accepted the file, wrote it byte for byte,
+and then booted it from its NAND and took a still. Booting from the emulated
+NAND proves the flashed stream is where the updater's map says and decodes
+to the file's image with the decoder the project models; the real pre-loader
+(boot ROM / IPL) is not in any firmware image, so its decoder is modelled
+(it decodes as `pdecomp.py` does), not the real one. A PASS does not say the
+patch does what it should: boot the output with `./launch.sh OUT.zip` and
+check the feature.
 
 ## 3. Flash a real body, in stages
 

@@ -1,29 +1,35 @@
 #!/usr/bin/env python3
-"""PRIME IV backend of fwtest.py: vet an update file by letting the emulated
-camera (K-1 Mark II or KP) flash it. Run it through the frontend:
+"""PRIME IV backend of fwtest.py: the whole update cycle of a file on the
+emulated camera (K-1 Mark II or KP). Run it through the frontend:
 
     ./fwtest.py --update-fw FIRMWARE [--boot-fw ZIP] [--display] [--manual] [--keep]
 
-(this file run directly does the same). The camera boots the firmware in
-the --boot-fw zip (stock or patched), finds the file at the root of a fresh card (KP
-FWDC232B.BIN, K-1 II FWDC240B.BIN), runs its own user update (MENU held at
-power-on, Start, OK; keys/<body>-fw-update.keys) and flashes the NAND.
-Before that the NAND is pre-flashed with the booted firmware: the camera
-first runs its own update with the --boot-fw zip's update file (scripted,
-headless), so the NAND holds that image as on a body, and the test's update
-overwrites it. Everything runs in a private cache (a fresh NAND and card);
-only the QEMU build is shared. env: ICOUNT (default shift=3,sleep=off), QEMU_DIR,
+(this file run directly does the same). The board boots from its NAND only
+(EMULATION.md, "Boot from the NAND"), so the cycle is a body's:
+ a. boot_before: a fresh NAND is programmed with the --boot-fw zip's update
+    file (nandfw.py write, as the camera's own updater lays it down) and the
+    camera boots it: the board's decoded image must be --boot-fw's and the
+    first-boot setup (launch.sh) must reach the status screen (mode 1);
+ b. update: the file on the root of a fresh card (KP FWDC232B.BIN, K-1 II
+    FWDC240B.BIN), MENU held at power-on, Start, OK
+    (keys/<body>-fw-update.keys): the camera's own user update flashes it;
+ c. boot_after: the camera restarts from the NAND as the update left it
+    (launch.sh with NAND_KEEP=1, no programming): the board's decoded image
+    must be the file's, the camera reaches mode 1 and takes a viewfinder
+    still (keys/<body>-vf-still.keys) with no assertion or ERROR line (E000
+    is reported, not failed: see BAD below).
+Everything runs in a private cache (a fresh NAND and card); only the QEMU
+build is shared. env: ICOUNT (default shift=3,sleep=off), QEMU_DIR,
 PENTAX_CACHE (for the build). macOS only (hdiutil).
 
-PASS = the file passes the camera's checks (apply.camera_checks), the updater
-logs "user fw update complete!" with no refusal, the NAND holds exactly
-file[0x200:0x1000200] (the map in block 0, as nandfw.py walks it), and the
-sub-MCU step is accepted: the run must log the board's `pentax-mcu: ...
-firmware update request` and its done line, with a flash equal to the file's
-decoded sub-MCU image, no "cpu fwup ... com err" and no block retry (B prints
-"complete!" even when a retry made its result ERROR, and logs no retry
-itself; the board does). A run with no request line fails: the step was
-skipped.
+PASS = all three stages: the file passes the camera's checks
+(apply.camera_checks), the updater logs "user fw update complete!" with no
+refusal, the NAND holds exactly file[0x200:0x1000200] (the map in block 0,
+as nandfw.py walks it), the sub-MCU step is accepted (the board's
+`pentax-mcu: ... firmware update request` and done lines, a flash equal to
+the file's decoded sub-MCU image, no "cpu fwup ... com err", no block
+retry: B prints "complete!" even when a retry made its result ERROR), and
+the updated NAND boots the file's image and takes a still.
 """
 import hashlib
 import os
@@ -56,15 +62,6 @@ def sha(b):
     return hashlib.sha256(b).hexdigest()
 
 
-def nand_stream(img):
-    """The bytes the updater wrote, in logical order (nandfw.py's map walk)."""
-    with open(img, "rb") as f:
-        m128 = struct.unpack_from("<128H", nandfw.block(f, 0), 0x1000)
-        if 0xFFFF in m128:
-            return None
-        return b"".join(nandfw.block(f, b) for b in m128)
-
-
 def card(img, fw, name):
     subprocess.run(["sh", os.path.join(R, "mksd.sh"), img, "256", "100_0101"],
                    check=True, stdout=subprocess.DEVNULL)
@@ -84,11 +81,41 @@ def card(img, fw, name):
         subprocess.run(["hdiutil", "detach", "-quiet", dev])
 
 
+def vtime(lines, pat):
+    """Virtual seconds of the first console line matching PAT, or None."""
+    for ln in lines:
+        if re.search(pat, ln):
+            m = re.search(r"\]\s+(\d+)\s+\[", ln)
+            return int(m.group(1)) / 1000 if m else None
+    return None
+
+
+def booted(stderr):
+    """The image sha256 the board's NAND boot logged, or None."""
+    m = re.search(r"NAND boot: .* sha256 ([0-9a-f]{64})", stderr)
+    return m and m.group(1)
+
+
+def image_sha(fw):
+    try:
+        return sha(bytes(apply.pdecomp.decompress(fw)[0]))
+    except (ValueError, IndexError):
+        return None
+
+
+BAD = r"(?i:assert)|\bERROR\b"
+# ponytail: E000 after the update is reported, not failed. The emulated user
+# update rewrites partition 0's ADJUST_GENERAL with its "not adjusted"
+# template (sector 0x1101 = ffffffff 0 0 0; seen with the factory files on
+# both bodies), so every updated NAND boots with E000 (TODO.md, open).
+
+
 def vet(fw, body, boot, launch, display=False, manual=False):
-    """Backend interface: flash FW (update file bytes) on the emulated BODY
-    booted from the BOOT zip (--boot-fw), through LAUNCH (the root launch.sh). Returns a
-    dict: fails (list, empty = PASS), facts [(key, value)] for the report,
-    proves (text), log (console lines), workdir (the private cache)."""
+    """Backend interface: run the update cycle of FW (update file bytes) on
+    the emulated BODY, whose NAND first holds the BOOT zip (--boot-fw),
+    through LAUNCH (the root launch.sh). Returns a dict: fails (list, empty =
+    PASS), facts [(key, value)] for the report, proves (text), log (console
+    lines), workdir (the private cache)."""
     if body not in BODIES:
         sys.exit("PRIME IV %s: no update test for this body yet (KP, K-1 Mark II)" % body)
     sub, name, mode = BODIES[body]
@@ -101,16 +128,20 @@ def vet(fw, body, boot, launch, display=False, manual=False):
     w = tempfile.mkdtemp(prefix="pentax-fwtest-")
     os.symlink(os.path.join(main_cache, "qemu-build"), os.path.join(w, "qemu-build"))
     os.makedirs(os.path.join(w, sub))
+    nand = os.path.join(w, sub, "nand.img")
     icount = os.environ.get("ICOUNT", "shift=3,sleep=off")
     scripted = os.path.join(R, "keys", "%s-fw-update.keys" % sub)
 
-    def update(f, keys, show):
-        """Card with update file F, boot BOOT, run KEYS: (console lines, stderr, rc)."""
-        card(os.path.join(w, sub, "sd.img"), f, name)
+    def run(keys, show, keep):
+        """Boot BOOT's body through the launcher with KEYS: (console lines,
+        stderr, rc). keep: boot the NAND as it is (NAND_KEEP=1)."""
         con = os.path.join(w, sub, "console.txt")
         if os.path.exists(con):
             os.remove(con)
         env = dict(os.environ, PENTAX_CACHE=w, ICOUNT=icount, MACHINE_OPTS="keys=" + keys)
+        env.pop("NAND_KEEP", None)
+        if keep:
+            env["NAND_KEEP"] = "1"
         if not show:
             env["DISPLAY_OPT"] = "-display none"
         r = subprocess.run([launch, boot], env=env, stderr=subprocess.PIPE,
@@ -119,30 +150,36 @@ def vet(fw, body, boot, launch, display=False, manual=False):
         text = open(con, errors="replace").read() if os.path.exists(con) else ""
         return re.sub(r"\x1b\[[0-9;]*m", "", text).splitlines(), r.stderr, r.returncode
 
-    # Pre-flash: the camera's NAND holds the boot firmware, as after an update
-    # to it: the booted firmware flashes its own update file first (scripted,
-    # headless), so the test's update overwrites a real image.
+    # a. boot_before: the NAND programmed with --boot-fw, the camera boots it
     with zipfile.ZipFile(boot) as z:
         bootfw = z.read(apply.find_update(z))
-    print("fwtest: private cache %s; pre-flashing the NAND with %s (the booted "
-          "firmware's own update)" % (w, os.path.basename(boot)))
-    plines, perr, prc = update(bootfw, scripted, False)
-    pre = nand_stream(os.path.join(w, sub, "nand.img"))
-    if pre != bootfw[0x200:FLASHED] or not any(
-            "user fw update complete!" in ln for ln in plines):
-        fails.append("pre-flash: the booted firmware did not flash its own update "
-                     "file (launcher exit %d)" % prc)
-        return dict(fails=fails, facts=[("body", "PENTAX " + body)],
-                    proves="", log=[ln.strip() for ln in plines[-20:]], workdir=w)
+    boot_img = image_sha(bootfw)
+    print("fwtest: private cache %s; programming the NAND with %s (nandfw.py write)"
+          % (w, os.path.basename(boot)))
+    nandfw.write(nand, bootfw)
+    card(os.path.join(w, sub, "sd.img"), fw, name)
 
+    # b. update: the launcher's first-boot setup boots the NAND to mode 1
+    # first (setup.txt / setup.log), then the update run
     if manual:
         keys = os.path.join(w, "hold-menu.keys")
         open(keys, "w").write("0 m down\nwait 30000 New Mode Id %d\n+1000 m up\n" % mode)
     else:
         keys = scripted
-    print("fwtest: card with %s; running the update%s"
+    print("fwtest: card with %s; booting the NAND and running the update%s"
           % (name, "; drive it in the window" if manual else ""))
-    lines, stderr, rc = update(fw, keys, display)
+    lines, stderr, rc = run(keys, display, False)
+    setup = os.path.join(w, sub, "setup.txt")
+    slines = open(setup, errors="replace").read().splitlines() if os.path.exists(setup) else []
+    slog = os.path.join(w, sub, "setup.log")
+    serr = open(slog, errors="replace").read() if os.path.exists(slog) else ""
+    before_sha, before_t = booted(serr), vtime(slines, r"New Mode Id 1$")
+    if before_sha != boot_img or booted(stderr) != boot_img:
+        fails.append("boot_before: the board booted %s, --boot-fw's image is %s"
+                     % (before_sha or booted(stderr) or "nothing", boot_img))
+    if before_t is None:
+        fails.append("boot_before: the first-boot setup did not reach mode 1 (%s)" % setup)
+
     grab = lambda pat: [ln for ln in lines if re.search(pat, ln)]  # noqa: E731
     done = grab(r"user fw update complete!")
     refused = grab(r"problem with the firmware update file|FirmwareData Invalid")
@@ -154,17 +191,18 @@ def vet(fw, body, boot, launch, display=False, manual=False):
     cpu = fw[u32(0x3C):u32(0x3C) + u32(0x40)]           # the sub-MCU image
     if struct.unpack_from("<H", fw, 0x1F4)[0]:
         cpu = bytes(apply.pdecomp.decompress(cpu, start=0)[0])
-    stream = nand_stream(os.path.join(w, sub, "nand.img"))
+    stream = nandfw.stream(nand)
     nand_ok = stream is not None and stream == fw[0x200:FLASHED]
-    vt = re.search(r"\]\s+(\d+)\s+\[", done[-1]) if done else None
+    updated = bool(done) and not refused and nand_ok
+    vt = vtime(done, ".")
 
     if not done:
-        fails.append('no "user fw update complete!" (launcher exit %d)' % rc)
+        fails.append('update: no "user fw update complete!" (launcher exit %d)' % rc)
     if refused:
-        fails.append("refused by the camera: " + refused[0].strip())
+        fails.append("update: refused by the camera: " + refused[0].strip())
     if not nand_ok:
-        fails.append("NAND: " + ("nothing flashed" if stream is None else
-                                 "does not equal file[0x200:0x1000200]"))
+        fails.append("update: NAND " + ("nothing flashed" if stream is None else
+                                        "does not equal file[0x200:0x1000200]"))
     if not mcu_req:
         fails.append("sub-MCU: no update request in the run (step skipped; "
                      "%d com err lines)" % len(comerr))
@@ -182,36 +220,68 @@ def vet(fw, body, boot, launch, display=False, manual=False):
               "accepted, no com err, no retry; the board's sub-MCU flash equals "
               "the file's decoded sub-MCU image (sha256 %s)" % sha(cpu))
 
-    flat = apply.pdecomp.decompress(fw)[0]
+    # c. boot_after: restart from the NAND as the update left it, take a still
+    want = image_sha(fw) if updated else boot_img
+    print("fwtest: restarting from the NAND as it is; expecting %s's image"
+          % ("the updated file" if updated else "--boot-fw (no update)"))
+    alines, aerr, arc = run(os.path.join(R, "keys", "%s-vf-still.keys" % sub), False, True)
+    after_sha, after_t = booted(aerr), vtime(alines, r"New Mode Id 1$")
+    bad = [ln.strip() for ln in alines if re.search(BAD, ln)]
+    e000 = any("Warning code : E000" in ln for ln in alines)
+    if after_sha != want:
+        fails.append("boot_after: the board booted %s, expected %s"
+                     % (after_sha or "nothing (%s)" % aerr.strip().splitlines()[-1:],
+                        want))
+    if after_t is None:
+        fails.append("boot_after: no mode 1 (status screen)")
+    if arc or not any("New Mode Id 4" in ln for ln in alines):
+        fails.append("boot_after: no viewfinder still (launcher exit %d)" % arc)
+    if bad:
+        fails.append("boot_after: %d assert/ERROR lines, first: %s" % (len(bad), bad[0]))
+
+    flat = apply.pdecomp.decompress(fw)[0] if image_sha(fw) else b""
     facts = [
         ("body", "PENTAX " + body),
         ("update_file", name),
         ("decoded_image_size", len(flat)),
-        ("decoded_image_sha256", sha(bytes(flat))),
+        ("decoded_image_sha256", image_sha(fw)),
         ("header_project", "0x%x" % u32(0x18)),
         ("camera_checks", "FAIL" if apply.camera_checks(fw) else
          "pass (size, type 2, compressed, project marks, whole-file sum, sub-MCU image)"),
         ("factory_stream_shape", "pass" if shape else
          "FAIL (block sizes / token rules differ from the factory streams)"),
-        ("flash", "user fw update complete! at %s s virtual" %
-         (int(vt.group(1)) / 1000 if vt else "?") if done else "not completed"),
-        ("nand_before", "the booted firmware's own update file[0x200:0x1000200], "
-         "flashed by its updater (sha256 %s)" % sha(bootfw[0x200:FLASHED])),
-        ("nand", ("file[0x200:0x1000200] written byte-exact over it (%d bytes%s)"
+        ("boot_before", "NAND programmed with %s (nandfw.py write); booted image sha256 %s "
+         "(--boot-fw's: %s); status screen at %s s virtual (first-boot setup)"
+         % (os.path.basename(boot), before_sha, "yes" if before_sha == boot_img else "NO",
+            before_t)),
+        ("update", ("user fw update complete! at %s s virtual; " % vt if done
+                    else "not completed; ") + ("accepted" if updated else "FAIL")),
+        ("nand", ("file[0x200:0x1000200] written byte-exact (%d bytes%s)"
                   % (FLASHED - 0x200, "; the same bytes as before" if
                      bootfw[0x200:FLASHED] == fw[0x200:FLASHED] else ""))
-         if nand_ok else "FAIL"),
+         if nand_ok else "FAIL" + (" (unchanged: still --boot-fw's bytes)"
+                                   if stream == bootfw[0x200:FLASHED] else "")),
         ("sub_mcu", submcu),
+        ("boot_after", "NAND as the update left it; booted image sha256 %s (%s); status "
+         "screen at %s s virtual; still: %s; %d assert/ERROR lines; %s"
+         % (after_sha, "the file's" if after_sha == image_sha(fw) else
+            "--boot-fw's" if after_sha == boot_img else "NOT the expected image",
+            after_t, "taken (mode 4)" if not arc and any(
+                "New Mode Id 4" in ln for ln in alines) else "FAIL", len(bad),
+            "E000 (known: the emulated update resets ADJUST_GENERAL)" if e000 else "no E000")),
         ("icount", icount),
         ("keys", os.path.relpath(keys, os.path.join(R, "..", "..")) if not manual
          else "hold MENU only, driven by hand"),
     ]
-    proves = """The emulated PENTAX %s accepted this file through its own update path and
-wrote it to its NAND byte for byte. It does not prove the real body's boot
-loader decodes the flashed stream (not in the image, not emulated), nor the
-real sub-MCU's boot loader (also not in the image; the board's follows the
-protocol the DSP side expects). See prime-iv/patches/README.md, "Flashing a
-real body".""" % body
+    proves = """The emulated PENTAX %s, booted from its NAND with the --boot-fw firmware,
+accepted this file through its own update path, wrote it to its NAND byte for
+byte, and then booted the flashed image from the NAND and took a still. The
+boot from the NAND is a model of the camera's pre-loader (boot ROM / IPL,
+not in any image): it follows the map the updater writes and decodes the
+stream as pdecomp.py does. It does not prove the real pre-loader decodes the
+flashed stream, nor the real sub-MCU's boot loader (also not in the image;
+the board's follows the protocol the DSP side expects). See
+prime-iv/patches/README.md, "Flashing a real body".""" % body
     keyl = grab(r"cpu fw is compressed|validity|updating|udpating|Update success|"
                 r"update complete|Invalid|problem with")
     return dict(fails=fails, facts=facts, proves=proves,

@@ -178,9 +178,11 @@ with the update file on the card and the firmware's own update screen:
 To vet a file of your own this way (KP or K-1 II), run `./fwtest.py --update-fw OUT.zip`
 ([PATCHING.md](../../PATCHING.md#2-vet-it-on-the-emulated-camera): options,
 the `.tested.txt` report and the sub-MCU rule). It runs on a fresh card and
-NAND in a private cache, so your emulated camera's state is not touched; the
-NAND is first pre-flashed with the booted firmware by its own updater, and the
-test's update overwrites it. It takes a minute or two. It fails on any sub-MCU `com err`, on any sub-MCU block
+NAND in a private cache, so your emulated camera's state is not touched. It
+runs the whole cycle: the NAND programmed with the `--boot-fw` firmware
+(`nandfw.py write`) boots, the camera's update flashes the file, and the camera
+restarts from the updated NAND, boots the file's image (the board logs its
+sha256) and takes a still. It takes about 80 s. It fails on any sub-MCU `com err`, on any sub-MCU block
 retry the board logged (the camera would show `ERROR`), or when the board's
 sub-MCU flash differs from the file's decoded sub-MCU image, or when the run
 logs no sub-MCU update request (the step was skipped); `user fw update
@@ -188,8 +190,12 @@ complete!` alone is not taken as success.
 
 Not proved:
 - **The boot loader.** The code that reads block 0's map and decodes the
-  stream at power-on (boot ROM / IPL) is not in the update file and is not
-  emulated: the emulator loads the decoded image directly. Our stream is valid
+  stream at power-on (boot ROM / IPL) is not in the update file. The emulator
+  boots from the NAND through a model of it (it follows the map the updater
+  writes and decodes the stream as `pdecomp.py` does,
+  [EMULATION.md](../emulator/EMULATION.md#boot-from-the-nand)), so a flashed
+  file that boots in the emulator is laid out and decodable as the model
+  expects, not proved against the real decoder. Our stream is valid
   for `pdecomp.py`, its blocks decode to the factory's block sizes and it keeps
   the two token rules above, but it is a different encoding of the same image,
   and no real KP has decoded a `pcomp` stream yet. The no-op repack is the first

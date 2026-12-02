@@ -2,8 +2,7 @@
 # PRIME IV part of the repository's launch.sh (K-1 Mark II, KP); run by it,
 # not by hand (use ../../launch.sh FIRMWARE.zip [SAMPLE.DNG]).
 #   launch-prime-iv.sh UPDATE.BIN [SAMPLE.DNG]
-# UPDATE.BIN: the zip's update file, in its own cache directory (fw-*/), where
-# the flat image (plain.bin) and the A: drive (drives/) are cached next to it.
+# UPDATE.BIN: the zip's update file, in its own cache directory (fw-*/).
 # SAMPLE.DNG: absolute path, optional. env (set by launch.sh):
 #   PENTAX_CACHE  cache directory (per-body k1/ kp/, per-DNG dng-*/)
 #   QEMU          qemu-system-arm with the pentax-k1ii / pentax-kp machines
@@ -12,27 +11,23 @@
 #   ICOUNT        the clock: off, on or -icount options (see launch.sh)
 #   SD2           a second card image for slot 2 (K-1 II only; mksd.sh)
 #   SERIAL        a QEMU chardev for the console UART (see launch.sh)
-# Decompresses the firmware, picks the body, prepares the DNG as the sensor,
-# makes the NAND and SD images, and execs QEMU.
+#   NAND_KEEP     1: boot the body's NAND as it is (see launch.sh)
+# Picks the body, prepares the DNG as the sensor, programs the body's NAND
+# with UPDATE.BIN (nandfw.py write: only when it holds other firmware;
+# settings kept) and the SD image, and execs QEMU, which boots from the NAND.
 set -e
-[ $# -eq 1 ] || [ $# -eq 2 ] || { sed -n '2,14p' "$0"; exit 2; }
-F=$(dirname "$1"); DNG=$2
+[ $# -eq 1 ] || [ $# -eq 2 ] || { sed -n '2,17p' "$0"; exit 2; }
+DNG=$2
 R=$(cd "$(dirname "$0")/.." && pwd)
 C=$PENTAX_CACHE
 
-# ---- firmware: flat image, A: drive, which body ---------------------------
-if [ ! -f "$F/plain.bin" ]; then
-    python3 -I "$R/firmware/pdecomp.py" "$1" "$F/plain.bin" >/dev/null
-    python3 -I "$R/firmware/respkg.py" "$1" "$F/drives" >/dev/null
-fi
-if grep -aq 'PENTAX KP' "$F/plain.bin"; then
-    BODY=kp; MACH=pentax-kp; NAME="PENTAX KP"
-elif grep -aq 'PENTAX K-1 Mark II' "$F/plain.bin"; then
-    BODY=k1; MACH=pentax-k1ii; NAME="PENTAX K-1 Mark II"
-    ALSO="PENTAX K-1"   # the original K-1: same 36 MP sensor and raw frame
-else
-    echo "launch: not a K-1 Mark II or KP firmware (PRIME IV, other body?)"; exit 1
-fi
+# ---- which body: the project number at +0x18 (detect.py) -----------------
+case $(od -An -tx4 -j24 -N4 "$1" | tr -d ' ') in
+00000245) BODY=kp; MACH=pentax-kp; NAME="PENTAX KP" ;;
+00000255) BODY=k1; MACH=pentax-k1ii; NAME="PENTAX K-1 Mark II"
+    ALSO="PENTAX K-1" ;;  # the original K-1: same 36 MP sensor and raw frame
+*) echo "launch: not a K-1 Mark II or KP firmware (PRIME IV, other body?)"; exit 1 ;;
+esac
 
 # ---- the DNG (optional): same body, raw frame, exposure ------------------
 SENS=; DESC="colour bars"
@@ -67,15 +62,24 @@ SENS=",sensor-raw=$D/sensor.raw,sensor-raw-exposure=$(cat "$D/exposure"),sensor-
 DESC="$(basename "$DNG") ($(cat "$D/exposure"))"
 fi
 
-# ---- per-body state: NAND (settings) and SD card -------------------------
+# ---- per-body state: NAND (firmware, settings) and SD card ---------------
+# The board boots from the NAND alone. It is programmed with UPDATE.BIN as
+# the camera's own update would (nandfw.py write: a new image, or the
+# firmware blocks and drive A: of one that holds other firmware; settings
+# kept), unless NAND_KEEP=1: then it boots as it is (e.g. after an update).
 B=$C/$BODY
 mkdir -p "$B"
-# nand-a: the image has drive A: (older ones relied on the plugin's A: hooks)
-if [ -f "$B/nand.img" ] && [ ! -f "$B/nand-a" ]; then
-    echo "launch: remaking $B/nand.img with drive A: (resets the body's settings)"
-    rm -f "$B/nand.img"
+if [ "$NAND_KEEP" = 1 ]; then
+    [ -f "$B/nand.img" ] || { echo "launch: NAND_KEEP=1, but $B/nand.img does not exist"; exit 1; }
+    echo "launch: booting $B/nand.img as it is (NAND_KEEP=1)"
+else
+    case $(python3 -I "$R/emulator/nandfw.py" write "$B/nand.img" "$1") in
+    *new) rm -f "$B/nand-setup" ;;
+    *reprogrammed) echo "launch: programmed $B/nand.img with this firmware (settings kept)" ;;
+    *unchanged) ;;
+    *) exit 1 ;;
+    esac
 fi
-[ -f "$B/nand.img" ] || { python3 -I "$R/emulator/mknand.py" "$B/nand.img" "$F/drives" >/dev/null && touch "$B/nand-a"; }
 [ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 ${DNG:+"$DNG"} >/dev/null
 # nand-setup: the first-boot setup has run on the NAND (language, date, LCD,
 # then Auto Power Off = Off), as a new camera's owner would; the firmware
@@ -84,7 +88,7 @@ if [ ! -f "$B/nand-setup" ]; then
     echo "launch: first-boot setup on $B/nand.img (once)"
     if "$QEMU" -icount shift=3,sleep=off -display none -monitor none \
         -M "$MACH,nand-image=$B/nand.img,keys=$R/emulator/keys/$BODY-first-boot.keys" \
-        -bios "$F/plain.bin" -serial "file:$B/setup.txt" \
+        -serial "file:$B/setup.txt" \
         -plugin "$PLUGIN,model=$BODY" -drive if=sd,format=raw,file="$B/sd.img" \
         >"$B/setup.log" 2>&1; then
         touch "$B/nand-setup"
@@ -98,7 +102,7 @@ case ${ICOUNT:-on} in off) IC= ;; on) IC="-icount shift=3,align=on" ;; *) IC="-i
 
 echo "launch: $NAME, sensor $DESC; console: $B/console.txt${QMP:+; QMP: $QMP}"
 exec "$QEMU" $IC -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_OPTS}" \
-    -bios "$F/plain.bin" $DISPLAY_OPT -monitor none \
+    $DISPLAY_OPT -monitor none \
     -chardev "${SERIAL:-file,path=$B/console.txt}${SERIAL:+,logfile=$B/console.txt},id=con" -serial chardev:con \
     ${QMP:+-qmp unix:$QMP,server=on,wait=off} \
     -plugin "$PLUGIN,model=$BODY" -drive if=sd,format=raw,file="$B/sd.img" \

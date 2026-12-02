@@ -82,23 +82,22 @@ git submodule update --init --depth 1 qemu
 prime-iv/emulator/qemu-build.sh qemu    # configure once, then ninja; prints QEMU_DIR=.../qemu/build
 ```
 
-Prepare a body's firmware (K-1 II update file `fwdc240b.bin`, KP `fwdc232b.bin`):
+Program a body's NAND with its firmware (K-1 II update file `fwdc240b.bin`, KP `fwdc232b.bin`). The board boots from the NAND only, so this is the camera's flash, laid out as the camera's own update writes it (the firmware, drive A:, and new B:, E: drives with the ADJUST_GENERAL record that clears E000):
 
 ```sh
-python3 prime-iv/firmware/pdecomp.py fwdc240b.bin k1ii_plain.bin     # flat firmware image
-python3 prime-iv/firmware/respkg.py fwdc240b.bin k1ii_drives          # A:, B:, E: drive files (-> k1ii_drives/A/...)
-python3 prime-iv/emulator/mknand.py k1ii_nand.img k1ii_drives         # internal flash: the A:, B:, E: drives (and clears E000)
+python3 prime-iv/emulator/nandfw.py write k1ii_nand.img fwdc240b.bin   # new image, or reprogram one (settings kept)
+python3 prime-iv/firmware/pdecomp.py fwdc240b.bin k1ii_plain.bin       # the flat image, for disassembly (VA 0x40000000)
 ```
 
 Run it with the LCD in a window:
 
 ```sh
-qemu/build/qemu-system-arm -M pentax-k1ii,nand-image=k1ii_nand.img -bios k1ii_plain.bin \
+qemu/build/qemu-system-arm -M pentax-k1ii,nand-image=k1ii_nand.img \
   -display cocoa -monitor none -serial file:console.txt \
   -plugin qemu/build/contrib/plugins/libk1hle.dylib,model=k1 [-drive if=sd,format=raw,file=sd.img]
 ```
 
-For the KP, use `-M pentax-kp`, its own files and `model=kp`. [`prime-iv/emulator/run.sh`](emulator/run.sh) wraps the same command line for scripted runs (`MODEL=k1|kp`).
+The board refuses `-bios` and `-kernel`, and a NAND with no firmware does not boot (an error, exit 1). For the KP, use `-M pentax-kp`, its own files and `model=kp`. [`prime-iv/emulator/run.sh`](emulator/run.sh) wraps the same command line for scripted runs (`MODEL=k1|kp`, `NAND=`).
 
 ## Keys
 
@@ -163,7 +162,7 @@ Details, including which wire each key drives, are in EMULATION.md, Buttons (hos
   - [`qmp.py`](emulator/qmp.py) sends keys and takes screendumps.
   - [`mksd.sh`](emulator/mksd.sh) builds SD-card images, and [`mknand.py`](emulator/mknand.py) builds the NAND image.
   - [`pbcheck.py`](emulator/pbcheck.py) and [`rawdec_check.py`](emulator/rawdec_check.py) are checks.
-  - [`fwupdate_test.py`](emulator/fwupdate_test.py) is the PRIME IV backend of the root [`fwtest.py`](../fwtest.py), and [`nandfw.py`](emulator/nandfw.py) reads back what the camera's update flashed.
+  - [`fwupdate_test.py`](emulator/fwupdate_test.py) is the PRIME IV backend of the root [`fwtest.py`](../fwtest.py), and [`nandfw.py`](emulator/nandfw.py) programs an update file into a NAND image as the camera's update does (the board boots only from the NAND) and reads back what is flashed.
 - `patches/`: firmware patches and [`apply.py`](patches/apply.py), the PRIME IV backend of the root [`patch.py`](../patch.py) ([README](patches/README.md); the workflow for every body: [PATCHING.md](../PATCHING.md)).
 - The two machines and the plugin are in the `qemu/` fork (above).
 - `docs/img/`: the screenshots above.

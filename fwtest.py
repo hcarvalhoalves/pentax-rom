@@ -1,20 +1,24 @@
 #!/usr/bin/env python3
-"""Vet a PENTAX firmware update file by letting the emulated camera flash it.
+"""Vet a PENTAX firmware update file by its whole update cycle on the
+emulated camera.
 
     fwtest.py --update-fw FIRMWARE [--boot-fw ZIP] [--display] [--manual] [--keep]
 
 --update-fw FIRMWARE, the file under test, is an update zip (patch.py's output, or a factory one) or a bare
 update .bin. Recognises its generation and body (detect.py) and hands the run
 to that generation's update-test backend (PRIME IV:
-prime-iv/emulator/fwupdate_test.py), which boots the firmware in --boot-fw (any
-firmware zip for that body, patched or not; default: the factory zip for that
-body in the repo root, recognised by its update file's sha256 in the
-backend's FACTORY list), pre-flashes the NAND with that firmware (its own
-update, run first), then puts the file on a fresh card and runs the update
-again, which overwrites it.
+prime-iv/emulator/fwupdate_test.py). The emulated camera boots only from its
+NAND, so the cycle is a body's: the NAND is programmed with --boot-fw (any
+firmware zip for that body, patched or not; default: the factory zip for
+that body in the repo root, recognised by its update file's sha256 in the
+backend's FACTORY list) and the camera boots it (boot_before); the file goes
+on a fresh card and the camera's own update flashes it (update); the camera
+restarts from the NAND as the update left it and must boot the new image
+and take a still (boot_after).
   --display  show the QEMU window (default: headless)
   --manual   only hold the update key at power-on; drive the update yourself
-             and close the window when done
+             and close the window when done (the boots before and after stay
+             scripted)
   --keep     keep the private cache (it is kept anyway on a failure)
 Writes FIRMWARE.tested.txt (result, metadata, the backend's report) next to
 FIRMWARE. Exit 0 on PASS, 1 otherwise. See PATCHING.md.

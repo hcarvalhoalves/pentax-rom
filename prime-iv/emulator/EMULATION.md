@@ -11,7 +11,7 @@ How this file is organised: [Common to every body](#common-to-every-body) covers
 - [Status](#status)
 - [Common to every body](#common-to-every-body)
   - [Why QEMU needs a custom board](#why-qemu-needs-a-custom-board) · [Build](#build) · [Machines and adding a body](#machines-and-adding-a-body) · [Run](#run) · [Serial console shell](#serial-console-shell) · [Clock (`ICOUNT`)](#clock-icount) · [Board options](#board-options) · [Scripted runs (`keys=`)](#scripted-runs-keys) · [The k1hle plugin](#the-k1hle-plugin)
-  - [Rear LCD](#rear-lcd) · [Buttons (host keyboard)](#buttons-host-keyboard) · [Power-off and the main switch](#power-off-and-the-main-switch) · [SD card](#sd-card) · [Playback](#playback) · [Live view](#live-view) · [Capture (shutter)](#capture-shutter) · [Live view development](#live-view-development) · [AE/AWB statistics](#aeawb-statistics) · [AE metering sensor (K-1 II)](#ae-metering-sensor-k-1-ii) · [AE metering sensor (KP)](#ae-metering-sensor-kp) · [Exposure](#exposure) · [Histograms](#histograms) · [Live-view zoom](#live-view-zoom) · [Face detection (AHIP)](#face-detection-ahip) · [Movie](#movie) · [Autofocus (`af=1`, in progress)](#autofocus-af1-in-progress) · [NAND (`nand-image=`)](#nand-nand-image) · [Firmware update (KP)](#firmware-update-kp) · [E000](#e000) · [What the adjust data covers](#what-the-adjust-data-covers-and-whether-defaults-are-adequate)
+  - [Rear LCD](#rear-lcd) · [Buttons (host keyboard)](#buttons-host-keyboard) · [Power-off and the main switch](#power-off-and-the-main-switch) · [SD card](#sd-card) · [Playback](#playback) · [Live view](#live-view) · [Capture (shutter)](#capture-shutter) · [Live view development](#live-view-development) · [AE/AWB statistics](#aeawb-statistics) · [AE metering sensor (K-1 II)](#ae-metering-sensor-k-1-ii) · [AE metering sensor (KP)](#ae-metering-sensor-kp) · [Exposure](#exposure) · [Histograms](#histograms) · [Live-view zoom](#live-view-zoom) · [Face detection (AHIP)](#face-detection-ahip) · [Movie](#movie) · [Autofocus (`af=1`, in progress)](#autofocus-af1-in-progress) · [Boot from the NAND](#boot-from-the-nand) · [NAND (`nand-image=`)](#nand-nand-image) · [Firmware update (KP)](#firmware-update-kp) · [E000](#e000) · [What the adjust data covers](#what-the-adjust-data-covers-and-whether-defaults-are-adequate)
   - [What the board models](#what-the-board-models) · [Debugging](#debugging) · [Capturing what the firmware programs](#capturing-what-the-firmware-programs-into-the-imaging-pipeline) · [Performance](#performance) · [Open problems (common)](#open-problems-common)
 - [PENTAX K-1 Mark II 2.51](#pentax-k-1-mark-ii-251): [Status (K-1 II)](#status-k-1-ii) · [Boot (K-1 II)](#boot-k-1-ii) · [SRIC (K-1 II)](#sric-k-1-ii) · [Buttons (K-1 II)](#buttons-k-1-ii) · [SD card and playback (K-1 II)](#sd-card-and-playback-k-1-ii) · [Live view (K-1 II)](#live-view-k-1-ii) · [Capture (K-1 II)](#capture-k-1-ii) · [Development and statistics (K-1 II)](#development-and-statistics-k-1-ii) · [Exposure (K-1 II)](#exposure-k-1-ii) · [E000 (K-1 II)](#e000-k-1-ii) · [Resolved: the self-shutdown at 19.5 s](#resolved-the-self-shutdown-at-195-s) · [Open problems (K-1 II)](#open-problems-k-1-ii)
 - [PENTAX KP 1.31](#pentax-kp-131): [Boot and screens (KP)](#boot-and-screens-kp) · [Buttons (KP)](#buttons-kp) · [Live view (KP)](#live-view-kp) · [Capture (KP)](#capture-kp) · [KP with `sensor-raw`](#kp-with-sensor-raw) · [Exposure (KP)](#exposure-kp) · [What differs from the K-1 II](#what-differs-from-the-k-1-ii-and-the-fix-for-each) · [LCD off after a viewfinder shot](#lcd-off-after-a-viewfinder-shot) · [Open problems (KP)](#open-problems-kp)
@@ -22,7 +22,7 @@ What runs today on each body. Evidence and numbers are in each body's section; t
 
 | Area | K-1 Mark II 2.51 (`pentax-k1ii`) | KP 1.31 (`pentax-kp`) |
 |---|---|---|
-| Boot, both cores and their RTOS | done; `StartupMode : Normal` with `k1hle`, `New Mode Id 1` at about 0.37 s | done; `StartupMode : Normal`, `New Mode Id 259`, `New Mode Id 1` at about 0.4 s |
+| Boot, both cores and their RTOS | from the NAND only ([Boot from the NAND](#boot-from-the-nand)); done; `StartupMode : Normal` with `k1hle`, `New Mode Id 1` at about 0.37 s | done; `StartupMode : Normal`, `New Mode Id 259`, `New Mode Id 1` at about 0.4 s |
 | Status screen (rear LCD) | done | done |
 | Menus | done (mode 81, background, sub-menus) | done (mode 74, tabs, sub-menus) |
 | Buttons and dials | done (keys, e-dials, mode dial, still/movie lever) | done (keys, e-dials, mode, function and setting dials, `sw_movie`) |
@@ -124,7 +124,7 @@ flowchart LR
       cpu1["CPU1: image A (body control)"]
       priv["SCU, GIC (256 IRQs), private timers<br/>0xF8100000"]
     end
-    ram["RAM: SRAM 0x01000000, DDR 0x40000000 (2 GB)<br/>firmware loaded at 0x40000000 by -bios"]
+    ram["RAM: SRAM 0x01000000, DDR 0x40000000 (2 GB)<br/>firmware decoded from the NAND to 0x40000000 (nand.c)"]
     ipcu["IPCU mailboxes 0xFFF50000 (soc.c)"]
     tmr["Reload timers 0x2C011000 (soc.c)"]
     mfs["MFS UART / CSIO 0x2C090000 (soc.c)<br/>ch5 = console"]
@@ -217,20 +217,19 @@ A new body on the same SoC (K-70, KF, ...) is a new file next to [`kp.c`](https:
 The K-1 II:
 
 ```sh
-python3 prime-iv/firmware/pdecomp.py k1II_v251/fwdc240b.bin k1ii_plain.bin  # the 32 MB image, VA 0x40000000
+python3 prime-iv/emulator/nandfw.py write nand.img k1II_v251/fwdc240b.bin  # the camera's flash (see Boot from the NAND)
 QEMU=/path/to/qemu/build/qemu-system-arm prime-iv/emulator/run.sh 40     # -> out/console.txt, out/log.txt
 LC_ALL=C perl -pe 's/\e\[[0-9;]*m//g; s/\r//g' out/console.txt  # strip the firmware's ANSI colours
 ```
 
-The KP (as for the K-1 II, with its own image, A: drive and plugin model):
+The KP (as for the K-1 II, with its own update file and plugin model):
 
 ```sh
-python3 prime-iv/firmware/pdecomp.py fwdc232b.bin kp_plain.bin          # "PENTAX KP" 1.31, 19 MB, VA 0x40000000
-python3 prime-iv/firmware/respkg.py ...                                  # as for the K-1 II: A/ holds Icon, Jpeg, LE, RT, Sound, KB581s.bin
-MODEL=kp FW=kp_plain.bin NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib,model=kp [-drive if=sd,format=raw,file=sd.img]
+python3 prime-iv/emulator/nandfw.py write kp_nand.img fwdc232b.bin       # "PENTAX KP" 1.31: firmware, A: (Icon, Jpeg, LE, RT, Sound, KB581s.bin), B:, E:
+MODEL=kp NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib,model=kp [-drive if=sd,format=raw,file=sd.img]
 ```
 
-- [`run.sh`](run.sh) loads the image with `-bios` at 0x40000000 and starts both CPUs at the body's image B entry (`PentaxBody.entry`: K-1 II 0x40200000, KP 0x40300000). Core 1 parks itself, exactly as on the camera.
+- The board boots from the NAND only ([Boot from the NAND](#boot-from-the-nand)): it decodes the flashed image to 0x40000000 and starts both CPUs at the body's image B entry (`PentaxBody.entry`: K-1 II 0x40200000, KP 0x40300000). Core 1 parks itself, exactly as on the camera. For disassembly, `python3 prime-iv/firmware/pdecomp.py fwdc240b.bin k1ii_plain.bin` gives the same flat image (K-1 II 32 MB, KP 19 MB, VA 0x40000000).
 - UART ch5, the console, goes to `out/console.txt`. Use `-serial stdio` instead for live output. RX is modelled (the serial reaches the firmware's shell); B's shell still ignores input unless DebugService's factory-only "serial input" flag is set, which the `serial-shell` debug patch forces. See [Serial console shell](#serial-console-shell).
 - Console prefixes: `[Cx]` is core 1 (image A, "CpuCore"); `[Dx]` is core 0 (image B, "DspCore"). The number is the firmware's millisecond tick, and the bracketed name is the task.
 - `DISPLAY_OPT` picks the LCD output (default `-display none`): `DISPLAY_OPT="-display cocoa"` opens a 720x480 window, `DISPLAY_OPT="-vnc :0"` serves it over VNC. `QMP=sock` adds a QMP socket (`-qmp unix:sock,server,wait=off`; macOS limits the path to 103 bytes, so use a short relative one).
@@ -318,7 +317,7 @@ Each machine takes the same properties (`-M pentax-k1ii,PROP=VALUE` or `-M penta
 - `scene-ev=EV` (default 0, -12..12) scales the scene's brightness by 2^EV for the live-view picture developed from `sensor-raw` and for the AE/AWB statistics (see AE/AWB statistics). It can be changed while the camera runs: `python3 prime-iv/emulator/qmp.py qmp.sock qom-set '{"path": "/machine", "property": "scene-ev", "value": "2"}'`. It is the light on the scene: the LV picture and statistics are also scaled by the exposure the firmware programs (see [Exposure](#exposure)), so in P LV AE brings the picture back. The still readout is scaled by it too, through the still's k (see Exposure).
 - **`sensor-raw-black=N`** (default 64) is the `sensor-raw` frame's black, its DNG's BlackLevel; [`launch.sh`](../../launch.sh) passes it. The board rebases the frame to black 64 at load, and the readout then adds the black the firmware programs in the trim unit (+0x0C: 0x40 at ISO 400, 0x400 at ISO 6400 on the K-1 II, FACT). Left at 64 for a high-ISO frame, the extra black reached development as signal and the WB gains made it magenta (KP black 512: R/G 1.10, B/G 1.04; with the option 0.95 / 0.87; the camera's preview 1.01 / 0.93).
 - **`sensor-raw-exposure=T:ISO[:F]`** (default `1/125:100:8`) is the `sensor-raw` frame's own exposure, its DNG's ExposureTime, ISO and FNumber (`exiftool -ExposureTime -ISO -FNumber X.DNG`; `1/160:400:8` for IMK12675, `1/2000:200:6.3` for IKP13537). The frame is scaled by the exposure the firmware sets over this one (see [Exposure](#exposure)); with the default a 1/125 F8 ISO 100 still is not scaled (x 1.000). ISO stands for the sensor gain the raw was read at: on the K-1 II ISO 100 is 1x and ISO 400 4x (FACT); ISO 200 reads at gain 1 on both bodies, its x2 applied in development (FACT on the KP, INF on the K-1 II; see Exposure), so for a raw at ISO 200 `:100` may be the closer value (INF; the KP tests use `1/2000:200`). The colour bars are taken at the default: P meters them at about EV 13 on both bodies (1/250-1/320 F7.1 ISO 200), and an M still at 1/125 F8 ISO 100 is not scaled (k = 1).
-- `nand-image=FILE` gives the NAND controller a chip; `python3 prime-iv/emulator/mknand.py nand.img [DRIVES]` makes an image (one for both bodies, apart from the B:/E: files) holding the record that clears `E000` and the B: and E: FAT drives, with DRIVES (`respkg.py`'s output) the package's B/ and E/ files on them (see NAND and E000).
+- `nand-image=FILE` (required) is the NAND chip the board boots from; `python3 prime-iv/emulator/nandfw.py write nand.img UPDATE.BIN` programs one as the camera's update would (the firmware, A:, and on a new image the B: and E: FAT drives and the record that clears `E000`; see [Boot from the NAND](#boot-from-the-nand), NAND and E000). `-bios` and `-kernel` are refused.
 - **`af=1`** (the default; `af=0` turns it off) turns on the AF hardware modelled so far: the M100 AF sensor link and its line-sensor readout, image A's 1 ms AF tick, the body AF motor and a K-AF lens, so the firmware shows AF.S, reads the AF sensor and drives the lens. Work in progress: AF-S and AF-C focus, the AF beep plays and focus-priority release waits for focus (K-1 II; on the KP AF-S focuses and beeps, see [Autofocus (`af=1`, in progress)](#autofocus-af1-in-progress)). With 0 the board has no AF sensor and an A lens (MF only).
 - **`scene-focus=PULSES`** (with `af=1`; default 400) is where the subject is sharp: the lens position in AF motor pulses from the infinity end (0-1200; the lens starts at 600). The AF sensor's phase difference follows the lens position minus this value. It can be changed while the camera runs: **Machine > Subject Distance...** in the QEMU window (macOS) asks for the value, showing the current one; or, with the launcher started as `QMP=/tmp/k1.sock ./launch.sh ...`, `python3 prime-iv/emulator/qmp.py /tmp/k1.sock qom-set '{"path": "/machine", "property": "scene-focus", "value": 800}'`.
 - **`scene-faces=X:Y:W:H[/X:Y:W:H...]`** (default none, at most 8) lists the faces in the scene, as rectangles in 0..1 of the raw's picture area (the table above; the LV picture shows that area): the live-view face detector reports each one instead of the faces it finds itself (see [Face detection (AHIP)](#face-detection-ahip)). Make the rectangle the inner face, cheek to cheek, centred between the eyes and the mouth; the firmware then checks it on the picture itself, so it must hold a real face. The check is sensitive to the placement: on one test raw 1 of 8 rectangles drew the frame, and the same-size rectangle centred on the frame the detector itself drew (about 0.01 of the width away) did not; on a raw whose face the library rejects no rectangle draws it. It can be changed while the camera runs (`qom-set` as for `scene-ev`, `"value": ""` for none). For the test portrait below (`arm720.jpg`, from before the board went raw-only): `scene-faces=0.54:0.348:0.12:0.185`.
@@ -375,8 +374,7 @@ Measured (F, `k1II_v251.zip`, colour bars, fresh cache, host load average about 
 ### The k1hle plugin
 
 ```sh
-python3 prime-iv/firmware/respkg.py k1II_v251/fwdc240b.bin Adrive  # A:, B:, E: files from the update package -> Adrive/A/...
-python3 prime-iv/emulator/mknand.py nand.img Adrive                 # the NAND with those drives (KP: kp_nand.img from its package)
+python3 prime-iv/emulator/nandfw.py write nand.img k1II_v251/fwdc240b.bin  # the NAND: firmware, A:, B:, E: (KP: kp_nand.img from fwdc232b.bin)
 QMP=qmp.sock D="-d guest_errors,plugin" NAND=nand.img QEMU=... prime-iv/emulator/run.sh 55 \
   -plugin ./libk1hle.dylib                        # add DISPLAY_OPT="-display cocoa" for a window
 python3 prime-iv/emulator/qmp.py qmp.sock screendump '{"filename": "/abs/path/lcd.png", "format": "png"}'
@@ -392,11 +390,11 @@ How a boot on the board reaches the status screen, and where the NAND's A: drive
 flowchart TB
   subgraph bootf["Boot on the board"]
     direction TB
-    bios["-bios: the flat image at 0x40000000"]
+    bios["NAND boot (nand.c): block 0's map,<br/>the stream decoded to 0x40000000"]
     cpu0["CPU0 at PentaxBody.entry: image B<br/>(K-1 II 0x40200000, KP 0x40300000)"]
     cpu1["CPU1 at the same entry: parks until B releases it,<br/>then image A at 0x40000000"]
     rtos["Each image starts its REALOS,<br/>factories run (BasicFactory ... RootFactory)"]
-    adrv{{"A: in the NAND image?<br/>(mknand.py)"}}
+    adrv{{"A: in the NAND image?<br/>(nandfw.py write / the update)"}}
     aempty["A: empty: B asserts on every missing file<br/>(icons, sounds, SRIC firmware)"]
     sric{{"SRIC boot<br/>(board model, both bodies)"}}
     dsp["NG 0x11003:<br/>StartupMode : DspOnly"]
@@ -1084,11 +1082,25 @@ A new camera asks its owner for the language, the home city and text size, the d
 - `run.sh` users (no launcher) get the language screen on a new NAND: run the setup script once with `-M ...,keys=prime-iv/emulator/keys/k1-first-boot.keys` (or `kp-`).
 - The date: the setup confirms the date the RTC shows (01/01/2018 00:00). The RTC (0xD0003000) used to read 0 until set, the year 2000, which B takes as unset; after a set-up NAND the camera then dated its stills 2136-02-08 (Exif `DateTimeOriginal`, folder `101_0208`). Its backup battery now holds 2018-01-01 00:00:00 at every power-on (fork `c7e102def8`, [`machine.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/machine.c): +0x14 = (year - 2000) << 24 | (month - 1) << 16 | (day - 1) << 8 | weekday, +0x10 = h << 16 | m << 8 | s, as B's FUN_402229CC reads them), so the stills are dated 2018-01-01 and filed in `DCIM/101_0101` on both bodies (the KP used to fall back to 2017-01-01). `ponytail:` the RTC does not tick and a time set in the menu lasts one run.
 
+### Boot from the NAND
+
+The board boots the way a body does: from the firmware the user update flashed into its NAND, and from nothing else ([`nand.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/nand.c), `pentax_nand_boot`). `-bios` and `-kernel` are refused, and there is no fallback to a firmware file.
+
+- **FACT (the layout the updater writes; [ARCHITECTURE.md, The user update](../firmware/ARCHITECTURE.md#the-user-update-traced-on-the-kp-131-and-its-k-1-ii-twin)):** update file bytes 0x200..0x1000200, 128 KiB a block, in the main areas of 128 good physical blocks from 1 (their spares erased); block 0 holds the 128-entry map (u16 physical block numbers) at main +0x1000 and the map of logical blocks 0x3C..0x3F at +0x800. The stream there is the vendor LZ77 format ([`pdecomp.py`](../firmware/pdecomp.py)), and its decoded image is what both cores run at 0x40000000.
+- **INF (the model of the pre-loader, boot ROM / IPL, which is in no image we have):** it follows the 128-entry map, decodes the stream to 0x40000000 as `pdecomp.py` does (stored 0xE000 blocks are 0x6000 bytes; each block must end on its `00 00` terminator) and starts both cores at the body's image B entry in Secure SVC, MMU off, as `-bios plain.bin` did. The 4-entry map is only checked against the 128-entry one (what reads it is unseen). The real decoder may be stricter or looser ([`pcomp.py`](../firmware/pcomp.py) keeps the factory streams' token rules for that reason).
+- **Refused (an error on stderr, exit 1):** no `nand-image`; block 0 with no map (`no firmware map in block 0 (nothing flashed)`); a map entry outside 1..0xBF or repeated; maps that disagree; a stream the decoder rejects (`the stream does not decode (block N at 0xOFF)`; F: a NAND with a mapped block erased after an update). A changed literal byte decodes and boots a changed image: the stream has no checksum of its own.
+- **Logged:** `pentax: NAND boot: map in block 0 (logical 0 at physical 1), stream 0x639a3e bytes (805 blocks + 6 stored), image 0x12fffe8 bytes sha256 26f7fefb...` (KP 1.31; K-1 II 2.51: 1360 + 5 blocks, 0x2000000 bytes, sha256 `23ec10ae75c98c46...`).
+
+Proved equal to the `-bios` boot it replaced (F, 2026-12-02): the decoded image's sha256 equals that of `pdecomp.py`'s flat image (the file `-bios` loaded) for both factory files, so RAM at reset is the same; the still regressions through the launcher (`k1-vf-still.keys`, `kp-vf-still.keys`, `lv-still.keys` with `af=0` on both bodies, fresh caches, `ICOUNT=shift=3,sleep=off`) wrote IMGP0001.JPG of the same sizes as with `-bios` (K-1 II 840219 bytes, KP 749305, VF and LV), no assertion, no E000, and the instant review at the same virtual tick.
+
+**The writer, `nandfw.py write NAND.img UPDATE.BIN`** (the "factory programmer"): lays the file down as the user update does. Compared with NANDs the camera's own updater wrote from the same factory file on the board (one per body, from the same set-up image): blocks 0..0xBF, main and spare, are byte-identical; drive A: holds the same 23 files with the same bytes (read back through the FTL and FAT). What differs, and why it does not matter: the camera formats A: itself (its own FAT size, file order and RTC time stamps) and its FTL picks other physical blocks; the firmware reads A: by name. The updater also writes an MBR in logical sector 0, which the writer does not (the firmware runs without it, as on every image `mknand.py` made). A new image gets `mknand.py`'s layout (partition 0's ADJUST_GENERAL, B: and E: from the package); an existing one keeps partition 0, B:, E: (settings) and only gets the firmware blocks, block 0's maps and A: replaced. INF: a block with a bad-block mark is skipped, as the updater skips a block that fails (the board's chip never fails, so the updater uses blocks 1..128).
+
+**The launcher** programs the body's NAND (`~/.cache/pentax-rom/k1/` or `kp/`) with the zip's update file when it holds other firmware, so `./launch.sh FIRMWARE.zip` still means "a camera with this firmware installed"; settings and the card are kept, a new NAND gets the first-boot setup as before. `NAND_KEEP=1 ./launch.sh FIRMWARE.zip` boots the NAND as it is (after an update on the emulated camera; the zip only picks the body). Cost (F): the check when nothing changed is about 0.1 s; programming about 3 s.
+
 ### NAND (`nand-image=`)
 
-Usage: `python3 prime-iv/emulator/mknand.py nand.img [DRIVES]` (DRIVES: `respkg.py`'s output directory, whose B/ and E/ files go onto the B: and E: drives; the launcher passes it), then
-`-M pentax-k1ii|pentax-kp,nand-image=nand.img`. Without `nand-image` the controller behaves as
-before (no chip; every command times out).
+Usage: `python3 prime-iv/emulator/nandfw.py write nand.img UPDATE.BIN` (the launcher runs it), then
+`-M pentax-k1ii|pentax-kp,nand-image=nand.img`. The board boots from this image only: without `nand-image`, or with no firmware in it, nothing boots ([Boot from the NAND](#boot-from-the-nand)). `nandfw.py write` builds a new image with [`mknand.py`](mknand.py)'s layout (below) and the package's A:, B: and E: files, then lays the firmware down.
 
 - **Geometry (changed for both paths).** The chip is now 1024 blocks x 64 pages x (2048 + 64) bytes. Before, it was
   128 pages x (8192 + 448), and that size was a guess. Why the change (F):
@@ -1201,9 +1213,10 @@ cp -X FWDC232B.BIN "$(diskutil info ${D}s1 | sed -n 's/^ *Mount Point: *//p')/";
 ICOUNT=shift=3,sleep=off DISPLAY_OPT="-display none" \
   MACHINE_OPTS=keys=$PWD/prime-iv/emulator/keys/kp-fw-update.keys ./launch.sh kp_v131.zip; echo "exit $?"
 python3 prime-iv/emulator/nandfw.py $C/kp/nand.img flashed.bin   # what the updater wrote
+NAND_KEEP=1 ./launch.sh kp_v131.zip                               # boot what it wrote (no reprogramming)
 ```
 
-The camera runs the stock 1.31 from the zip; the card's `FWDC232B.BIN` is what it flashes. [`kp-fw-update.keys`](keys/kp-fw-update.keys) holds MENU from 0 ms, waits for the update screen (`New Mode Id 168`, `Ver:1.31 → 1.31`, Start / Cancel), selects Start, presses OK and ends on `user fw update complete!` (exit 0; 3 when the file is refused). That line is not the result: B prints it after the DSP flash whatever happened (FACT, KP 0x405F840C, K-1 II FUN_405174e4, `uVar3 = cpu & dsp` is computed after it), and the result shows only as the `COMPLETE` or `ERROR` screen. B logs no sub-MCU block retry, yet any retry fails the step and ends in `ERROR` (FACT, sender 0x405F617C / FUN_405152f4), so the board logs each one (`pentax-mcu: ... firmware update block N retry (Mtos2)`) and counts them in its `firmware update done, ... N retries` line; [`fwtest.py`](../../fwtest.py) fails on any. About 14 s virtual, 17 s wall on a set-up NAND (it was 60 s virtual and 8-10 min wall while the sub-MCU step timed out, below). Each run rewrites the NAND image: copy it first (`cp -c`) to keep the body's settings. On a new NAND the launcher's first-boot setup runs first; the update works on a set-up NAND as on a blank one (F: `noop_repack`, exit 0, the same decoded image).
+The camera boots the stock 1.31 the launcher programmed into its NAND; the card's `FWDC232B.BIN` is what it flashes. [`kp-fw-update.keys`](keys/kp-fw-update.keys) holds MENU from 0 ms, waits for the update screen (`New Mode Id 168`, `Ver:1.31 → 1.31`, Start / Cancel), selects Start, presses OK and ends on `user fw update complete!` (exit 0; 3 when the file is refused). That line is not the result: B prints it after the DSP flash whatever happened (FACT, KP 0x405F840C, K-1 II FUN_405174e4, `uVar3 = cpu & dsp` is computed after it), and the result shows only as the `COMPLETE` or `ERROR` screen. B logs no sub-MCU block retry, yet any retry fails the step and ends in `ERROR` (FACT, sender 0x405F617C / FUN_405152f4), so the board logs each one (`pentax-mcu: ... firmware update block N retry (Mtos2)`) and counts them in its `firmware update done, ... N retries` line; [`fwtest.py`](../../fwtest.py) fails on any. About 14 s virtual, 17 s wall on a set-up NAND (it was 60 s virtual and 8-10 min wall while the sub-MCU step timed out, below). Each run rewrites the NAND image: copy it first (`cp -c`) to keep the body's settings. On a new NAND the launcher's first-boot setup runs first; the update works on a set-up NAND as on a blank one (F: `noop_repack`, exit 0, the same decoded image).
 
 Results (F; `128 blocks written` on the board means no retry, a retry writes its block again; fork `f135a26` with the RELC and sub-MCU update models, `ICOUNT=shift=3,sleep=off`, one QEMU per file, the NAND restored to the same set-up copy before each):
 
@@ -1276,7 +1289,7 @@ The device windows from the page table are covered by a RAM-like register file: 
 | 0xF8102000 | QEMU `l2x0` | PL310. Lockdown and interrupt registers log "bad offset" and are harmless. |
 | all device windows | RAM-like register file, 1/2/4/8-byte access | 8 bytes because Thumb LDRD on MMIO (0x4067EDE0) aborted with a 4-byte maximum |
 | 0x20010024 | reads 1 | MXIC busy poll, FUN_4067EA4C |
-| 0x32800000 / 0x32000000 (Denali NAND) | Without `nand-image` (with it, see [NAND](#nand-nand-image)): fail-fast stand-in, geometry 1024 x 64 pages x (2048+64) bytes (was 128 pages/block, 8192+448, speculative). Every MAP10 command (CDMA or DMA) completes at once with INTR_STATUS0 TIME_OUT, and CDMA also sets descriptor +0x20 = 0x8000 and 0x32800720 bit 1. Status registers are write-1-to-clear; IRQ 0x66 = status & enable; RST_COMP always reads 1 | FUN_4054A9C0 (geometry; zeros gave -8 and 30 ms per access), FUN_40549710 / FUN_405499FC, ISR FUN_4054BC30. Cuts B's boot from ~14 s to ~0.15 s |
+| 0x32800000 / 0x32000000 (Denali NAND) | The chip in `nand-image` (required: the board boots from it, [Boot from the NAND](#boot-from-the-nand); see [NAND](#nand-nand-image)). Blocks out of range answer as a missing chip, the fail-fast stand-in once used without an image: geometry 1024 x 64 pages x (2048+64) bytes (was 128 pages/block, 8192+448, speculative). Every MAP10 command (CDMA or DMA) completes at once with INTR_STATUS0 TIME_OUT, and CDMA also sets descriptor +0x20 = 0x8000 and 0x32800720 bit 1. Status registers are write-1-to-clear; IRQ 0x66 = status & enable; RST_COMP always reads 1 | FUN_4054A9C0 (geometry; zeros gave -8 and 30 ms per access), FUN_40549710 / FUN_405499FC, ISR FUN_4054BC30. Cuts B's boot from ~14 s to ~0.15 s |
 | 0xD000202C / 0xD0002018 / 0xD000203C (GPIO) | Sub-MCU handshake: Stom (0xD0002018 bit 3) echoes Mtos (0xD000202C bit 6). Sshs (0xD000203C bit 0) goes low while Mshs (0xD000202C bit 5) is high; after Mshs falls it goes high ("poll me") when the MCU has a frame queued | CpuHandshakeService FUN_40369E60; CpuCommunication FUN_402926F0 / FUN_40292410; FUN_4046E7AC |
 | 0x2C090020 (MFS ch2, CSIO) | The body sub-MCU. While the SRIC chip select (0xD000201C bit 6) is high, each byte is exchanged with the MCU. Frames are `[cmd][seg][13][sum]`. After the handshake the MCU pushes 0x58 PowerOn {0,0}, (K-1 II values; KP lengths in the `PentaxBody` table) 0x4E Version {0 x 11} and 0x41 CpuSwitch {FF,FE,00,00} (door closed, keys released, DC input; with `-drive if=sd` byte 1 is 0xCE: SD1 detect bit 4 = 0 = card, SD1 write-protect bit 5 = 0), and answers info requests with the same cmd (other data zero). The P key (Playback) clears/sets byte 0 bit 2 and queues a fresh 0x41 frame, raising Sshs ("poll me") if Mshs is low. CpuControl requests 0x72/0x73/0x74/0x7F (1 byte) and 0x7E (5 bytes) get zero replies. A 0x7F with a non-zero byte 2 (FirmwareUpdateRequest) puts it, at the next Mtos fall, into the update's boot loader: byte transactions, Sshs = ready, blocks into a modelled flash, until block 127 ([Firmware update (KP)](#firmware-update-kp)). Bytes reach the RX FIFO only with SCR.RXE; HDMAC1 channels requested by ch2 TX (IS 0x15) empty into ch2's DR once ch2 has TIE and TXE | FUN_40253F08 start-up steps, FUN_4025C900, FUN_4032C4DC; tables 0x40A52D9C / 0x40A52DBC / 0x40A52E0C. Without the 0x7x replies A logs `InstId 12 is busy` and `NotifyCpuMeteringControl wait timeout!` (FUN_402DC560 releases semaphore 33 on 0x73/0x74/0x7F) |
 | 0x2C090020 (MFS ch2, CSIO) | The SRIC while its chip select (0xD000201C bit 6) is low: see [SRIC (K-1 II)](#sric-k-1-ii). Its bytes reach the RX FIFO only with SCR.RXE set (the upload is TX only). |
@@ -1416,7 +1429,7 @@ Most important first; body-specific ones are in [Open problems (K-1 II)](#open-p
 
 ## PENTAX K-1 Mark II 2.51
 
-`-M pentax-k1ii`, `MODEL=k1` (the default), `k1hle` `model=k1` (the default). Firmware update file `k1II_v251/fwdc240b.bin`, flat image `k1ii_plain.bin` (32 MB, VA 0x40000000); see Run.
+`-M pentax-k1ii`, `MODEL=k1` (the default), `k1hle` `model=k1` (the default). Firmware update file `k1II_v251/fwdc240b.bin`, flashed into the NAND (`nandfw.py write`); the decoded image is 32 MB at VA 0x40000000 (`pdecomp.py` gives the same flat image); see Run.
 
 ### Status (K-1 II)
 
@@ -1428,7 +1441,7 @@ Most important first; body-specific ones are in [Open problems (K-1 II)](#open-p
 | Console captured | done | UART ch5 modelled, polled putc 0x4020155A (B) and FUN_400E81DA (A) |
 | Run without crashing | done | No aborts in 65 s with `-d int,guest_errors`; no `TriggerShutDown` in 180 s (firmware time >= 60 s) |
 | Body sub-MCU link | done (start-up info) | `cpu handshake result : 0`, `power monitor : sw0`. CpuInformation 0x58/0x4E/0x41 are delivered at about 150 ms (FUN_4032C4DC), and SwitchInfo bytes 12-15 read `ff fe 00 00` |
-| NAND | fail-fast stand-in without `nand-image`; a chip with it | Without an image: `FileSystem is started` at about 150 ms (was 14 s), every operation ends in TIME_OUT, so the drives are empty. With `nand-image=` the drive J items read back, `E000` is gone and settings are saved (see [NAND](#nand-nand-image) and [E000 (K-1 II)](#e000-k-1-ii)) |
+| NAND | a chip (`nand-image`, required: the board boots from it) | Historical, before the NAND boot: without an image `FileSystem is started` at about 150 ms (was 14 s), every operation ended in TIME_OUT, so the drives were empty. With `nand-image=` the drive J items read back, `E000` is gone and settings are saved (see [NAND](#nand-nand-image) and [E000 (K-1 II)](#e000-k-1-ii)) |
 | Startup mode | Normal with `k1hle`, DspOnly without | Without the NAND's A: drive and the plugin, `SAMBA-Z BOOT NG`, `StartupMode : DspOnly`. With them, A: holds the update package's files, the SRIC boots on the board's model (see [SRIC (K-1 II)](#sric-k-1-ii)) and B prints `StartupMode : Normal`, `New Mode Id 281`, `New Mode Id 1` at about 0.37 s (1.4 s before the PPU link) |
 | Rear LCD | done (status screen, menus) | OSD0 + OSD1 composited into a 720x480 QEMU console; the status panel frame and the `E000` warning appear (see [Boot (K-1 II)](#boot-k-1-ii)) |
 | Body buttons | done (host keyboard) | See [Buttons (K-1 II)](#buttons-k-1-ii). Every mapped key changes A's key bitmap, and several change the screen at the status screen |
@@ -1679,7 +1692,7 @@ from 4 to 1. No new errors appear.
 
 ## PENTAX KP 1.31
 
-`-M pentax-kp`, `MODEL=kp`, `k1hle` `model=kp`. Firmware update file `fwdc232b.bin`, flat image `kp_plain.bin` (19 MB, VA 0x40000000); see Run.
+`-M pentax-kp`, `MODEL=kp`, `k1hle` `model=kp`. Firmware update file `fwdc232b.bin`, flashed into the NAND (`nandfw.py write`); the decoded image is 19 MB at VA 0x40000000; see Run.
 
 The KP runs on the same core and plugin: its machine `pentax-kp` differs from `pentax-k1ii` only in its body description ([`hw/arm/pentax/kp.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/kp.c)), and the plugin takes `model=kp`. It boots to its Normal-mode status screen and stays up.
 
@@ -1732,7 +1745,7 @@ A's live key scan is FUN_400D2D3C (FUN_400D33C8 calls FUN_400D2600 instead only 
 ### Live view (KP)
 
 ```sh
-MODEL=kp FW=kp_plain.bin QMP=qmp.sock NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib,model=kp
+MODEL=kp QMP=qmp.sock NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.dylib,model=kp
 python3 prime-iv/emulator/qmp.py qmp.sock human-monitor-command '{"command-line": "sendkey l 300"}'  # LV; L again leaves
 python3 prime-iv/emulator/qmp.py qmp.sock screendump '{"filename": "/abs/path/lv.png", "format": "png"}'  # 9 s later
 ```
@@ -1755,7 +1768,7 @@ Verified (60-80 s runs, keys from the status screen):
 
 ```sh
 cp sd.img shot.img                                                     # a copy: the camera writes to it
-MODEL=kp FW=kp_plain.bin QMP=qmp.sock D="-d guest_errors,plugin" NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 90 \
+MODEL=kp QMP=qmp.sock D="-d guest_errors,plugin" NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 90 \
   -plugin libk1hle.dylib,model=kp -drive if=sd,format=raw,file=shot.img
 python3 prime-iv/emulator/qmp.py qmp.sock human-monitor-command '{"command-line": "sendkey spc 1000"}'  # status screen or LV
 # then read a copy of shot.img as for the K-1 II (Capture (shutter) above): DCIM/102_0101/IMGP0001.JPG

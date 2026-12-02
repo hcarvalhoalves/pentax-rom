@@ -1,18 +1,22 @@
 #!/bin/sh
-# One-line launcher, for every emulated body: boot a PENTAX body from its
-# firmware update zip, with an optional sample DNG from the same body as the
-# image sensor (without one, the sensor shows colour bars).
+# One-line launcher, for every emulated body: a PENTAX body with the firmware
+# of this update zip installed, with an optional sample DNG from the same body
+# as the image sensor (without one, the sensor shows colour bars).
 #   ./launch.sh FIRMWARE.zip [SAMPLE.DNG]
 # e.g. ./launch.sh k1II_v251.zip IMGP0001.DNG
 #
 # It finds the update file in the zip (fwdc*.bin), recognises its architecture
 # from the header, builds QEMU and the plugin from the qemu/ submodule (the
 # PENTAX fork of QEMU 11.0.0; cached, later runs rebuild only what changed),
-# then hands over to that architecture's launcher, which prepares the firmware,
-# the NAND and SD images and the DNG, and execs QEMU. Emulated today: PRIME IV
-# (K-1 Mark II, KP: prime-iv/emulator/launch-prime-iv.sh).
+# then hands over to that architecture's launcher, which prepares the NAND and
+# SD images and the DNG, and execs QEMU. The emulated camera boots from its
+# NAND only: the launcher first programs the body's NAND with the zip's update
+# file, as the camera's own update would, when it holds other firmware
+# (settings and card kept; PRIME IV: prime-iv/emulator/nandfw.py write).
+# Emulated today: PRIME IV (K-1 Mark II, KP: prime-iv/emulator/launch-prime-iv.sh).
 # Cache: $PENTAX_CACHE (default ~/.cache/pentax-rom): qemu-build/, fw-*/ per
-# zip, dng-*/ per DNG, and per-body state (k1/, kp/: NAND settings, SD card).
+# zip, dng-*/ per DNG, and per-body state (k1/, kp/: the NAND with the firmware
+# and settings, the SD card).
 # Needs python3, unzip, cc, pkg-config + glib, git, ninja, and exiftool and
 # dcraw for a DNG; the SD card is made with prime-iv/emulator/mksd.sh.
 # env: QEMU_DIR  an already built tree of the fork (or its build dir) to use instead of building
@@ -20,6 +24,9 @@
 #      PENTAX_CACHE  cache directory
 #      MACHINE_OPTS  extra machine options, e.g. af=0,scene-ev=2
 #      QMP  a QMP socket path to open (short: macOS caps it at 104 bytes), for prime-iv/emulator/qmp.py
+#      NAND_KEEP  1 = boot the body's NAND as it is, without programming it
+#              (after a firmware update on the emulated camera, e.g. by fwtest.py);
+#              FIRMWARE.zip then only picks the body
 #      SD2  a second card image (mksd.sh) for the K-1 II's slot 2
 #      SERIAL  the console UART as a QEMU chardev, to type into it (still logged to
 #              console.txt), e.g. stdio, pty, or socket,path=/tmp/k1.sock,server=on,wait=off

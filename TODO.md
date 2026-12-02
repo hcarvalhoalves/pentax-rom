@@ -38,6 +38,9 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [x] Exposure-following sensor: shutter, gain, aperture, EV compensation, LV AE settles (`sensor-raw-exposure`)
 - [x] Live-view and playback histograms
 - [x] NAND chip model: `E000` cleared, settings persist (sparse, inverted image file)
+- [x] Boot from the NAND only (fork `7f9edd1`): a model of the unseen pre-loader follows block 0's map and decodes the flashed stream to 0x40000000 (image sha256 logged, equal to `pdecomp.py`'s for both factory files); `-bios` / `-kernel` refused; no map, a bad map or an undecodable stream does not boot. `nandfw.py write` programs a NAND as the user update does (blocks 0..0xBF byte-identical to the camera's own update, A: files identical); the launcher programs the body's NAND when the zip differs, `NAND_KEEP=1` boots it as it is; `fwtest.py` runs the whole cycle (boot_before, update, boot_after with a still)
+- [ ] E000 after every emulated user update: the update rewrites partition 0's ADJUST_GENERAL (sector 0x1101) with its "not adjusted" template `ffffffff 0 0 0` (factory files too, both bodies; seen 2026-12-02 by `fwtest.py`'s boot_after). Find the write (candidates: UpdateFirmwareForUser's user-data write FUN_405142ac(…, 1), item 0x35, committed through FUN_4032a118) and whether a real body does the same; `fwtest.py` reports it, does not fail on it
+- [ ] The real pre-loader (boot ROM / IPL): find it (a dump, or the SoC's boot ROM) to replace the NAND-boot model's INF parts (decoder strictness, the 4-entry map's reader, bad-block handling)
 - [x] Main switch (Q) runs the firmware's shutdown; "Camera off" screen
 - [x] High-ISO noise-reduction engines (IO_ELA, SPR) complete, so ISO 3200+ stills finish
 - [x] Auto power off skipped so long sessions stay up

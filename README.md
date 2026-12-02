@@ -43,7 +43,9 @@ The emulator lives in `qemu/`, a shallow submodule pointing at the project's [fo
 
 [`./launch.sh FIRMWARE.zip [SAMPLE.DNG]`](launch.sh) is the single entrypoint for every emulator: it recognises the body and architecture from the firmware update file and hands over to that architecture's launcher (today [PRIME IV](prime-iv/README.md#quick-start); the others say they are not emulated yet and point to their README).
 
-To patch a firmware and test the patched file on the emulated camera before flashing a body, see [PATCHING.md](PATCHING.md): `./patch.py FACTORY.zip PATCH...` and `./fwtest.py OUT.zip`.
+Every run starts from a flashed internal NAND, as a body does: the emulated camera boots only from its NAND (no firmware loaded around it). `launch.sh FIRMWARE.zip` means "a camera with this firmware installed": it programs the body's NAND with the zip's update file, the way the camera's own updater lays it down, when the NAND holds other firmware (settings and card kept), and leaves it alone otherwise. `NAND_KEEP=1 ./launch.sh FIRMWARE.zip` boots the NAND exactly as it is, e.g. after an update on the emulated camera. The pre-loader that decodes the NAND at power-on is not in any firmware image; the board models it (see [prime-iv/emulator/EMULATION.md](prime-iv/emulator/EMULATION.md#boot-from-the-nand)).
+
+To patch a firmware and test the patched file on the emulated camera before flashing a body, see [PATCHING.md](PATCHING.md): `./patch.py FACTORY.zip PATCH...` and `./fwtest.py --update-fw OUT.zip`, which runs the whole update cycle: boot the old firmware from the NAND, update, boot the new one from the NAND.
 
 ## License
 
