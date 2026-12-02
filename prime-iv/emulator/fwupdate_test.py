@@ -1,68 +1,50 @@
 #!/usr/bin/env python3
-"""Vet a KP update file by letting the emulated camera flash it.
+"""PRIME IV backend of fwtest.py: vet an update file by letting the emulated
+camera (K-1 Mark II or KP) flash it. Run it through the frontend:
 
-    fwupdate_test.py FIRMWARE [--base ZIP] [--display] [--manual] [--keep]
+    ./fwtest.py FIRMWARE [--base ZIP] [--display] [--manual] [--keep]
 
-FIRMWARE is an update zip (apply.py's output, or a factory one) or a bare
-fwdc232b.bin. The camera boots the stock firmware in --base (default
-kp_v131.zip in the repo), finds the file at the root of a fresh card, runs its
-own user update (MENU held at power-on, Start, OK) and flashes the NAND.
-
-Everything runs in a private cache (a fresh NAND and card; the user's camera
-state in ~/.cache/pentax-rom is not touched); only the QEMU build is shared.
-  --display  show the QEMU window (default: headless)
-  --manual   only hold MENU at power-on; drive the update yourself (Up, Return)
-             and close the window when done
-  --keep     keep the private cache (it is kept anyway on a failure)
-env: ICOUNT (default shift=3,sleep=off), QEMU_DIR, PENTAX_CACHE (for the build)
+(this file run directly does the same). The camera boots the stock firmware
+in the base zip, finds the file at the root of a fresh card (KP
+FWDC232B.BIN, K-1 II FWDC240B.BIN), runs its own user update (MENU held at
+power-on, Start, OK; keys/<body>-fw-update.keys) and flashes the NAND.
+Everything runs in a private cache (a fresh NAND and card); only the QEMU
+build is shared. env: ICOUNT (default shift=3,sleep=off), QEMU_DIR,
+PENTAX_CACHE (for the build). macOS only (hdiutil).
 
 PASS = the file passes the camera's checks (apply.camera_checks), the updater
-logs "user fw update complete!" with no refusal and no sub-MCU "com err", the
-board logged no sub-MCU block retry (B prints "complete!" even when its result
-is ERROR, and any retry makes that result ERROR without a log line of its own),
-the board's sub-MCU flash (its `pentax-mcu:` line) equals the file's decoded
-sub-MCU image, and the NAND holds exactly file[0x200:0x1000200]. On PASS it writes FIRMWARE.tested.txt (metadata and
-report) next to FIRMWARE. Exit 0 on PASS, 1 otherwise. macOS only (hdiutil).
+logs "user fw update complete!" with no refusal, the NAND holds exactly
+file[0x200:0x1000200] (the map in block 0, as nandfw.py walks it), and the
+sub-MCU step is accepted when the board models it: when the run logged the
+board's `pentax-mcu: ... firmware update request`, the board's done line
+must follow with a flash equal to the file's decoded sub-MCU image, no
+"cpu fwup ... com err" and no block retry (B prints "complete!" even when a
+retry made its result ERROR, and logs no retry itself; the board does); without that request line the step is reported "not
+verified" (a board without the model) and its com err lines do not fail.
 """
-import argparse
-import datetime
 import hashlib
 import os
 import re
-import shutil
 import struct
 import subprocess
 import sys
 import tempfile
-import time
-import zipfile
 
 R = os.path.dirname(os.path.abspath(__file__))
-ROOT = os.path.abspath(os.path.join(R, "..", ".."))
 sys.path[:0] = [R, os.path.join(R, "..", "firmware"), os.path.join(R, "..", "patches")]
 import apply  # noqa: E402
 import nandfw  # noqa: E402
 import pcomp  # noqa: E402
 
-KP_PROJECT, CARD_NAME = 0x245, "FWDC232B.BIN"
+# body: (cache and keys name, card file name, update screen mode id); FACT,
+# ARCHITECTURE.md "The user update" (the C:\ names) and the runs' New Mode Id
+BODIES = {"KP": ("kp", "FWDC232B.BIN", 168),
+          "K-1 Mark II": ("k1", "FWDC240B.BIN", 182)}
 FLASHED = apply.FLASHED
-HOLD_MENU = "0 m down\nwait 30000 New Mode Id 168\n+1000 m up\n"
 
 
 def sha(b):
     return hashlib.sha256(b).hexdigest()
-
-
-def git(*a):
-    r = subprocess.run(["git", "-C", ROOT, *a], capture_output=True, text=True)
-    return r.stdout.strip() or "?"
-
-
-def load(path):
-    if zipfile.is_zipfile(path):
-        with zipfile.ZipFile(path) as z:
-            return z.read(apply.find_update(z))
-    return open(path, "rb").read()
 
 
 def nand_stream(img):
@@ -74,7 +56,7 @@ def nand_stream(img):
         return b"".join(nandfw.block(f, b) for b in m128)
 
 
-def card(img, fw):
+def card(img, fw, name):
     subprocess.run(["sh", os.path.join(R, "mksd.sh"), img, "256", "100_0101"],
                    check=True, stdout=subprocess.DEVNULL)
     out = subprocess.run(["hdiutil", "attach", "-nobrowse", "-imagekey",
@@ -85,7 +67,7 @@ def card(img, fw):
         info = subprocess.run(["diskutil", "info", dev + "s1"], check=True,
                               capture_output=True, text=True).stdout
         vol = re.search(r"Mount Point:\s*(.+)", info).group(1).strip()
-        with open(os.path.join(vol, CARD_NAME), "wb") as f:
+        with open(os.path.join(vol, name), "wb") as f:
             f.write(fw)
         subprocess.run(["diskutil", "unmount", dev + "s1"], check=True,
                        stdout=subprocess.DEVNULL)
@@ -93,26 +75,15 @@ def card(img, fw):
         subprocess.run(["hdiutil", "detach", "-quiet", dev])
 
 
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("firmware")
-    ap.add_argument("--base", default=os.path.join(ROOT, "kp_v131.zip"))
-    ap.add_argument("--display", action="store_true")
-    ap.add_argument("--manual", action="store_true")
-    ap.add_argument("--keep", action="store_true")
-    a = ap.parse_args()
-    if a.manual:
-        a.display = True
-
-    fw = load(a.firmware)
-    proj = struct.unpack_from("<I", fw, 0x18)[0]
-    if proj != KP_PROJECT:
-        sys.exit("%s: project 0x%x; only the KP's (0x245) update runs in the "
-                 "emulator" % (a.firmware, proj))
-    pre = apply.camera_checks(fw)
-    if pre:
-        sys.exit("FAIL before the run, the camera would refuse the file:\n  "
-                 + "\n  ".join(pre))
+def vet(fw, body, base, launch, display=False, manual=False):
+    """Backend interface: flash FW (update file bytes) on the emulated BODY
+    booted from the BASE zip, through LAUNCH (the root launch.sh). Returns a
+    dict: fails (list, empty = PASS), facts [(key, value)] for the report,
+    proves (text), log (console lines), workdir (the private cache)."""
+    if body not in BODIES:
+        sys.exit("PRIME IV %s: no update test for this body yet (KP, K-1 Mark II)" % body)
+    sub, name, mode = BODIES[body]
+    fails = ["camera_checks: " + b for b in apply.camera_checks(fw)]
     shape = pcomp.vendor_shape(fw[0x200:]) and pcomp.vendor_tokens(fw[0x200:])
 
     main_cache = os.environ.get("PENTAX_CACHE",
@@ -120,118 +91,99 @@ def main():
     os.makedirs(os.path.join(main_cache, "qemu-build"), exist_ok=True)
     w = tempfile.mkdtemp(prefix="pentax-fwtest-")
     os.symlink(os.path.join(main_cache, "qemu-build"), os.path.join(w, "qemu-build"))
-    os.makedirs(os.path.join(w, "kp"))
-    print("fwtest: private cache %s; making the card" % w)
-    card(os.path.join(w, "kp", "sd.img"), fw)
+    os.makedirs(os.path.join(w, sub))
+    print("fwtest: private cache %s; card with %s" % (w, name))
+    card(os.path.join(w, sub, "sd.img"), fw, name)
 
-    if a.manual:
+    if manual:
         keys = os.path.join(w, "hold-menu.keys")
-        open(keys, "w").write(HOLD_MENU)
+        open(keys, "w").write("0 m down\nwait 30000 New Mode Id %d\n+1000 m up\n" % mode)
     else:
-        keys = os.path.join(R, "keys", "kp-fw-update.keys")
-    env = dict(os.environ, PENTAX_CACHE=w,
-               ICOUNT=os.environ.get("ICOUNT", "shift=3,sleep=off"),
-               MACHINE_OPTS="keys=" + keys)
-    if not a.display:
+        keys = os.path.join(R, "keys", "%s-fw-update.keys" % sub)
+    icount = os.environ.get("ICOUNT", "shift=3,sleep=off")
+    env = dict(os.environ, PENTAX_CACHE=w, ICOUNT=icount, MACHINE_OPTS="keys=" + keys)
+    if not display:
         env["DISPLAY_OPT"] = "-display none"
     print("fwtest: running the update (fresh NAND: first-boot setup, then the "
-          "update; under a minute)%s" % ("; drive it in the window" if a.manual else ""))
-    t0 = time.time()
-    run = subprocess.run([os.path.join(ROOT, "launch.sh"), a.base], env=env,
-                         stderr=subprocess.PIPE, text=True, errors="replace")
-    rc = run.returncode
+          "update; under a minute)%s" % ("; drive it in the window" if manual else ""))
+    run = subprocess.run([launch, base], env=env, stderr=subprocess.PIPE,
+                         text=True, errors="replace")
     sys.stderr.write(run.stderr)
-    wall = time.time() - t0
 
-    con = open(os.path.join(w, "kp", "console.txt"), errors="replace").read()
-    con = re.sub(r"\x1b\[[0-9;]*m", "", con)
-    lines = con.splitlines()
+    con = open(os.path.join(w, sub, "console.txt"), errors="replace").read()
+    lines = re.sub(r"\x1b\[[0-9;]*m", "", con).splitlines()
     grab = lambda pat: [ln for ln in lines if re.search(pat, ln)]  # noqa: E731
     done = grab(r"user fw update complete!")
-    refused = grab(r"problem with the firmware update file")
+    refused = grab(r"problem with the firmware update file|FirmwareData Invalid")
     comerr = grab(r"cpu fwup .*com err")
+    mcu_req = re.findall(r"pentax-mcu: .* firmware update request", run.stderr)
     mcu = re.findall(r"pentax-mcu: .* flash sha256 ([0-9a-f]{64})", run.stderr)
     retry = re.findall(r"pentax-mcu: .* retry \(Mtos2\)", run.stderr)
     u32 = lambda o: struct.unpack_from("<I", fw, o)[0]  # noqa: E731
     cpu = fw[u32(0x3C):u32(0x3C) + u32(0x40)]           # the sub-MCU image
     if struct.unpack_from("<H", fw, 0x1F4)[0]:
         cpu = bytes(apply.pdecomp.decompress(cpu, start=0)[0])
-    stream = nand_stream(os.path.join(w, "kp", "nand.img"))
+    stream = nand_stream(os.path.join(w, sub, "nand.img"))
     nand_ok = stream is not None and stream == fw[0x200:FLASHED]
     vt = re.search(r"\]\s+(\d+)\s+\[", done[-1]) if done else None
 
-    fails = []
     if not done:
-        fails.append('no "user fw update complete!" (launcher exit %d)' % rc)
+        fails.append('no "user fw update complete!" (launcher exit %d)' % run.returncode)
     if refused:
-        fails.append("refused: " + refused[0].strip())
+        fails.append("refused by the camera: " + refused[0].strip())
     if not nand_ok:
         fails.append("NAND: " + ("nothing flashed" if stream is None else
                                  "does not equal file[0x200:0x1000200]"))
-    if comerr:
-        fails.append("sub-MCU: %d com err lines, first: %s" %
-                     (len(comerr), comerr[0].strip()))
-    if retry:
-        fails.append("sub-MCU: %d block retries (the camera ends in ERROR), "
-                     "first: %s" % (len(retry), retry[0]))
-    if mcu != [sha(cpu)]:
-        fails.append("sub-MCU: flash %s, the file's decoded image %s" %
-                     (mcu or "not written", sha(cpu)))
-    sub = ("accepted, no com err, no retry; the board's sub-MCU flash equals the "
-           "file's decoded sub-MCU image (sha256 %s)" % sha(cpu))
-
-    if fails:
-        print("fwtest: FAIL\n  " + "\n  ".join(fails))
-        print("fwtest: kept %s (console: kp/console.txt)" % w)
-        return 1
+    if mcu_req:     # the board models the sub-MCU update: it must succeed
+        if comerr:
+            fails.append("sub-MCU: %d com err lines, first: %s" %
+                         (len(comerr), comerr[0].strip()))
+        if retry:
+            fails.append("sub-MCU: %d block retries (the camera ends in ERROR), "
+                         "first: %s" % (len(retry), retry[0]))
+        if mcu != [sha(cpu)]:
+            fails.append("sub-MCU: flash %s, the file's decoded image %s" %
+                         (mcu or "not written", sha(cpu)))
+        submcu = ("accepted, no com err, no retry; the board's sub-MCU flash equals the "
+                  "file's decoded sub-MCU image (sha256 %s)" % sha(cpu))
+    else:
+        submcu = ("not verified: no sub-MCU update request in the run (step "
+                  "not reached, or a board without the model; %d com err lines)"
+                  % len(comerr))
 
     flat = apply.pdecomp.decompress(fw)[0]
-    zipsha = sha(open(a.firmware, "rb").read())
-    keyl = grab(r"cpu fw is compressed|validity|updating|Update success|"
-                r"update complete")
-    now = datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")
-    rep = a.firmware + ".tested.txt"
-    with open(rep, "w") as f:
-        f.write(f"""# PENTAX firmware update test (prime-iv/emulator/fwupdate_test.py)
-result: PASS
-tested_at: {now}
-firmware: {os.path.basename(a.firmware)}
-firmware_sha256: {zipsha}
-update_file: {CARD_NAME}
-update_file_size: {len(fw)}
-update_file_sha256: {sha(fw)}
-decoded_image_size: {len(flat)}
-decoded_image_sha256: {sha(bytes(flat))}
-header_model: {fw[:0x18].split(b'\\0')[0].decode('ascii', 'replace').strip()}
-header_project: 0x{proj:x}
-camera_checks: pass (size, type 2, compressed, project marks, whole-file sum, sub-MCU image)
-factory_stream_shape: {'pass' if shape else 'FAIL (block sizes / token rules differ from the factory streams)'}
-flash: user fw update complete! at {int(vt.group(1)) / 1000 if vt else '?'} s virtual
-nand: file[0x200:0x1000200] written byte-exact ({FLASHED - 0x200} bytes)
-sub_mcu: {sub}
-boot_firmware: {os.path.basename(a.base)} sha256 {sha(open(a.base, 'rb').read())}
-repo_commit: {git('rev-parse', 'HEAD')}{' (dirty)' if git('status', '--porcelain', '--untracked-files=no') != '?' else ''}
-qemu_commit: {os.environ.get('QEMU_DIR') or git('-C', 'qemu', 'rev-parse', 'HEAD')}
-icount: {env['ICOUNT']}
-mode: {'manual (keys driven by hand)' if a.manual else 'scripted (keys/kp-fw-update.keys)'}{', display' if a.display else ', headless'}
-wall_seconds: {wall:.0f}
-
-## What this proves
-The emulated KP 1.31 accepted this file through its own update path and wrote
-it to its NAND byte for byte. It does not prove the real body's boot loader
-decodes the flashed stream (not in the image, not emulated), nor the real
-sub-MCU's boot loader (also not in the image; the board's follows the protocol
-the DSP side expects). See prime-iv/patches/README.md,
-"Flashing a real body".
-
-## Updater console (key lines)
-""")
-        f.write("\n".join(ln.strip() for ln in keyl) + "\n")
-    print("fwtest: PASS; report %s" % rep)
-    if not a.keep:
-        shutil.rmtree(w)
-    return 0
+    facts = [
+        ("body", "PENTAX " + body),
+        ("update_file", name),
+        ("decoded_image_size", len(flat)),
+        ("decoded_image_sha256", sha(bytes(flat))),
+        ("header_project", "0x%x" % u32(0x18)),
+        ("camera_checks", "FAIL" if apply.camera_checks(fw) else
+         "pass (size, type 2, compressed, project marks, whole-file sum, sub-MCU image)"),
+        ("factory_stream_shape", "pass" if shape else
+         "FAIL (block sizes / token rules differ from the factory streams)"),
+        ("flash", "user fw update complete! at %s s virtual" %
+         (int(vt.group(1)) / 1000 if vt else "?") if done else "not completed"),
+        ("nand", "file[0x200:0x1000200] written byte-exact (%d bytes)" % (FLASHED - 0x200)
+         if nand_ok else "FAIL"),
+        ("sub_mcu", submcu),
+        ("icount", icount),
+        ("keys", os.path.relpath(keys, os.path.join(R, "..", "..")) if not manual
+         else "hold MENU only, driven by hand"),
+    ]
+    proves = """The emulated PENTAX %s accepted this file through its own update path and
+wrote it to its NAND byte for byte. It does not prove the real body's boot
+loader decodes the flashed stream (not in the image, not emulated), nor the
+real sub-MCU's boot loader (also not in the image; the board's follows the
+protocol the DSP side expects). See prime-iv/patches/README.md, "Flashing a
+real body".""" % body
+    keyl = grab(r"cpu fw is compressed|validity|updating|udpating|Update success|"
+                r"update complete|Invalid|problem with")
+    return dict(fails=fails, facts=facts, proves=proves,
+                log=[ln.strip() for ln in keyl], workdir=w)
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.path.insert(0, os.path.join(R, "..", ".."))
+    import fwtest
+    sys.exit(fwtest.main())

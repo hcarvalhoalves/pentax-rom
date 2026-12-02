@@ -2,16 +2,19 @@
 
 Byte-level patches to the K-1 Mark II / KP firmware, and a tool to bake one into
 a factory update `.zip` so the patched firmware runs through the normal path
-(the emulator decompresses and loads it exactly like a stock update).
+(the emulator decompresses and loads it exactly like a stock update). The
+workflow for every body (patch, vet, flash in stages) is in
+[PATCHING.md](../../PATCHING.md); this page is the PRIME IV part:
+[`apply.py`](apply.py) is the patch backend of the root `patch.py`.
 
 ## Apply a patch
 
 ```sh
-python3 prime-iv/patches/apply.py k1II_v251.zip seasonal_custom_image
+./patch.py k1II_v251.zip seasonal_custom_image
 # -> k1II_v251_seasonal_custom_image.zip
 ```
 
-`apply.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]` uncompresses the update file, applies
+`patch.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]` (`--list` names the patches that fit the firmware) uncompresses the update file, applies
 the patch to the flat image, recompresses the whole image with the vendor's
 LZ77 format (`firmware/pcomp.py`), reassembles the update file with the second
 image / resource package / size unchanged, **verifies** it decompresses back to
@@ -29,7 +32,7 @@ emulator:
 Give several patches to apply them together, in the order listed:
 
 ```sh
-python3 prime-iv/patches/apply.py kp_v131.zip serial_shell_kp kp_custom_image_k1
+./patch.py kp_v131.zip serial_shell_kp kp_custom_image_k1
 # -> kp_v131_serial_shell+kp_custom_image_k1.zip
 ```
 
@@ -172,15 +175,13 @@ with the update file on the card and the firmware's own update screen:
   checksum would not catch it: it compares the sub-MCU's sum with the DSP's
   own copy, so it only guards the transfer.
 
-To vet a file of your own this way, run
-`python3 prime-iv/emulator/fwupdate_test.py OUT.zip` (`--display` shows the
-window, `--manual` lets you drive the update screen yourself). It runs on a
-fresh card and NAND in a private cache, so your emulated camera's state is not
-touched. On PASS it writes `OUT.zip.tested.txt`: hashes, the checks, the update
-log lines, the sub-MCU result, and the emulator and repo commits. It takes
-under a minute. It fails on any sub-MCU `com err`, on any sub-MCU block retry the
-board logged (the camera would show `ERROR`), or when the board's sub-MCU
-flash differs from the file's decoded sub-MCU image; `user fw update
+To vet a file of your own this way (KP or K-1 II), run `./fwtest.py OUT.zip`
+([PATCHING.md](../../PATCHING.md#2-vet-it-on-the-emulated-camera): options,
+the `.tested.txt` report and the sub-MCU rule). It runs on a fresh card and
+NAND in a private cache, so your emulated camera's state is not touched, and
+takes under a minute. It fails on any sub-MCU `com err`, on any sub-MCU block
+retry the board logged (the camera would show `ERROR`), or when the board's
+sub-MCU flash differs from the file's decoded sub-MCU image; `user fw update
 complete!` alone is not taken as success.
 
 Not proved:
@@ -221,7 +222,7 @@ Not proved:
 
 Staged order, each step only after the one before worked on the body:
 1. **Stock reflash**: the factory `fwdc232b.bin` (proves the procedure).
-2. **No-op repack**: `apply.py kp_v131.zip noop_repack` (tests our packaging
+2. **No-op repack**: `./patch.py kp_v131.zip noop_repack` (tests our packaging
    and whether the boot loader decodes a `pcomp` stream, with stock code).
    **This step is a real risk to the body, not a dry run.** The updater accepts
    the file (emulated), but if the boot loader cannot decode the stream the

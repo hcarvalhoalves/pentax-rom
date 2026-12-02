@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 """Apply firmware patches to a factory PENTAX firmware .zip (PRIME IV).
 
-    apply.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]
+    ./patch.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]     (repository root)
+    ./patch.py FACTORY.zip --list
+
+This is the PRIME IV patch backend of the root patch.py (interface:
+PATCHING.md, "Adding a generation": available() and apply() below); run
+directly, `apply.py FACTORY.zip PATCH... [-o OUT.zip]` does the same.
 
 Each PATCH is a module name in this directory (e.g. seasonal_custom_image).
 Several make a patch set, applied in the order given: each patch's original
@@ -55,16 +60,10 @@ import pdecomp   # noqa: E402
 import pcomp     # noqa: E402
 import fwdiff    # noqa: E402
 import respkg    # noqa: E402
+sys.path.insert(0, str(HERE.parents[1]))
+from detect import find_update   # noqa: E402
 
 HDR = 0x200
-
-
-def find_update(zf):
-    for n in zf.namelist():
-        base = n.rsplit("/", 1)[-1].lower()
-        if base.startswith("fwdc") and base.endswith(".bin"):
-            return n
-    sys.exit("no fwdc*.bin in the zip")
 
 
 def trailing_offset(src, stream_end):
@@ -83,6 +82,7 @@ def checksum(buf):
 
 
 FLASHED = 0x200 + 128 * 0x20000   # the updater writes file[0x200:FLASHED] to NAND
+SIZE = 0x1201610   # the loader's literal file size, KP and K-1 II alike
 
 
 def camera_checks(f):
@@ -95,8 +95,8 @@ def camera_checks(f):
     u32 = lambda o: struct.unpack_from("<I", f, o)[0]   # noqa: E731
     proj, bad = u32(0x18), []
     marks = struct.pack("<II", proj * 0x10001, 0xA55A5AA5)
-    if len(f) != u32(0x20):
-        bad.append("size 0x%x, the camera wants 0x%x" % (len(f), u32(0x20)))
+    if len(f) != SIZE:
+        bad.append("size 0x%x, the camera wants 0x%x" % (len(f), SIZE))
     if u16(0x24) != 2:
         bad.append("firmware type %d, the user update wants 2" % u16(0x24))
     if not u16(0x1F6):
@@ -154,18 +154,40 @@ def overlap(a, b):
     return None
 
 
+def available(fw):
+    """Backend interface: [(name, description)] of the patch modules here
+    that apply to this update file (MODEL in its image, every EDITS word the
+    original or already patched)."""
+    flat = bytes(pdecomp.decompress(fw)[0])
+    out = []
+    for p in sorted(HERE.glob("*.py")):
+        m = importlib.import_module(p.stem)
+        if not hasattr(m, "EDITS") or m.MODEL not in flat:
+            continue
+        if all(struct.unpack_from("<I", flat, o)[0] in w
+               for o, w in m.EDITS.items()):
+            out.append((p.stem, m.DESCRIPTION))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("zip")
     ap.add_argument("patch", nargs="+", help="patch modules, applied in order")
     ap.add_argument("-o", "--out")
     args = ap.parse_args()
+    apply(args.zip, args.patch, args.out)
 
-    patches = [importlib.import_module(p.replace(".py", "")) for p in args.patch]
+
+def apply(zip_path, names, out_path=None):
+    """Backend interface: write ZIP with the patch modules NAMES applied, in
+    order, to OUT_PATH (default ZIP_<names>.zip); returns the path. Exits
+    with a message on any refusal, writing nothing."""
+    patches = [importlib.import_module(p.replace(".py", "")) for p in names]
     if len({p.NAME for p in patches}) != len(patches):
         sys.exit("a patch is listed twice")
 
-    with zipfile.ZipFile(args.zip) as zf:
+    with zipfile.ZipFile(zip_path) as zf:
         name = find_update(zf)
         fw = bytes(zf.read(name))
         others = [(i, zf.read(i.filename)) for i in zf.infolist()
@@ -278,13 +300,14 @@ def main():
               factory[s:e].hex(), check[s:e].hex()))
 
     tag = "+".join(p.NAME.replace("-", "_") for p in patches)
-    outzip = args.out or args.zip.rsplit(".", 1)[0] + "_%s.zip" % tag
+    outzip = out_path or zip_path.rsplit(".", 1)[0] + "_%s.zip" % tag
     with zipfile.ZipFile(outzip, "w", zipfile.ZIP_DEFLATED) as zf:
         for info, data in others:
             zf.writestr(info, data)
         zf.writestr(name, bytes(out))
     print("%s: stream 0x%x (pad 0x%x), checksum 0 -> %s"
           % (" + ".join(p.NAME for p in patches), len(stream), pad, outzip))
+    return outzip
 
 
 if __name__ == "__main__":

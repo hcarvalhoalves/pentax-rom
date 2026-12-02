@@ -31,6 +31,7 @@ The work is split by processor generation, one directory each. Each directory's 
 The top level holds:
 - `prime-iv/`, `prime-iii/`, `prime-ii/`, `prime/`: one tree per generation, each with `firmware/` (tools and `ARCHITECTURE.md`) and, once emulated, `emulator/` and `docs/`;
 - [`launch.sh`](launch.sh): the launcher, one line from a firmware zip to the emulated body;
+- [`patch.py`](patch.py) and [`fwtest.py`](fwtest.py): patch a factory firmware zip and vet the result on the emulated camera, for every body ([PATCHING.md](PATCHING.md)); [`detect.py`](detect.py) recognises a firmware for all three;
 - `qemu/`: the QEMU fork, a submodule;
 - [TODO.md](TODO.md): the checklist of what is done and what is next, per generation.
 
@@ -41,6 +42,8 @@ The emulator lives in `qemu/`, a shallow submodule pointing at the project's [fo
 ## Run
 
 [`./launch.sh FIRMWARE.zip [SAMPLE.DNG]`](launch.sh) is the single entrypoint for every emulator: it recognises the body and architecture from the firmware update file and hands over to that architecture's launcher (today [PRIME IV](prime-iv/README.md#quick-start); the others say they are not emulated yet and point to their README).
+
+To patch a firmware and test the patched file on the emulated camera before flashing a body, see [PATCHING.md](PATCHING.md): `./patch.py FACTORY.zip PATCH...` and `./fwtest.py OUT.zip`.
 
 ## License
 

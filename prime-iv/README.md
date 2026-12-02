@@ -163,6 +163,8 @@ Details, including which wire each key drives, are in EMULATION.md, Buttons (hos
   - [`qmp.py`](emulator/qmp.py) sends keys and takes screendumps.
   - [`mksd.sh`](emulator/mksd.sh) builds SD-card images, and [`mknand.py`](emulator/mknand.py) builds the NAND image.
   - [`pbcheck.py`](emulator/pbcheck.py) and [`rawdec_check.py`](emulator/rawdec_check.py) are checks.
+  - [`fwupdate_test.py`](emulator/fwupdate_test.py) is the PRIME IV backend of the root [`fwtest.py`](../fwtest.py), and [`nandfw.py`](emulator/nandfw.py) reads back what the camera's update flashed.
+- `patches/`: firmware patches and [`apply.py`](patches/apply.py), the PRIME IV backend of the root [`patch.py`](../patch.py) ([README](patches/README.md); the workflow for every body: [PATCHING.md](../PATCHING.md)).
 - The two machines and the plugin are in the `qemu/` fork (above).
 - `docs/img/`: the screenshots above.
 

@@ -42,25 +42,9 @@ C=${PENTAX_CACHE:-$HOME/.cache/pentax-rom}
 mkdir -p "$C"
 
 # ---- firmware: the update file and its architecture ----------------------
-BIN=$(unzip -Z1 "$ZIP" | grep -i '^\(.*/\)\{0,1\}fwdc[0-9a-z]*\.bin$' | head -1)
-[ -n "$BIN" ] || { echo "launch: no fwdc*.bin in $ZIP"; exit 1; }
-# Header checks on the first 0x200 bytes (all four end in the A55A5AA5 marker
-# at 0x1FC; details in each tree's firmware/ARCHITECTURE.md):
-#   PRIME IV   "PENTAX " at 0, plain little-endian header, compressed body;
-#              the body (K-1 Mark II / KP) is found after decompression
-#   PRIME III  "Copyright" at 0x124 (XOR-obfuscated LE header around it), model u16 LE at 0x110
-#   PRIME II   "Copyright" at 0x24, big-endian, model u16 BE at 0x12 = 0x218 (obfuscated body)
-#   PRIME      "Copyright" at 0x24, big-endian, model u16 BE at 0x12 = 0x1A5 (plain)
-set -- $(unzip -p "$ZIP" "$BIN" | head -c 512 | python3 -I -c '
-import sys
-h = sys.stdin.buffer.read()
-le = int.from_bytes(h[0x110:0x112], "little")
-be = int.from_bytes(h[0x12:0x14], "big")
-if h[:7] == b"PENTAX ":                                print("prime-iv - PRIME IV")
-elif h[0x124:0x12D] == b"Copyright" and le == 0x23A:   print("prime-iii K-3_II PRIME III")
-elif h[0x24:0x2D] == b"Copyright" and be == 0x218:     print("prime-ii K-5_II PRIME II")
-elif h[0x24:0x2D] == b"Copyright" and be == 0x1A5:     print("prime K10D PRIME")')
-[ -n "$1" ] || { echo "launch: $(basename "$BIN") in $ZIP is not a firmware this project recognises (K-1 Mark II, KP, K-3 II, K-5 II, K10D)"; exit 1; }
+set -- $(python3 -I "$R/detect.py" "$ZIP")   # UPDATE ARCH BODY GENERATION (detect.py)
+[ -n "$1" ] || exit 1
+BIN=$1; shift
 ARCH=$1; BODY=$(echo "$2" | tr _ ' '); shift 2; ANAME=$*
 if [ "$ARCH" != prime-iv ]; then
     echo "launch: $(basename "$BIN") is a PENTAX $BODY firmware ($ANAME); $ANAME is not emulated yet, see $R/$ARCH/README.md"

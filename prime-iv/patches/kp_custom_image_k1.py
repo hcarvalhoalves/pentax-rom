@@ -3,7 +3,7 @@
 Firmware: KP v1.31 (fwdc232b.bin), with data from the K-1 Mark II v2.51
 (fwdc240b.bin) embedded at the end of this module:
 
-    apply.py kp_v131.zip kp_custom_image_k1
+    ./patch.py kp_v131.zip kp_custom_image_k1
 
 Looks: SATOBI, HARUBENI (spring), KATEN (summer), KYUSHU (autumn), FUYUNO
 (winter) and Gold. They are the whole difference: the K-1 II has 17 look colour

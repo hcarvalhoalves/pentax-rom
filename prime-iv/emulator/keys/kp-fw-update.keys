@@ -4,6 +4,7 @@
 # updater's last line; the console says whether the file was accepted.
 #   MACHINE_OPTS=keys=prime-iv/emulator/keys/kp-fw-update.keys ICOUNT=shift=3,sleep=off \
 #     DISPLAY_OPT="-display none" ./launch.sh kp_v131.zip
+# fwtest.py (repository root) runs it for a given file: PATCHING.md.
 # QEMU exits 0 when the updater is done, 3 if the file was refused (no line).
 0 m down
 wait 30000 New Mode Id 168
