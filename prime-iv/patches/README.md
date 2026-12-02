@@ -134,9 +134,14 @@ version and a downgrade are both accepted. `apply.py` keeps the header, the
 sub-MCU image, image A, the package and the trailer of the factory file, restores
 the sum, and its VERIFY step now runs the same checks on the output
 (`camera_checks`), plus: the stream ends inside the 16 MiB the updater flashes,
-and its blocks are cut like the factory stream's (the first decodes to 0x8000
-bytes, every later one to 0x6000), because the boot loader that decodes the
-stream from NAND is not in the image and may depend on that shape.
+its blocks are cut like the factory stream's (the first decodes to 0x8000
+bytes, every later one to 0x6000), and its tokens follow two rules every factory
+block keeps (`vendor_tokens`): each block's `00 00` terminator is a flagged
+token (copy-map bit 1, an offset-0 back-reference), and no extension byte is 0
+(no match of length 10, no 0xFF chain ending in 0). The boot loader that
+decodes the stream from NAND is not in the image, so these are matched rather
+than assumed unneeded. They are the rules we found by comparing streams; the
+decoder itself is unseen, so there may be others.
 
 ### What the emulator proved (F) and what it did not
 
@@ -154,8 +159,10 @@ Not proved:
 - **The boot loader.** The code that reads block 0's map and decodes the
   stream at power-on (boot ROM / IPL) is not in the update file and is not
   emulated: the emulator loads the decoded image directly. Our stream is valid
-  for `pdecomp.py`, and its blocks have the factory's shape, but no real KP has
-  decoded a `pcomp` stream yet. This is what the no-op repack tests.
+  for `pdecomp.py`, its blocks decode to the factory's block sizes and it keeps
+  the two token rules above, but it is a different encoding of the same image,
+  and no real KP has decoded a `pcomp` stream yet. The no-op repack is the first
+  time one meets the real boot loader.
 - **The sub-MCU reflash.** The updater also rewrites the body sub-MCU with the
   image in the file (unchanged by every patch here); the emulator does not model
   that protocol, so its update ends with `ERROR` after flashing the DSP image.
@@ -182,8 +189,13 @@ Not proved:
 
 Staged order, each step only after the one before worked on the body:
 1. **Stock reflash**: the factory `fwdc232b.bin` (proves the procedure).
-2. **No-op repack**: `apply.py kp_v131.zip noop_repack` (proves our packaging
-   and the boot loader's acceptance of a `pcomp` stream, with stock code).
+2. **No-op repack**: `apply.py kp_v131.zip noop_repack` (tests our packaging
+   and whether the boot loader decodes a `pcomp` stream, with stock code).
+   **This step is a real risk to the body, not a dry run.** The updater accepts
+   the file (emulated), but if the boot loader cannot decode the stream the
+   camera will not boot, and the MENU reflash lives in the image that no longer
+   boots: a failed step 2 most likely means a service centre (see Recovery).
+   Take it only if you accept that.
 3. **Small patch**: e.g. `serial_shell_kp` (one word).
 4. **Full patch**: `kp_custom_image_k1`, or the set.
 
@@ -196,7 +208,9 @@ selected.
 
 - **Reflash the stock file** with the same MENU procedure: works as long as
   the firmware boots far enough to reach the update screen (the update code is
-  in the flashed image itself). Evidence: traced and emulated.
+  in the flashed image itself). Evidence: traced and emulated. It does **not**
+  help if the boot loader fails on the stream (step 2 above): then nothing of
+  the flashed image runs, so neither this nor the SD Writer below is reachable.
 - **SD Writer** (factory): `main` jumps to a writer at image +0 instead of
   starting the cores when the shutter's full press, AF/AE-L and (for board
   versions 2 and up) the card door all read low at power-on, and blinks the
@@ -206,13 +220,15 @@ selected.
   `DATA.BIN`) whose contents we do not have. Evidence: traced, never run;
   not a usable recovery today.
 - **Service centre**: a body that no longer reaches either needs a factory
-  reflash.
+  reflash. This is the expected outcome of a failed no-op repack (step 2) or of
+  a power cut during the flash.
 
 ## Notes
 
 - Offsets are into the **decompressed** flat image (`firmware/pdecomp.py`
   output, loaded at VA `0x40000000`, so file offset = VA − `0x40000000`).
 - The compressor (`firmware/pcomp.py`) is a plain greedy matcher (native, a few
-  seconds a whole image); it cuts blocks where the factory stream does.
+  seconds a whole image); it cuts blocks where the factory stream does, ends
+  each block with a flagged terminator and never writes an extension byte 0.
 - The update file has no signature or encryption; see
   [Flashing a real body](#flashing-a-real-body) for the checks the camera makes.

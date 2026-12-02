@@ -218,6 +218,9 @@ def main():
     stream = pcomp.compress(bytes(flat))
     if not pcomp.vendor_shape(stream):      # the boot loader's decoder is unseen
         sys.exit("VERIFY failed: stream blocks not cut like the factory's")
+    if not pcomp.vendor_tokens(stream):
+        sys.exit("VERIFY failed: a block terminator without its map bit, or an "
+                 "extension byte 0 (the factory streams have neither)")
     pad = tail - HDR - len(stream)
     if pad < 0:
         sys.exit("recompressed stream (0x%x) overruns the trailing sections at "

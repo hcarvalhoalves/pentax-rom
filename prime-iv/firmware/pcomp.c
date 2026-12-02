@@ -46,8 +46,10 @@ int pentax_compress(const uint8_t *mv, int n, uint8_t *out, int out_cap)
     } while (0)
 
     #define END_BLOCK() do { \
+        if (fcount == 16) FLUSH_GROUP(); \
+        flags |= 0x8000 >> fcount; fcount++;        /* terminator: a flagged */ \
+        toks[tlen++] = 0; toks[tlen++] = 0;         /* offset-0 token */ \
         FLUSH_GROUP(); \
-        block[blen++] = 0; block[blen++] = 0; \
         if (blen >= 0x8000) { rc = -3; goto done; } \
         if (outp + 2 + blen > out_cap) { rc = -1; goto done; } \
         out[outp++] = blen >> 8; out[outp++] = blen & 0xFF; \
@@ -73,6 +75,8 @@ int pentax_compress(const uint8_t *mv, int n, uint8_t *out, int out_cap)
                 depth++;
             }
         }
+        if (best_len >= 10 && (best_len - 10) % 0xFF == 0)
+            best_len--;                             /* no extension byte 0 */
         if (best_len >= MINMATCH) {
             int length = best_len, off = best_off;
             if (length < 10) {
