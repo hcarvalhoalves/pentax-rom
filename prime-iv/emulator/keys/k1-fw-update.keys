@@ -1,0 +1,14 @@
+# K-1 Mark II: the firmware's own update, with C:\FWDC240B.BIN on the card's
+# root (EMULATION.md, "Firmware update"): MENU held at power-on opens the
+# update screen (mode 182 on this body, 168 on the KP), Up selects Start, OK
+# flashes. The run ends on the updater's last line.
+#   MACHINE_OPTS=keys=prime-iv/emulator/keys/k1-fw-update.keys ICOUNT=shift=3,sleep=off \
+#     DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip
+# QEMU exits 0 when the updater is done, 3 if the file was refused (no line).
+0 m down
+wait 30000 New Mode Id 182
++1000 m up
++3000 up
++5000 ret
+wait 120000 user fw update complete!
++3000 quit

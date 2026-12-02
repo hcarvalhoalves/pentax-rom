@@ -17,8 +17,9 @@ state in ~/.cache/pentax-rom is not touched); only the QEMU build is shared.
 env: ICOUNT (default shift=3,sleep=off), QEMU_DIR, PENTAX_CACHE (for the build)
 
 PASS = the file passes the camera's checks (apply.camera_checks), the updater
-logs "user fw update complete!" with no refusal, and the NAND holds exactly
-file[0x200:0x1000200]. On PASS it writes FIRMWARE.tested.txt (metadata and
+logs "user fw update complete!" with no refusal and no sub-MCU "com err", the
+board's sub-MCU flash (its `pentax-mcu:` line) equals the file's decoded
+sub-MCU image, and the NAND holds exactly file[0x200:0x1000200]. On PASS it writes FIRMWARE.tested.txt (metadata and
 report) next to FIRMWARE. Exit 0 on PASS, 1 otherwise. macOS only (hdiutil).
 """
 import argparse
@@ -132,9 +133,12 @@ def main():
     if not a.display:
         env["DISPLAY_OPT"] = "-display none"
     print("fwtest: running the update (fresh NAND: first-boot setup, then the "
-          "update; several minutes)%s" % ("; drive it in the window" if a.manual else ""))
+          "update; under a minute)%s" % ("; drive it in the window" if a.manual else ""))
     t0 = time.time()
-    rc = subprocess.run([os.path.join(ROOT, "launch.sh"), a.base], env=env).returncode
+    run = subprocess.run([os.path.join(ROOT, "launch.sh"), a.base], env=env,
+                         stderr=subprocess.PIPE, text=True, errors="replace")
+    rc = run.returncode
+    sys.stderr.write(run.stderr)
     wall = time.time() - t0
 
     con = open(os.path.join(w, "kp", "console.txt"), errors="replace").read()
@@ -144,6 +148,11 @@ def main():
     done = grab(r"user fw update complete!")
     refused = grab(r"problem with the firmware update file")
     comerr = grab(r"cpu fwup .*com err")
+    mcu = re.findall(r"pentax-mcu: .* flash sha256 ([0-9a-f]{64})", run.stderr)
+    u32 = lambda o: struct.unpack_from("<I", fw, o)[0]  # noqa: E731
+    cpu = fw[u32(0x3C):u32(0x3C) + u32(0x40)]           # the sub-MCU image
+    if struct.unpack_from("<H", fw, 0x1F4)[0]:
+        cpu = bytes(apply.pdecomp.decompress(cpu, start=0)[0])
     stream = nand_stream(os.path.join(w, "kp", "nand.img"))
     nand_ok = stream is not None and stream == fw[0x200:FLASHED]
     vt = re.search(r"\]\s+(\d+)\s+\[", done[-1]) if done else None
@@ -156,12 +165,14 @@ def main():
     if not nand_ok:
         fails.append("NAND: " + ("nothing flashed" if stream is None else
                                  "does not equal file[0x200:0x1000200]"))
-    # ponytail: the sub-MCU reflash is not modelled yet, so its "com err" lines
-    # are an emulator gap, not a failure; make them one once the board answers
-    # the sub-MCU update protocol (TODO.md).
-    sub = ("not verified: this emulator build does not model the sub-MCU "
-           "update (%d com err lines)" % len(comerr) if comerr else
-           "accepted (no com err)")
+    if comerr:
+        fails.append("sub-MCU: %d com err lines, first: %s" %
+                     (len(comerr), comerr[0].strip()))
+    if mcu != [sha(cpu)]:
+        fails.append("sub-MCU: flash %s, the file's decoded image %s" %
+                     (mcu or "not written", sha(cpu)))
+    sub = ("accepted, no com err; the board's sub-MCU flash equals the "
+           "file's decoded sub-MCU image (sha256 %s)" % sha(cpu))
 
     if fails:
         print("fwtest: FAIL\n  " + "\n  ".join(fails))
@@ -202,8 +213,9 @@ wall_seconds: {wall:.0f}
 ## What this proves
 The emulated KP 1.31 accepted this file through its own update path and wrote
 it to its NAND byte for byte. It does not prove the real body's boot loader
-decodes the flashed stream (not in the image, not emulated), nor the sub-MCU
-reflash unless sub_mcu says accepted. See prime-iv/patches/README.md,
+decodes the flashed stream (not in the image, not emulated), nor the real
+sub-MCU's boot loader (also not in the image; the board's follows the protocol
+the DSP side expects). See prime-iv/patches/README.md,
 "Flashing a real body".
 
 ## Updater console (key lines)

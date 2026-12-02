@@ -153,14 +153,30 @@ with the update file on the card and the firmware's own update screen:
   decodes to exactly `apply.py`'s flat image (and the patched zip boots and
   takes a still in the emulator);
 - a file with one flipped byte (sum not restored) is refused before anything
-  is written (`FirmwareData Invalid!`).
+  is written (`FirmwareData Invalid!`);
+- the sub-MCU step runs to the end: the board's sub-MCU speaks the update
+  protocol the DSP side expects (the 0x7F request, 128 blocks of 1 KiB with
+  block number, data, verify and checksum, [ARCHITECTURE.md](../firmware/ARCHITECTURE.md#the-sub-mcu-update-protocol)),
+  every block is accepted on the first try with no `com err`, the 128 KiB it
+  received equals the file's decoded sub-MCU image (SHA-256), and the update
+  ends with `user fw update complete!` and the camera's `COMPLETE` screen
+  (before, it ended in `ERROR`). The same holds on the K-1 II 2.51 with
+  `FWDC240B.BIN`. So the DSP side of the step does what it should with our
+  files, and since every patch here leaves the sub-MCU image byte-identical to
+  the factory's, the sub-MCU gets the factory image as with a stock file;
+- a file whose sub-MCU stream was damaged (whole-file sum restored) is refused
+  by the sub-MCU image's own sum before anything is written. The per-block
+  checksum would not catch it: it compares the sub-MCU's sum with the DSP's
+  own copy, so it only guards the transfer.
 
 To vet a file of your own this way, run
 `python3 prime-iv/emulator/fwupdate_test.py OUT.zip` (`--display` shows the
 window, `--manual` lets you drive the update screen yourself). It runs on a
 fresh card and NAND in a private cache, so your emulated camera's state is not
 touched. On PASS it writes `OUT.zip.tested.txt`: hashes, the checks, the update
-log lines, and the emulator and repo commits. It takes several minutes.
+log lines, the sub-MCU result, and the emulator and repo commits. It takes
+under a minute. It now fails on any sub-MCU `com err` or when the board's
+sub-MCU flash differs from the file's decoded sub-MCU image.
 
 Not proved:
 - **The boot loader.** The code that reads block 0's map and decodes the
@@ -170,10 +186,14 @@ Not proved:
   the two token rules above, but it is a different encoding of the same image,
   and no real KP has decoded a `pcomp` stream yet. The no-op repack is the first
   time one meets the real boot loader.
-- **The sub-MCU reflash.** The updater also rewrites the body sub-MCU with the
-  image in the file (unchanged by every patch here); the emulator does not model
-  that protocol, so its update ends with `ERROR` after flashing the DSP image.
-  On a body the step should behave as with a stock file.
+- **The real sub-MCU's boot loader.** The sub-MCU side is modelled from what
+  the DSP side checks (its own boot loader is not in the update file): when it
+  takes over, how long a block takes to program, what it answers to the block
+  number and what it does with the extra 1025th DMA byte are inferred. A real
+  body's sub-MCU could time a step differently (the DSP waits 100 ms per
+  transaction, 3 tries per block). With an unchanged sub-MCU image (every patch
+  here) the body gets the same bytes in the same transfers as with a stock
+  file, so the step should behave as it does for a factory update.
 - The KP-only header words +0xA0..+0xB0 (the stream's length and byte sum):
   `apply.py` keeps the factory values, so they no longer match a new stream. The
   updater does not read them (traced); their reader, if any, was not found.
