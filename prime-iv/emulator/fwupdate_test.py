@@ -18,7 +18,9 @@ env: ICOUNT (default shift=3,sleep=off), QEMU_DIR, PENTAX_CACHE (for the build)
 
 PASS = the file passes the camera's checks (apply.camera_checks), the updater
 logs "user fw update complete!" with no refusal and no sub-MCU "com err", the
-board's sub-MCU flash (its `pentax-mcu:` line) equals the file's decoded
+board logged no sub-MCU block retry (B prints "complete!" even when its result
+is ERROR, and any retry makes that result ERROR without a log line of its own),
+the board's sub-MCU flash (its `pentax-mcu:` line) equals the file's decoded
 sub-MCU image, and the NAND holds exactly file[0x200:0x1000200]. On PASS it writes FIRMWARE.tested.txt (metadata and
 report) next to FIRMWARE. Exit 0 on PASS, 1 otherwise. macOS only (hdiutil).
 """
@@ -149,6 +151,7 @@ def main():
     refused = grab(r"problem with the firmware update file")
     comerr = grab(r"cpu fwup .*com err")
     mcu = re.findall(r"pentax-mcu: .* flash sha256 ([0-9a-f]{64})", run.stderr)
+    retry = re.findall(r"pentax-mcu: .* retry \(Mtos2\)", run.stderr)
     u32 = lambda o: struct.unpack_from("<I", fw, o)[0]  # noqa: E731
     cpu = fw[u32(0x3C):u32(0x3C) + u32(0x40)]           # the sub-MCU image
     if struct.unpack_from("<H", fw, 0x1F4)[0]:
@@ -168,10 +171,13 @@ def main():
     if comerr:
         fails.append("sub-MCU: %d com err lines, first: %s" %
                      (len(comerr), comerr[0].strip()))
+    if retry:
+        fails.append("sub-MCU: %d block retries (the camera ends in ERROR), "
+                     "first: %s" % (len(retry), retry[0]))
     if mcu != [sha(cpu)]:
         fails.append("sub-MCU: flash %s, the file's decoded image %s" %
                      (mcu or "not written", sha(cpu)))
-    sub = ("accepted, no com err; the board's sub-MCU flash equals the "
+    sub = ("accepted, no com err, no retry; the board's sub-MCU flash equals the "
            "file's decoded sub-MCU image (sha256 %s)" % sha(cpu))
 
     if fails:

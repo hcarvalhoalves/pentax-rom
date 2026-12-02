@@ -157,10 +157,13 @@ with the update file on the card and the firmware's own update screen:
 - the sub-MCU step runs to the end: the board's sub-MCU speaks the update
   protocol the DSP side expects (the 0x7F request, 128 blocks of 1 KiB with
   block number, data, verify and checksum, [ARCHITECTURE.md](../firmware/ARCHITECTURE.md#the-sub-mcu-update-protocol)),
-  every block is accepted on the first try with no `com err`, the 128 KiB it
-  received equals the file's decoded sub-MCU image (SHA-256), and the update
-  ends with `user fw update complete!` and the camera's `COMPLETE` screen
-  (before, it ended in `ERROR`). The same holds on the K-1 II 2.51 with
+  every block is accepted on the first try with no `com err` and no retry,
+  the 128 KiB it received equals the file's decoded sub-MCU image (SHA-256),
+  and the update ends on the camera's `COMPLETE` screen (before, it ended in
+  `ERROR`). The log line `user fw update complete!` is not the result: B
+  prints it after the DSP flash whatever happened, and a single block retry
+  (which B does not log) ends the update in `ERROR` with that line printed;
+  the board logs each retry. The same holds on the K-1 II 2.51 with
   `FWDC240B.BIN`. So the DSP side of the step does what it should with our
   files, and since every patch here leaves the sub-MCU image byte-identical to
   the factory's, the sub-MCU gets the factory image as with a stock file;
@@ -175,8 +178,10 @@ window, `--manual` lets you drive the update screen yourself). It runs on a
 fresh card and NAND in a private cache, so your emulated camera's state is not
 touched. On PASS it writes `OUT.zip.tested.txt`: hashes, the checks, the update
 log lines, the sub-MCU result, and the emulator and repo commits. It takes
-under a minute. It now fails on any sub-MCU `com err` or when the board's
-sub-MCU flash differs from the file's decoded sub-MCU image.
+under a minute. It fails on any sub-MCU `com err`, on any sub-MCU block retry the
+board logged (the camera would show `ERROR`), or when the board's sub-MCU
+flash differs from the file's decoded sub-MCU image; `user fw update
+complete!` alone is not taken as success.
 
 Not proved:
 - **The boot loader.** The code that reads block 0's map and decodes the
