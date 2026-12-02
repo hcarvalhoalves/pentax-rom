@@ -155,6 +155,13 @@ with the update file on the card and the firmware's own update screen:
 - a file with one flipped byte (sum not restored) is refused before anything
   is written (`FirmwareData Invalid!`).
 
+To vet a file of your own this way, run
+`python3 prime-iv/emulator/fwupdate_test.py OUT.zip` (`--display` shows the
+window, `--manual` lets you drive the update screen yourself). It runs on a
+fresh card and NAND in a private cache, so your emulated camera's state is not
+touched. On PASS it writes `OUT.zip.tested.txt`: hashes, the checks, the update
+log lines, and the emulator and repo commits. It takes several minutes.
+
 Not proved:
 - **The boot loader.** The code that reads block 0's map and decodes the
   stream at power-on (boot ROM / IPL) is not in the update file and is not
