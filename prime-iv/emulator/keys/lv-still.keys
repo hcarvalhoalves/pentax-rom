@@ -3,10 +3,14 @@
 #   MACHINE_OPTS=af=0,keys=prime-iv/emulator/keys/lv-still.keys ICOUNT=shift=3,sleep=off \
 #     DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip   (or kp_v131.zip)
 # QEMU exits 0 after the shot, 3 if a wait times out.
-# the status screen is up and takes keys
+# the status screen is up and takes keys; with af=0 and the first-boot
+# settings in the NAND it starts with the display off (K-1 II mode 126, KP
+# 120, which this wait also matches), and a half-press wakes it
 wait 60000 New Mode Id 1
++500 s down
++700 s up
 # LV (K-1 II: the LV button; KP: L is a toggle)
-+500 l
++1500 l
 # live view is up
 wait 30000 New Mode Id 3
 +2000 spc down

@@ -42,7 +42,7 @@ What runs today on each body. Evidence and numbers are in each body's section; t
 | Autofocus | `af=1` (the default; `af=0` = MF only): M100 link and line-sensor readout, body AF motor, K-AF lens, `scene-focus`; the AF motor runs AfControl's whole drives; AF-S settles on the subject (within 2-10 pulses, centre point, from 150 to 1100, through `launch.sh` with its NAND, one QEMU on the host) and A confirms focus: B plays the AF beep (`pentax-audio:` line); focus-priority release waits for focus; AF-C follows `scene-focus` changes; AF/MF lever (J) works; the VF in-focus indicator is logged (`pentax-vf:` line), not drawn ([Autofocus](#autofocus-af1-in-progress)) | `af=1`: link, lens and lever as on the K-1 II, readout through the PPU; the AF areas are valid and AF-S drives to the subject, but a drive after the slow approach can overrun, so it does not settle and beep every time ([Autofocus](#autofocus-af1-in-progress)) |
 | NAND (`nand-image=`) | `E000` gone; settings saved at shutdown and restored | `E000` gone; settings saved and restored |
 | Main switch (Q), power-off | done | done |
-| Auto power off | skipped by `k1hle` | skipped by `k1hle` |
+| Auto power off | Off in the settings the launcher's first-boot setup saves ([NAND](#first-boot-setup)) | the same |
 
 ## Common to every body
 
@@ -338,7 +338,7 @@ A `keys=` script can end the run and wait for the firmware, so a test needs no f
 | `# ...` | a comment (on its own line only) |
 
 - MS counts from power-on until the first `wait`, and from the moment the last wait's line came after it (write `+500` there to read as relative: the `+` is allowed anywhere). Scripts without `wait` read as before.
-- A wait listens only once every line before it has fired, so a text that comes before the last key of its block is missed: put the wait right after the key that causes it. On its timeout the run ends with exit status 3 and stderr says `pentax: keys: FILE:LINE: no "TEXT" in MS ms`.
+- A wait listens only once every line before it has fired, so a text that comes before the last key of its block is missed: put the wait right after the key that causes it. Most mode changes come on the key-down, so end the block with `KEY down`, wait, then `+200 KEY up` (as [`k1-first-boot.keys`](keys/k1-first-boot.keys) does); the main switch Q acts on its release. TEXT is a substring: `New Mode Id 1` also matches modes 126, 129, 148, ... (F: it matched the K-1 II's mode 126 before mode 1). On its timeout the run ends with exit status 3 and stderr says `pentax: keys: FILE:LINE: no "TEXT" in MS ms`.
 - A line is matched when the firmware writes its line end on the console UART (ch5); the board only watches those bytes host-side and reads the virtual clock, so the firmware sees nothing new. The ANSI colour codes are in the line too, so TEXT must not span one.
 - Under `ICOUNT=shift=3,sleep=off` the match is at the same instruction every run, and so are the keys after it: two K-1 II runs of `k1-vf-still.keys` from copies of the same NAND and card logged the same key times (`keys-log`: ready 811.070494, `spc` 3311.070494, quit 6300.895470) and gave byte-identical consoles and SD images (F). One run in 21 K-1 II boots under heavy host load (load average 10-15) printed a boot line 1 ms later and became ready at 811.454998 instead; its keys followed the ready line as scripted, and the JPEG had the same size. Cause: a main-loop clock warp racing the vCPU thread, fixed (see [Clock](#clock-icount)).
 
@@ -346,6 +346,7 @@ Ready markers (F, both bodies, colour bars, through the launcher, `ICOUNT=shift=
 
 | Console line (`[GuiApp  ]`) | Meaning | K-1 II | KP |
 |---|---|---|---|
+| `New Mode Id 126` / `120` | with `af=0` and the first-boot settings in the NAND: the display off at power-on; a half-press wakes it to mode 1 ([First-boot setup](#first-boot-setup)) | 126 | 120 |
 | `New Mode Id 1` | the status screen; keys are taken from here (first one: about 0.8 s virtual from power-on on the K-1 II, 1.25 s on the KP) | yes | yes |
 | `New Mode Id 281` / `259` | capture in progress (also once at boot, before mode 1) | 281 | 259 |
 | `New Mode Id 4` | the instant review after a still | yes | yes |
@@ -364,7 +365,7 @@ How agents (and other scripts) should run tests:
 
 - Block on the launcher's exit: end the script with `quit` (or give `stop-on=`) and run `./launch.sh` in the foreground, or in the background and wait for that process. Never sleep a fixed time and then grep, and never wait on a file appearing. Keep a wall-clock cap only as a safety net (`gtimeout 600 ./launch.sh ...`, exit 124 = the cap hit, so the script's waits were too long or the run hung).
 - Key times: wait for the ready marker instead of guessing the boot (the old `15000 s down` waited 14 s of virtual time for nothing: the K-1 II is ready at 0.8 s). Give each wait a timeout a few times what it needs.
-- Exact repeats: `ICOUNT=shift=3,sleep=off`, a separate `PENTAX_CACHE` per run (or copies of the same `nand.img` and `sd.img`: each run writes back to both). A script holding only `0 quit` makes the cache's NAND and card without running the firmware (6 s wall).
+- Exact repeats: `ICOUNT=shift=3,sleep=off`, a separate `PENTAX_CACHE` per run (or copies of the same `nand.img` and `sd.img`: each run writes back to both). A script holding only `0 quit` makes the cache's NAND and card (and runs the first-boot setup on a new NAND, [First-boot setup](#first-boot-setup)) without running the firmware after it.
 - Run independent variants in parallel: each QEMU under icount uses about one core (the Mac has 8, 6 of them performance cores), so up to about 6 at once cost no more wall time than one.
 - Check results from the files: the console (`$PENTAX_CACHE/<body>/console.txt`), the key log, and the card (`hdiutil attach -readonly -nobrowse -imagekey diskimage-class=CRawDiskImage $PENTAX_CACHE/k1/sd.img` on macOS).
 
@@ -380,10 +381,10 @@ QMP=qmp.sock D="-d guest_errors,plugin" NAND=nand.img QEMU=... prime-iv/emulator
 python3 prime-iv/emulator/qmp.py qmp.sock screendump '{"filename": "/abs/path/lcd.png", "format": "png"}'
 ```
 
-- `k1hle` does five high-level jobs (numbered as before; job 1, the A: drive, is gone: A: is a FAT volume in the NAND image, see [NAND](#nand-nand-image); job 2, the KP's SRIC result rewrite, is gone: both bodies' SRIC boots on the board's model, see [SRIC](#sric-k-1-ii)), each marked `ponytail:` in [`contrib/plugins/k1hle.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/contrib/plugins/k1hle.c): it writes the first-boot markers 0xA55A5AA5 at 0x429AE0E0/E4/F8 so the GUI starts in mode 1 rather than the language-select mode 159 (with `markers=0` it draws the Language/言語 grid, and Down moves its highlight), opens/closes the shutter instantly for live view (see Live view), plays the mirror/shutter drive and the release gate for a still (see Capture), and skips auto power off: SwitchService's `TriggerShutDown` (0x404B41B0) returns at once for cause 1, which comes about a minute after the last key (that cause 1 is auto power off is inferred), so long tests don't end with the camera off. Other causes (card door, battery) still shut down. Seventh, it reports each still's Tv and Av (the ISO only to its own log) and the aperture the live-view AE believes the lens is at to the board (see [Exposure](#exposure)). `markers=0` turns the third off, `apo=1` keeps auto power off; its log lines (`k1hle: drive event 400007 (shutter open)`) go to `log.txt` with `-d plugin`.
+- `k1hle` does three high-level jobs (numbered as before; job 1, the A: drive, is gone: A: is a FAT volume in the NAND image, see [NAND](#nand-nand-image); job 2, the KP's SRIC result rewrite, is gone: both bodies' SRIC boots on the board's model, see [SRIC](#sric-k-1-ii); jobs 3 and 6, the first-boot markers and the skipped auto power off, are gone (fork `bfa963abbd`): the launcher's first-boot setup stores both in the NAND, see [First-boot setup](#first-boot-setup)), each marked `ponytail:` in [`contrib/plugins/k1hle.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/contrib/plugins/k1hle.c): it opens/closes the shutter instantly for live view (see Live view) and plays the mirror/shutter drive and the release gate for a still (see Capture). Seventh, it reports each still's Tv and Av (the ISO only to its own log) and the aperture the live-view AE believes the lens is at to the board (see [Exposure](#exposure)). Its only argument is `model=k1|kp`; its log lines (`k1hle: drive event 400007 (shutter open)`) go to `log.txt` with `-d plugin`.
 - Hook guard: `k1hle` keeps an FNV-1a sum of the 16 stock bytes at every PC it hooks (both bodies) and checks it when the PC is first translated. A firmware or patch that changes those bytes gets `k1hle: WARNING: firmware differs at hooked PC 0x... (NAME, sum ..., stock ...): the hook may bypass the change` on stderr; the hook still runs. Bytes deeper in a function a hook replaces whole (the A: file calls, APO) are not checked.
 
-How a boot on the board reaches the status screen, and where the NAND's A: drive, the SRIC model and `k1hle`'s job 3 decide the path. QEMU's CPUs are dark blue, firmware steps purple, `k1hle`'s decisions white.
+How a boot on the board reaches the status screen, and where the NAND's A: drive, the SRIC model and the first-boot settings decide the path. QEMU's CPUs are dark blue, firmware steps purple, `k1hle`'s decisions white.
 
 ```mermaid
 %%{init: {'theme': 'base', 'themeVariables': {'primaryTextColor': '#000000', 'textColor': '#000000', 'lineColor': '#333333', 'clusterBkg': '#ffffff', 'clusterBorder': '#333333', 'titleColor': '#000000', 'edgeLabelBackground': '#ffffff', 'fontSize': '15px'}}}%%
@@ -399,7 +400,7 @@ flowchart TB
     sric{{"SRIC boot<br/>(board model, both bodies)"}}
     dsp["NG 0x11003:<br/>StartupMode : DspOnly"]
     nrm["OK 0x11002:<br/>StartupMode : Normal"]
-    mk{{"First-boot markers 0xA55A5AA5<br/>written? (job 3)"}}
+    mk{{"First-boot settings in the NAND?<br/>(the launcher's setup, once)"}}
     lang["Language select:<br/>mode 159 (KP 148)"]
     stat["Status screen: mode 1<br/>(after 281 on the K-1 II, 259 on the KP)"]
   end
@@ -412,8 +413,8 @@ flowchart TB
   sric -->|"booted"| nrm
   dsp --> lang
   nrm --> mk
-  mk -->|"yes (default)"| stat
-  mk -->|"markers=0"| lang
+  mk -->|"yes (launcher)"| stat
+  mk -->|"no (a new NAND without it)"| lang
 
   classDef qemu fill:#1f4e8c,stroke:#0b2545,stroke-width:2px,color:#ffffff
   classDef board fill:#2e7d32,stroke:#1b4d1f,stroke-width:2px,color:#ffffff
@@ -437,10 +438,10 @@ The plugin's hooks per firmware (FACT, [`contrib/plugins/k1hle.c`](https://githu
 |---|---|---|
 | 1. A: drive (CFileSystemService): removed, A: is in the NAND image | was vtable 0x40DD08AC; Open 0x40635008, Close 0x406350FC, Read 0x40635188, Seek 0x406352E4, GetSize 0x406353FC | was vtable 0x40E0F230; 0x40702BF4, 0x40702CE8, 0x40702D74, 0x40702ED0, 0x40702FE8 |
 | 2. SRIC result OK: removed, the board's SRIC model boots both bodies' SRIC | - | was startup listener 0x404E0088 |
-| 3. First-boot markers | written on entry to FUN_40460BF0, at 0x429AE0E0/E4/F8 | mode select 0x404998EC, language mode 148, markers at 0x430ABCDC/E0/F4 |
+| 3. First-boot markers: removed, the launcher's first-boot setup stores them | was FUN_40460BF0's entry, 0x429AE0E0/E4/F8 | was mode select 0x404998EC, markers at 0x430ABCDC/E0/F4 |
 | 4. Shutter open / close (LV) | PermitShutterOpen FUN_4026232C / PermitShutterClose FUN_402623D0, branches at 0x402623B4 / 0x40262448, listener FUN_40261A68 (state +0x3B) | open only: PermitShutterOpen 0x40355690, branch 0x40355718, listener 0x40354E1C (state +0x38); the LV still's shutter close FUN_40355838 waits for image A's power hold, no hook |
 | 5. Still capture | drive events, release gate (0x402BDB14), CaptureBayer waits (lr 0x4038A82C / 0x4038A8EC) | PermitMirrorUp 0x403552E8 / FUN_4035B108, PermitExposure 0x403554F8 / FUN_4035B274, PermitMirrorDown's request FUN_4035B378 (its drive post, 0x4035B3E8), CaptureBayer waits (lr 0x40934938 / 0x40934A2C), sequence end FUN_4035564C, and release gate (0x4045F68C, `af=0` only); the DspState wait's timeout (lr 0x40635518) is gone; see [Capture (KP)](#capture-kp) |
-| 6. No auto power off (TriggerShutDown) | 0x404B41B0 | 0x404A8290 |
+| 6. No auto power off: removed, Auto Power Off = Off is in the first-boot settings | was TriggerShutDown 0x404B41B0 | was 0x404A8290 |
 | 7. Exposure report (mechanism mock 0x1F000000, see [Exposure](#exposure)) | CaptureBayer FUN_40389180 (recipe Tv +0x0C, Av +0x10); LV AE FUN_40235DFC, cfg +0x88, stores 0x402369F8 / 0x40236B44 | CaptureBayer FUN_40932CA8 (recipe Tv +0x44, Av +0x48); LV AE FUN_408EC7F4, cfg +0x84, stores 0x408ED488 / 0x408ED5D4 |
 
 #### Hooks ranked by risk to patch development
@@ -453,8 +454,8 @@ Every hook as of fork `2d28730` (names as in `fnname[]`; the guard sums the firs
 | 2 | RGATE (0x402BDB14; KP 0x4045F68C) | both | release gate | K-1 II: ReleaseCheck's `+0xF1` (live-view bit) cleared at every check, `+0xF0` (A's release lock) only with `af=0`; KP: `+0xED` only with `af=0` | **high** on the K-1 II in LV (always acts; a release-priority / LV-release patch is overridden), low on the KP (only `af=0`, where A has no M100) | K-1 II `+0xF1`: without it the LV still is taken but the GUI goes to mode 7 and L no longer leaves LV; needs the LV drive path (rank 3) |
 | 3 | SHO_B, SHC_B (+ SHO, SHC save `this`) | K-1 II both; KP SHO_B | live view shutter | PermitShutterOpen / Close's tail-call into the drive task; events 0x400007 / 0x400008 posted at once, port 0x7E dropped | **medium**: an LV entry/exit or LV-still timing patch that touches the drive task is bypassed; the permits themselves run | the same drive model as rank 1 (curtain motor, encoders) |
 | 4 | WAIT at lr 0x40635518 (DspState, flag 0x1000) | KP | capture flow | a 1 ms timeout on a wait-forever | **medium**: a patch that changes the DSP-state handshake times out silently | **removed** (fork `e04e65862a`): the flag comes without it (stills, LV still, `Fx1 Check`) |
-| 5 | APO (TriggerShutDown 0x404B41B0; KP 0x404A8290) | both | power | returns at once for cause 1 (auto power off); other causes run | **medium**: an auto-power-off or power-setting patch is skipped (only its first 16 bytes are guarded) | the Auto Power Off = Off setting in the NAND's USER_DATA record (TODO "First-boot markers ... through a USER_DATA record") |
-| 6 | MARK (FUN_40460BF0; KP 0x404998EC) | both | boot, first-boot flags | writes 0xA55A5AA5 into three `CUserDataInfo` flags on every entry, so the GUI starts in mode 1, not language select | **low-medium**: only a patch to the first-boot / language / date flow sees it; `markers=0` turns it off | the same USER_DATA record (its flags are not what the record restores yet) |
+| 5 | APO (TriggerShutDown 0x404B41B0; KP 0x404A8290) | both | power | returned at once for cause 1 (auto power off) | **medium** | **removed** (fork `bfa963abbd`): Auto Power Off = Off in the first-boot settings |
+| 6 | MARK (FUN_40460BF0; KP 0x404998EC) | both | boot, first-boot flags | wrote 0xA55A5AA5 into three `CUserDataInfo` flags on every entry, so the GUI started in mode 1, not language select | **low-medium** | **removed** (fork `bfa963abbd`): the firmware's own first-boot screens, run once by the launcher |
 | 7 | CAPT, LVAE, LVS1, LVS2 | both | AE (report only) | nothing in the firmware: they read the recipe's Tv/Av and the LV AE's lens Av and write the board's mechanism mock 0x1F000000, so the picture follows what the firmware set | **low**: an AE patch is seen through them, not bypassed; a patch at their PCs only trips the guard | the still's Tv/Av from the drive model (rank 1); the LV Av from a validated lens aperture model (TODO "LV AE Av hooks") |
 
 
@@ -543,7 +544,7 @@ flowchart TB
 
 ### Power-off and the main switch
 
-Q is the main switch, a toggle: each release flips it (starts on), on both bodies; it drives power block 0xD0004008 bit 0 (`sw_main`). Off runs the firmware's shutdown (`ShutDown process...`, settings saved to NAND, `Good-bye...`); when the firmware then cuts power (it writes 8 to power block 0xD0004000, only ever at that point), the board blanks the LCD to `Camera off` / `Close the window` and logs `pentax: camera powered off`. QEMU keeps running, and switching on again does not restart the camera (no power-on model): quit and boot again. The camera saves its settings only at this shutdown (see NAND). Auto power off is skipped by `k1hle` (job 6); `apo=1` keeps it.
+Q is the main switch, a toggle: each release flips it (starts on), on both bodies; it drives power block 0xD0004008 bit 0 (`sw_main`). Off runs the firmware's shutdown (`ShutDown process...`, settings saved to NAND, `Good-bye...`); when the firmware then cuts power (it writes 8 to power block 0xD0004000, only ever at that point), the board blanks the LCD to `Camera off` / `Close the window` and logs `pentax: camera powered off`. QEMU keeps running, and switching on again does not restart the camera (no power-on model): quit and boot again. The camera saves its settings only at this shutdown (see NAND). Auto power off is the firmware's own: the launcher's first-boot setup sets it to Off ([First-boot setup](#first-boot-setup)); set another time in the menu and switch off with Q to keep it.
 
 ### SD card
 
@@ -1071,6 +1072,16 @@ Regression of the texture fix, the thermistor and the new scale (fork 797fe35 ag
 Regression of the block-layout picture (fork 54a7c0d against 43d7dc8): with `af=0` the Spot-area menu, status and half-press screendumps are byte-identical (`af.c` runs only with `af=1`).
 
 Regression (the AF readout build, against the one before it): with `af=0`, `reg.sh` screens are byte-identical except the exposure-meter needle on the LV run's status and return screens (a box at x 230-244, y 234-248; the previous build's two runs differed from each other in the same box on the return screen); the capture JPEG differs in 4 bytes from one of those runs and in about 3200 (AEMeteringSegments in the MakerNote) from the other, as those two did from each other. With `af=1`, `reg.sh`: every screen byte-identical, LV `pbcheck` OK, the same 7360x4912 JPEG (14 MakerNote bytes differ), no assertion lines. KP `cap.sh`: every screen byte-identical with `af=0` and `af=1`; the JPEG differs in 1 and 4 bytes; with `af=1` the `WaitAdEnd` assertions above.
+
+#### First-boot setup
+
+A new camera asks its owner for the language, the home city and text size, the date and the LCD colour before it shows the status screen, and starts with Auto Power Off at 1 minute. The launcher plays that once on each new NAND ([`launch-prime-iv.sh`](launch-prime-iv.sh), marker file `nand-setup` in the body's cache directory): it boots the firmware under `-icount shift=3,sleep=off` with [`keys/k1-first-boot.keys`](keys/k1-first-boot.keys) or [`keys/kp-first-boot.keys`](keys/kp-first-boot.keys), which takes the defaults on each first-boot screen (English, New York, 01/01/2018), sets Auto Power Off to Off in the setup menu and switches the camera off with Q, so the firmware saves the settings to the NAND (console in `setup.txt`, about 33 s of virtual time). Every later boot then starts in mode 1 and stays on, through the firmware's own code: `k1hle` used to write the first-boot flags into RAM at each start (job 3) and skip the auto power off request (job 6). A cache made before this runs the setup on its next launch (its saved settings are kept; the language screens come up once, because the hook's flags were never saved).
+
+- F (fork `bfa963abbd`, through the launcher, colour bars): K-1 II modes 159 (language) 158 (Initial Setting) 160 (Date Adjustment) 135 (LCD Display) 1, menu tabs 81-92, 1, 0 and `Good-bye...`; KP 148 147 149 129 1, tabs 74-84, 1, 0. Then a boot idle for 90 s virtual starts in mode 1 and logs no `TriggerShutDown(1)` (a set-up NAND with Auto Power Off left at 1 minute logs `TriggerShutDown(1)!` at 60.5 s and shuts down).
+- Why the hook's NAND never worked without it (F): the startup mode select FUN_40460BF0 (cause 3, a NAND without user data) reads three flags of `CUserDataInfo` (FUN_4065DA68 / DA70 / DA98, obj +0x20 / +0x24 / +0x38); their setters (FUN_4066FA48 ...) write both the RAM copy at obj +0x18 and the record behind obj +0x10, and the hook wrote only the RAM copy, so the record saved at shutdown lacked the language flag.
+- With user data the K-1 II's startup cause is 2 with `af=1` (mode 1) and 4 with `af=0` (mode 126, KP 120: the display off; a half-press wakes it to mode 1). F, a trace of FUN_40460BF0's argument, `[this + 0xC]` from its caller at 0x406B1030; what A reports that makes it 4 is not traced. [`keys/lv-still.keys`](keys/lv-still.keys) half-presses before L for that.
+- `run.sh` users (no launcher) get the language screen on a new NAND: run the setup script once with `-M ...,keys=prime-iv/emulator/keys/k1-first-boot.keys` (or `kp-`).
+- The date: the setup confirms the date the RTC shows (01/01/2018 00:00). The RTC (0xD0003000) used to read 0 until set, the year 2000, which B takes as unset; after a set-up NAND the camera then dated its stills 2136-02-08 (Exif `DateTimeOriginal`, folder `101_0208`). Its backup battery now holds 2018-01-01 00:00:00 at every power-on (fork `c7e102def8`, [`machine.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/machine.c): +0x14 = (year - 2000) << 24 | (month - 1) << 16 | (day - 1) << 8 | weekday, +0x10 = h << 16 | m << 8 | s, as B's FUN_402229CC reads them), so the stills are dated 2018-01-01 and filed in `DCIM/101_0101` on both bodies (the KP used to fall back to 2017-01-01). `ponytail:` the RTC does not tick and a time set in the menu lasts one run.
 
 ### NAND (`nand-image=`)
 
@@ -1625,7 +1636,7 @@ The KP runs on the same core and plugin: its machine `pentax-kp` differs from `p
 
 **Verified** (QMP screendumps, `-display none`):
 - `StartupMode : Normal`, `New Mode Id 259`, `New Mode Id 1` at about 0.4 s, then the status screen: M mode, 1/125, F8.0, ISO 100, the EV scale, the smart-function wheel (ISO, flash, drive, AWB), MF, DC IN and the `E000` warning, as on the K-1 II. With the launcher's NAND (no `E000`) and its empty 256 MB card the bottom row reads `JPEG [card] 16` (shots remaining), as on the K-1 II; inferred, not traced: without the NAND the `E000` warning takes that row (checked through `launch.sh`, KP 1.31).
-- No shutdown: `k1hle` skips the KP's auto power off request (cause 1) as on the K-1 II, and the camera still answers keys past firmware time 120 s; `PH ON->OFF` at about 11 s is A's metering timer, which only stops A's `Temperature` log.
+- No shutdown: Auto Power Off is Off in the first-boot settings (it used to be `k1hle` skipping the request, cause 1), and the camera still answers keys past firmware time 120 s; `PH ON->OFF` at about 11 s is A's metering timer, which only stops A's `Temperature` log.
 - MENU opens mode 74 (`Custom Image`, `AF with Viewfinder`, `AF with Live View`, ... over `Menu.jpg`), Down moves the highlight, INFO opens the control panel (shots remaining 13 with the card, date 01/01/2017), and P shows the DNG on the card with its info overlay, as on the K-1 II.
 
 - English menus are expected. `A:\LE\LE_*.bin` and `A:\RT\RT_*.bin` are fonts, one pair per script (Latin, JP, CN_T, CN_S, KR), not language files: `LE_*` starts `LELR`, `Unicode UCS-2`, and the loader's asserts are `ptFontLoadInfo->parchDataBufferLE != NULL` / `...RT != NULL` in `LoadFontData`. The path table holds one entry {RT, LE, flags, 1} per script (KP 0x40D90884, K-1 II 0x40D100F8). Fonts load when text first needs them: the `JP` pair loads when the menu opens (just after `Menu.jpg`), on the K-1 II as well, and the Language page also loads `CN_T`, `CN_S` and `KR` to draw each language's name in its own script. The menu language is the Language setting, and it is English with the first-boot markers. Inferred: the menu needs the JP font for a Japanese label such as `Language/言語` (the firmware holds 言語 20 times, UTF-16).
@@ -1761,7 +1772,7 @@ Histograms: the LV histogram is drawn and, with `sensor-raw`, moves with EV comp
 | Sub-MCU reply lengths (KP tables 0x40AA83FC / 0x40AA80A8): CpuSwitch 0x41 is 5 bytes, 0x4E 10, new command 0x53 (2); 0x75 is listed by the firmware but not answered (not in `kp_mcu`) | the KP dropped the frames: `cpu startup step 1 error!!!`, `Startup with CardDoorOpen!`, `TriggerShutDown(3)` and `Good-bye...` at 1.7 s | `PentaxBody.mcu` (`kp_mcu`: command and reply length); byte 4 of 0x41 is the cable switch / microphone jack (`jack`, default 0 = none): A's FUN_400D376C turns 1/2/3 into switch bitmap byte 16 = ~1/~5/~3, which B reads as switch ids 0x1B (a plug in), 0x3E (cable switch) and 0x3D (microphone) (bits 0/2/1, active low; B's location table 0x40AA74E0). B turns 0x3D/0x3E into press/release ids 0x44/0x45 (FUN_403753FC) and shows the jack's icon on the status screen and other GUI screens (FUN_40712DEC / FUN_40712E30) |
 | SRIC chip select 0xD000201C bit 6: the K-1 II's port init (lr 0x4021ABCC) writes it high; the KP's (lr 0x40313ACC) writes 0 and raises it (lr 0x4036596C) only after the MCU start-up frames | the MCU, which answers only while the line is high, stayed silent: same door-open shutdown | `PentaxBody.sric_cs_pullup` (set by the KP): the line reads high until B first drives it high (a pull-up; inference) |
 | A's key scan (FUN_400D2D3C) maps other rows, three Gray-coded dials and other reg 1 bits (see Buttons); all rows idle 0xFF | wrong keys | `PentaxBody.keys` (`kp_keys`, on top of the common keys), `keys_idle` and `dials` (`kp_dials`: Gray-code tables `kp_md/fd/sd`) |
-| Firmware addresses | - | `k1hle` table `fnpcs[1]`: first-boot markers (mode select 0x404998EC, language mode 148), auto power off (TriggerShutDown 0x404A8290), shutter open (0x40355690 / 0x40355718, listener `mdls[1].relcb` 0x40354E1C), capture (rows below) |
+| Firmware addresses | - | `k1hle` table `fnpcs[1]`: shutter open (0x40355690 / 0x40355718, listener `mdls[1].relcb` 0x40354E1C), capture (rows below) |
 | LV start arms reload-timer ch3 and waits for IRQ 0x83 | L: GUI mode 2 over black for good | ch3 underflow interrupt, enabled by `PentaxBody.tmr_irqs` = bit 3 ([`kp.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/kp.c)) |
 | LV polls PPU register 0x1108 for SLVS-EC training | `TRAINING COMPLETE NG`, sensor restarts | 0x1108 reads 3 (`PentaxBody.ppu`, `kp_ppu`); HDMAC addresses advance (both) |
 | LV waits for "process done" (GIC 0xDA) every frame | `WaitForProcess() NG PATTERN:0x00000008` each second | EXIU ch 30 pulse per LV frame (`PentaxBody.lv_exiu_pulse`, set by the KP) |

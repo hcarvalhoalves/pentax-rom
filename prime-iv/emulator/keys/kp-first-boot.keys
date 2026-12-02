@@ -1,0 +1,96 @@
+# KP: the first-boot setup a new camera asks for, then Auto Power Off
+# = Off; the main switch then saves both to the NAND. The launcher runs it
+# once on a new NAND, so the GUI starts in mode 1 and stays on without hooks.
+# Each wait comes after the key-down that changes the mode.
+wait 60000 New Mode Id 148
+# Language: English (the highlight)
++500 ret down
+wait 10000 New Mode Id 147
++200 ret up
+# Initial Setting: Settings complete
++500 down down
++700 down up
++1200 down down
++1400 down up
++1900 down down
++2100 down up
++2600 ret down
+wait 10000 New Mode Id 149
++200 ret up
+# Date Adjustment: Settings complete (the RTC date, 01/01/2018 00:00)
++500 down down
++700 down up
++1200 down down
++1400 down up
++1900 down down
++2100 down up
++2600 ret down
+wait 10000 New Mode Id 129
++200 ret up
+# LCD Display: OK
++500 ret down
+wait 10000 New Mode Id 1
++200 ret up
+# MENU (the K-1 II takes it about 2 s after the status screen comes),
+# then the setup tab with Auto Power Off
++2000 m down
+wait 10000 New Mode Id 74
++200 m up
++500 right down
++700 right up
++1200 right down
++1400 right up
++1900 right down
++2100 right up
++2600 right down
++2800 right up
++3300 right down
++3500 right up
++4000 right down
++4200 right up
++4700 right down
++4900 right up
++5400 right down
++5600 right up
++6100 right down
++6300 right up
++6800 right down
+wait 10000 New Mode Id 84
++200 right up
+# Auto Power Off (the last item), its list, Off (the last entry), MENU;
+# 2 s for the list to open and to close (700 ms lost keys on the K-1 II)
++500 down down
++700 down up
++1200 down down
++1400 down up
++1900 down down
++2100 down up
++2600 down down
++2800 down up
++3300 down down
++3500 down up
++4000 down down
++4200 down up
++4700 right down
++4900 right up
++6700 down down
++6900 down up
++7400 down down
++7600 down up
++8100 down down
++8300 down up
++8800 down down
++9000 down up
++9500 down down
++9700 down up
++11500 ret down
++11700 ret up
++13500 m down
+wait 10000 New Mode Id 1
++200 m up
+# the main switch off (a toggle, on the release): the firmware saves its
+# settings
++500 q down
++700 q up
+wait 10000 Good-bye
++500 quit

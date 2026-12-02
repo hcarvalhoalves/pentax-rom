@@ -77,6 +77,21 @@ if [ -f "$B/nand.img" ] && [ ! -f "$B/nand-a" ]; then
 fi
 [ -f "$B/nand.img" ] || { python3 -I "$R/emulator/mknand.py" "$B/nand.img" "$F/drives" >/dev/null && touch "$B/nand-a"; }
 [ -f "$B/sd.img" ] || sh "$R/emulator/mksd.sh" "$B/sd.img" 256 100_0101 ${DNG:+"$DNG"} >/dev/null
+# nand-setup: the first-boot setup has run on the NAND (language, date, LCD,
+# then Auto Power Off = Off), as a new camera's owner would; the firmware
+# saves it at the main-switch-off and then starts in mode 1 and stays on.
+if [ ! -f "$B/nand-setup" ]; then
+    echo "launch: first-boot setup on $B/nand.img (once)"
+    if "$QEMU" -icount shift=3,sleep=off -display none -monitor none \
+        -M "$MACH,nand-image=$B/nand.img,keys=$R/emulator/keys/$BODY-first-boot.keys" \
+        -bios "$F/plain.bin" -serial "file:$B/setup.txt" \
+        -plugin "$PLUGIN,model=$BODY" -drive if=sd,format=raw,file="$B/sd.img" \
+        >"$B/setup.log" 2>&1; then
+        touch "$B/nand-setup"
+    else
+        echo "launch: first-boot setup failed ($B/setup.log, $B/setup.txt): the camera may start in its language screen"
+    fi
+fi
 
 # the clock: host time, or instructions counted (-icount; see launch.sh)
 case ${ICOUNT:-on} in off) IC= ;; on) IC="-icount shift=3,align=on" ;; *) IC="-icount $ICOUNT" ;; esac
