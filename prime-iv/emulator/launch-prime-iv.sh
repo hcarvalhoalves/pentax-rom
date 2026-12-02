@@ -12,6 +12,8 @@
 #   SD2           a second card image for slot 2 (K-1 II only; mksd.sh)
 #   SERIAL        a QEMU chardev for the console UART (see launch.sh)
 #   NAND_KEEP     1: boot the body's NAND as it is (see launch.sh)
+#   FIRST_BOOT    skip: no first-boot setup; k1hle sets the first-boot flags
+#                 and skips auto power off instead (see launch.sh)
 # Picks the body, prepares the DNG as the sensor, programs the body's NAND
 # with UPDATE.BIN (nandfw.py write: only when it holds other firmware;
 # settings kept) and the SD image, and execs QEMU, which boots from the NAND.
@@ -84,7 +86,10 @@ fi
 # nand-setup: the first-boot setup has run on the NAND (language, date, LCD,
 # then Auto Power Off = Off), as a new camera's owner would; the firmware
 # saves it at the main-switch-off and then starts in mode 1 and stays on.
-if [ ! -f "$B/nand-setup" ]; then
+# FIRST_BOOT=skip: no setup; the plugin's first-boot=skip sets the flags in
+# RAM at every start instead (nothing is saved, so the NAND stays un-set-up).
+FB=; [ "$FIRST_BOOT" = skip ] && FB=,first-boot=skip
+if [ -z "$FB" ] && [ ! -f "$B/nand-setup" ]; then
     echo "launch: first-boot setup on $B/nand.img (once)"
     if "$QEMU" -icount shift=3,sleep=off -display none -monitor none \
         -M "$MACH,nand-image=$B/nand.img,keys=$R/emulator/keys/$BODY-first-boot.keys" \
@@ -105,5 +110,5 @@ exec "$QEMU" $IC -M "$MACH$SENS,nand-image=$B/nand.img${MACHINE_OPTS:+,$MACHINE_
     $DISPLAY_OPT -monitor none \
     -chardev "${SERIAL:-file,path=$B/console.txt}${SERIAL:+,logfile=$B/console.txt},id=con" -serial chardev:con \
     ${QMP:+-qmp unix:$QMP,server=on,wait=off} \
-    -plugin "$PLUGIN,model=$BODY" -drive if=sd,format=raw,file="$B/sd.img" \
+    -plugin "$PLUGIN,model=$BODY$FB" -drive if=sd,format=raw,file="$B/sd.img" \
     ${SD2:+-drive if=sd,index=1,format=raw,file="$SD2"}

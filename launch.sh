@@ -27,6 +27,9 @@
 #      NAND_KEEP  1 = boot the body's NAND as it is, without programming it
 #              (after a firmware update on the emulated camera, e.g. by fwtest.py);
 #              FIRMWARE.zip then only picks the body
+#      FIRST_BOOT  skip = no first-boot setup on a new NAND (for tests): the plugin
+#              sets the first-boot flags and skips auto power off at every start
+#              instead; nothing of it is saved to the NAND
 #      SD2  a second card image (mksd.sh) for the K-1 II's slot 2
 #      SERIAL  the console UART as a QEMU chardev, to type into it (still logged to
 #              console.txt), e.g. stdio, pty, or socket,path=/tmp/k1.sock,server=on,wait=off
