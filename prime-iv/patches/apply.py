@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Apply a firmware patch to a factory PENTAX firmware .zip (PRIME IV).
 
-    apply.py FACTORY.zip PATCH [-o OUT.zip] [--donor DONOR.zip]
+    apply.py FACTORY.zip PATCH [-o OUT.zip]
 
 PATCH is a module name in this directory (e.g. seasonal_custom_image). The
 pipeline is the obvious one -- uncompress the zip, patch the flat image, and
@@ -10,12 +10,11 @@ package again:
   1. read the update file (fwdc*.bin) from the zip
   2. decompress its LZ77 stream to the flat image (pdecomp)
   3. apply the patch's EDITS (u32 words) and BLOBS (byte runs) to the flat
-     image, asserting the original bytes. A patch that ports data from another
-     body declares DONOR = (model, sha1 of the donor's fwdc file) and a
-     build(donor, factory) that returns (BLOBS, RESOURCES) computed from the
-     donor's and the factory's update files (.fw, .flat), so firmware bytes
-     come from the user's own zips at build time instead of the repo; --donor
-     names that zip. RESOURCES = {package file name: new bytes}.
+     image, asserting the original bytes. A patch whose data depends on the
+     factory image (tables it copies and extends, the resource package)
+     defines build(factory), which returns (BLOBS, RESOURCES) computed from the
+     factory's update file and image (.fw, .flat). RESOURCES = {package file
+     name: new bytes}.
   4. recompress the whole flat image (pcomp)
   5. reassemble the update file: original 0x200 header, the new stream, zero
      padding, then the trailing sections (a 2nd image + the resource package,
@@ -86,30 +85,15 @@ class Firmware:
         return self.fw[b + o:b + o + n]
 
 
-def donor(path, model, sha1):
-    with zipfile.ZipFile(path) as zf:
-        fw = bytes(zf.read(find_update(zf)))
-    if hashlib.sha1(fw).hexdigest() != sha1:
-        sys.exit("donor %s: not the firmware this patch was written for" % path)
-    flat = bytes(pdecomp.decompress(fw)[0])
-    if model not in flat:
-        sys.exit("donor is not a %s image" % model.decode())
-    return Firmware(fw, flat)
-
-
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("zip")
     ap.add_argument("patch")
     ap.add_argument("-o", "--out")
-    ap.add_argument("--donor")
     args = ap.parse_args()
 
     patch = importlib.import_module(args.patch.replace(".py", ""))
     blobs, resources = dict(getattr(patch, "BLOBS", {})), {}
-    if hasattr(patch, "DONOR") and not args.donor:
-        sys.exit("%s needs --donor (a %s firmware zip)"
-                 % (args.patch, patch.DONOR[0].decode()))
 
     with zipfile.ZipFile(args.zip) as zf:
         name = find_update(zf)
@@ -122,9 +106,8 @@ def main():
     flat = bytearray(factory)
     if patch.MODEL not in flat:
         sys.exit("firmware is not a %s image" % patch.MODEL.decode())
-    if hasattr(patch, "DONOR"):
-        b, resources = patch.build(donor(args.donor, *patch.DONOR),
-                                   Firmware(fw, factory))
+    if hasattr(patch, "build"):
+        b, resources = patch.build(Firmware(fw, factory))
         blobs.update(b)
 
     for off, (orig, new) in patch.EDITS.items():

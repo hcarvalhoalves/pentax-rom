@@ -39,11 +39,10 @@ for. Optional, for patches that add code or data:
 - `BLOBS` = `{flat_image_offset: (original_bytes, patched_bytes)}`: byte runs,
   asserted the same way (a blob into free space has `bytes(n)` as original).
   VERIFY accepts changes inside them and prints each one's size and SHA-1.
-- `DONOR` = `(model, sha1_of_donor_fwdc)` and `build(donor, factory)`
-  returning `(BLOBS, RESOURCES)`: data taken from another body's firmware at
-  build time (each a `.fw` update file and its decompressed `.flat` image;
-  `.file(name)` reads a resource-package file), so the repo carries addresses
-  and hashes, not firmware bytes. Such a patch needs `--donor DONOR.zip`.
+- `build(factory)` returning `(BLOBS, RESOURCES)`: data computed from the
+  factory firmware at build time (`factory.fw` the update file, `factory.flat`
+  its decompressed image, `factory.file(name)` a resource-package file), for
+  tables a patch copies and extends.
   `RESOURCES` = `{package file name: new bytes}` replaces files of the A:
   drive resource package: [`respkg.rebuild`](../firmware/respkg.py) keeps the
   directory order and moves every later file up (16-byte aligned, at least one
@@ -68,7 +67,7 @@ for. Optional, for patches that add code or data:
   unconditional "true" path satobi and gold already take. See the module
   docstring for the full reverse-engineering notes.
 
-- **`kp_custom_image_k1`** (KP 1.31, `--donor k1II_v251.zip`) — the K-1 Mark
+- **`kp_custom_image_k1`** (KP 1.31) — the K-1 Mark
   II's SATOBI, HARUBENI, KATEN, KYUSHU, FUYUNO and Gold Custom Image looks on
   the KP: develop (look matrices, Gold's tone curves, HARUBENI's toning, the
   level offsets), the default parameters, the per-look user parameters in the
