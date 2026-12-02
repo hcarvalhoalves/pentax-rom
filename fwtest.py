@@ -9,8 +9,9 @@ to that generation's update-test backend (PRIME IV:
 prime-iv/emulator/fwupdate_test.py), which boots the firmware in --boot-fw (any
 firmware zip for that body, patched or not; default: the factory zip for that
 body in the repo root, recognised by its update file's sha256 in the
-backend's FACTORY list), puts the file on a fresh card and runs that
-firmware's own update.
+backend's FACTORY list), pre-flashes the NAND with that firmware (its own
+update, run first), then puts the file on a fresh card and runs the update
+again, which overwrites it.
   --display  show the QEMU window (default: headless)
   --manual   only hold the update key at power-on; drive the update yourself
              and close the window when done

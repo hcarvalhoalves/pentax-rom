@@ -8,8 +8,11 @@ camera (K-1 Mark II or KP) flash it. Run it through the frontend:
 the --boot-fw zip (stock or patched), finds the file at the root of a fresh card (KP
 FWDC232B.BIN, K-1 II FWDC240B.BIN), runs its own user update (MENU held at
 power-on, Start, OK; keys/<body>-fw-update.keys) and flashes the NAND.
-Everything runs in a private cache (a fresh NAND and card); only the QEMU
-build is shared. env: ICOUNT (default shift=3,sleep=off), QEMU_DIR,
+Before that the NAND is pre-flashed with the booted firmware: the camera
+first runs its own update with the --boot-fw zip's update file (scripted,
+headless), so the NAND holds that image as on a body, and the test's update
+overwrites it. Everything runs in a private cache (a fresh NAND and card);
+only the QEMU build is shared. env: ICOUNT (default shift=3,sleep=off), QEMU_DIR,
 PENTAX_CACHE (for the build). macOS only (hdiutil).
 
 PASS = the file passes the camera's checks (apply.camera_checks), the updater
@@ -29,6 +32,7 @@ import struct
 import subprocess
 import sys
 import tempfile
+import zipfile
 
 R = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [R, os.path.join(R, "..", "firmware"), os.path.join(R, "..", "patches")]
@@ -97,33 +101,55 @@ def vet(fw, body, boot, launch, display=False, manual=False):
     w = tempfile.mkdtemp(prefix="pentax-fwtest-")
     os.symlink(os.path.join(main_cache, "qemu-build"), os.path.join(w, "qemu-build"))
     os.makedirs(os.path.join(w, sub))
-    print("fwtest: private cache %s; card with %s" % (w, name))
-    card(os.path.join(w, sub, "sd.img"), fw, name)
+    icount = os.environ.get("ICOUNT", "shift=3,sleep=off")
+    scripted = os.path.join(R, "keys", "%s-fw-update.keys" % sub)
+
+    def update(f, keys, show):
+        """Card with update file F, boot BOOT, run KEYS: (console lines, stderr, rc)."""
+        card(os.path.join(w, sub, "sd.img"), f, name)
+        con = os.path.join(w, sub, "console.txt")
+        if os.path.exists(con):
+            os.remove(con)
+        env = dict(os.environ, PENTAX_CACHE=w, ICOUNT=icount, MACHINE_OPTS="keys=" + keys)
+        if not show:
+            env["DISPLAY_OPT"] = "-display none"
+        r = subprocess.run([launch, boot], env=env, stderr=subprocess.PIPE,
+                           text=True, errors="replace")
+        sys.stderr.write(r.stderr)
+        text = open(con, errors="replace").read() if os.path.exists(con) else ""
+        return re.sub(r"\x1b\[[0-9;]*m", "", text).splitlines(), r.stderr, r.returncode
+
+    # Pre-flash: the camera's NAND holds the boot firmware, as after an update
+    # to it: the booted firmware flashes its own update file first (scripted,
+    # headless), so the test's update overwrites a real image.
+    with zipfile.ZipFile(boot) as z:
+        bootfw = z.read(apply.find_update(z))
+    print("fwtest: private cache %s; pre-flashing the NAND with %s (the booted "
+          "firmware's own update)" % (w, os.path.basename(boot)))
+    plines, perr, prc = update(bootfw, scripted, False)
+    pre = nand_stream(os.path.join(w, sub, "nand.img"))
+    if pre != bootfw[0x200:FLASHED] or not any(
+            "user fw update complete!" in ln for ln in plines):
+        fails.append("pre-flash: the booted firmware did not flash its own update "
+                     "file (launcher exit %d)" % prc)
+        return dict(fails=fails, facts=[("body", "PENTAX " + body)],
+                    proves="", log=[ln.strip() for ln in plines[-20:]], workdir=w)
 
     if manual:
         keys = os.path.join(w, "hold-menu.keys")
         open(keys, "w").write("0 m down\nwait 30000 New Mode Id %d\n+1000 m up\n" % mode)
     else:
-        keys = os.path.join(R, "keys", "%s-fw-update.keys" % sub)
-    icount = os.environ.get("ICOUNT", "shift=3,sleep=off")
-    env = dict(os.environ, PENTAX_CACHE=w, ICOUNT=icount, MACHINE_OPTS="keys=" + keys)
-    if not display:
-        env["DISPLAY_OPT"] = "-display none"
-    print("fwtest: running the update (fresh NAND: first-boot setup, then the "
-          "update; under a minute)%s" % ("; drive it in the window" if manual else ""))
-    run = subprocess.run([launch, boot], env=env, stderr=subprocess.PIPE,
-                         text=True, errors="replace")
-    sys.stderr.write(run.stderr)
-
-    con = open(os.path.join(w, sub, "console.txt"), errors="replace").read()
-    lines = re.sub(r"\x1b\[[0-9;]*m", "", con).splitlines()
+        keys = scripted
+    print("fwtest: card with %s; running the update%s"
+          % (name, "; drive it in the window" if manual else ""))
+    lines, stderr, rc = update(fw, keys, display)
     grab = lambda pat: [ln for ln in lines if re.search(pat, ln)]  # noqa: E731
     done = grab(r"user fw update complete!")
     refused = grab(r"problem with the firmware update file|FirmwareData Invalid")
     comerr = grab(r"cpu fwup .*com err")
-    mcu_req = re.findall(r"pentax-mcu: .* firmware update request", run.stderr)
-    mcu = re.findall(r"pentax-mcu: .* flash sha256 ([0-9a-f]{64})", run.stderr)
-    retry = re.findall(r"pentax-mcu: .* retry \(Mtos2\)", run.stderr)
+    mcu_req = re.findall(r"pentax-mcu: .* firmware update request", stderr)
+    mcu = re.findall(r"pentax-mcu: .* flash sha256 ([0-9a-f]{64})", stderr)
+    retry = re.findall(r"pentax-mcu: .* retry \(Mtos2\)", stderr)
     u32 = lambda o: struct.unpack_from("<I", fw, o)[0]  # noqa: E731
     cpu = fw[u32(0x3C):u32(0x3C) + u32(0x40)]           # the sub-MCU image
     if struct.unpack_from("<H", fw, 0x1F4)[0]:
@@ -133,7 +159,7 @@ def vet(fw, body, boot, launch, display=False, manual=False):
     vt = re.search(r"\]\s+(\d+)\s+\[", done[-1]) if done else None
 
     if not done:
-        fails.append('no "user fw update complete!" (launcher exit %d)' % run.returncode)
+        fails.append('no "user fw update complete!" (launcher exit %d)' % rc)
     if refused:
         fails.append("refused by the camera: " + refused[0].strip())
     if not nand_ok:
@@ -169,7 +195,11 @@ def vet(fw, body, boot, launch, display=False, manual=False):
          "FAIL (block sizes / token rules differ from the factory streams)"),
         ("flash", "user fw update complete! at %s s virtual" %
          (int(vt.group(1)) / 1000 if vt else "?") if done else "not completed"),
-        ("nand", "file[0x200:0x1000200] written byte-exact (%d bytes)" % (FLASHED - 0x200)
+        ("nand_before", "the booted firmware's own update file[0x200:0x1000200], "
+         "flashed by its updater (sha256 %s)" % sha(bootfw[0x200:FLASHED])),
+        ("nand", ("file[0x200:0x1000200] written byte-exact over it (%d bytes%s)"
+                  % (FLASHED - 0x200, "; the same bytes as before" if
+                     bootfw[0x200:FLASHED] == fw[0x200:FLASHED] else ""))
          if nand_ok else "FAIL"),
         ("sub_mcu", submcu),
         ("icount", icount),

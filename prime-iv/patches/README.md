@@ -178,8 +178,9 @@ with the update file on the card and the firmware's own update screen:
 To vet a file of your own this way (KP or K-1 II), run `./fwtest.py --update-fw OUT.zip`
 ([PATCHING.md](../../PATCHING.md#2-vet-it-on-the-emulated-camera): options,
 the `.tested.txt` report and the sub-MCU rule). It runs on a fresh card and
-NAND in a private cache, so your emulated camera's state is not touched, and
-takes under a minute. It fails on any sub-MCU `com err`, on any sub-MCU block
+NAND in a private cache, so your emulated camera's state is not touched; the
+NAND is first pre-flashed with the booted firmware by its own updater, and the
+test's update overwrites it. It takes a minute or two. It fails on any sub-MCU `com err`, on any sub-MCU block
 retry the board logged (the camera would show `ERROR`), or when the board's
 sub-MCU flash differs from the file's decoded sub-MCU image, or when the run
 logs no sub-MCU update request (the step was skipped); `user fw update

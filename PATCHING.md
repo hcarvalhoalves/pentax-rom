@@ -41,15 +41,19 @@ factory zip downloaded from Ricoh, never from an earlier output.
 
 `fwtest.py --update-fw FIRMWARE [--boot-fw ZIP] [--display] [--manual] [--keep]`
 takes the file under test, an update zip or a bare update `.bin`, as `--update-fw`. The emulated camera boots the
-firmware in `--boot-fw`, finds FIRMWARE on a fresh card, runs that firmware's own
-user update and flashes its NAND. `--boot-fw` is any firmware zip for the same
+firmware in `--boot-fw` (the one already on the camera's flash), finds
+FIRMWARE on the card, runs that firmware's own user update and flashes its
+NAND. Before that, the NAND is pre-flashed with the `--boot-fw` firmware: the
+camera first runs its own update with that zip's update file (scripted,
+headless; about a minute more), so the test's update overwrites a real image,
+as on a body, and the report's `nand_before` line records it. `--boot-fw` is any firmware zip for the same
 body, patched or not: the default is the factory zip in the repository root
 (recognised by its update file's sha256 in the backend's `FACTORY` list, so a
-patched zip is never taken by default), and a patched base tests that a
+patched zip is never taken by default), and a patched `--boot-fw` tests that a
 patched camera still updates, e.g. back to stock:
 `./fwtest.py --update-fw kp_v131.zip --boot-fw kp_v131_kp_custom_image_k1.zip`. The emulator
-boots the base's image directly, not through the camera's boot loader (see
-below). The report's `boot_fw` line names it and whether it is a
+loads the `--boot-fw` image directly, not through the camera's boot loader from
+the pre-flashed NAND (see below). The report's `boot_fw` line names it and whether it is a
 factory file. Everything runs in
 a private cache under `$TMPDIR`; your emulated camera's settings and card in
 `~/.cache/pentax-rom` are not touched (only the QEMU build is shared). The
@@ -74,7 +78,8 @@ The first block is the same for every generation:
 Then the backend's own fields. PRIME IV: `body`, `update_file` (the name the
 camera wants on the card), the decoded image's size and hash, `camera_checks`,
 `factory_stream_shape`, `flash` (the updater's last line and its virtual time),
-`nand` (the NAND holds exactly what the updater should have written),
+`nand_before` (the `--boot-fw` image the NAND was pre-flashed with), `nand`
+(the NAND holds exactly what the updater should have written over it),
 `sub_mcu`, `icount`, `keys`; then "What this proves" and the updater's key
 console lines.
 
