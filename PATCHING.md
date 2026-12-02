@@ -42,8 +42,9 @@ factory zip downloaded from Ricoh, never from an earlier output.
 `fwtest.py FIRMWARE [--base ZIP] [--display] [--manual] [--keep]` takes an
 update zip or a bare update `.bin`. The emulated camera boots the stock
 firmware in `--base` (default: the factory zip for the same body in the
-repository root, found by its header; the shortest name wins, so a renamed
-patched zip there could be taken: give `--base` then), finds FIRMWARE on a
+repository root, recognised by its update file's sha256 in the backend's
+`FACTORY` list, so a patched zip is never taken; give `--base` to boot another
+stock version or a zip kept elsewhere), finds FIRMWARE on a
 fresh card, runs its own user update and flashes its NAND. Everything runs in
 a private cache under `$TMPDIR`; your emulated camera's settings and card in
 `~/.cache/pentax-rom` are not touched (only the QEMU build is shared). The
@@ -74,13 +75,11 @@ console lines.
 
 **The sub-MCU verdict is decided from the run, not assumed.** A body's
 sub-MCU (PRIME IV: the body controller reflashed over CpuCom during the update)
-is verified only when the emulated board models its update: if the run logged
-the board's sub-MCU update request line, the step must end with the board's
-done line, a sub-MCU flash equal to the file's decoded sub-MCU image, no
+must succeed: the run must log the board's sub-MCU update request and done
+lines, with a sub-MCU flash equal to the file's decoded sub-MCU image, no
 `com err` and no block retry the board logged (the camera ends in `ERROR`
-after a retry although its log says `user fw update complete!`), or the test
-fails; without that request line (an older board) it is
-reported `not verified` and its `com err` lines do not fail the test.
+after a retry although its log says `user fw update complete!`). A run with
+no request line fails too: the step was skipped.
 
 A PASS says the emulated camera accepted the file and wrote it byte for byte.
 It does not say the real boot loader can decode it (not in the firmware, not
@@ -135,8 +134,10 @@ generation and returns data.
     cache, removed by the frontend on PASS). `fw` is the update file's bytes,
     `body` the name `detect.py` gave, `base` the stock zip to boot and `launch`
     the root `launch.sh`. Run everything in a private cache, never the user's.
+  - `FACTORY`: `{sha256 of a factory update file: "BODY VERSION"}`, how the
+    frontend finds the default `--base` (a name starting with the body).
 
 PRIME IV's are [prime-iv/patches/apply.py](prime-iv/patches/apply.py) and
 [prime-iv/emulator/fwupdate_test.py](prime-iv/emulator/fwupdate_test.py); both
-still run directly (`apply.py` with the same arguments as `patch.py`,
+still run directly (`apply.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]`, without `--list`;
 `fwupdate_test.py` as `fwtest.py`).

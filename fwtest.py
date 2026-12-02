@@ -7,8 +7,8 @@ FIRMWARE is an update zip (patch.py's output, or a factory one) or a bare
 update .bin. Recognises its generation and body (detect.py) and hands the run
 to that generation's update-test backend (PRIME IV:
 prime-iv/emulator/fwupdate_test.py), which boots the stock firmware in --base
-(default: the factory zip for that body in the repo root, found by its
-header), puts the file on a fresh card and runs the camera's own update.
+(default: the factory zip for that body in the repo root, recognised by
+its update file's sha256 in the backend's FACTORY list), puts the file on a fresh card and runs the camera's own update.
   --display  show the QEMU window (default: headless)
   --manual   only hold the update key at power-on; drive the update yourself
              and close the window when done
@@ -40,17 +40,16 @@ def git(*a):
     return r.stdout.strip() or "?"
 
 
-def factory_zip(arch, body):
-    """The factory zip for this body in the repo root: of the zips whose
-    update file is the same generation and body, the shortest name."""
-    # ponytail: shortest name, since patch.py appends _<patches>; a renamed
-    # patched zip could win, so the report names the base and --base overrides
-    for z in sorted(glob.glob(os.path.join(ROOT, "*.zip")), key=lambda p: (len(p), p)):
+def factory_zip(be, body):
+    """The factory zip for this body in the repo root: a zip whose update file
+    is one the backend lists as factory (be.FACTORY, sha256 -> name)."""
+    for z in sorted(glob.glob(os.path.join(ROOT, "*.zip"))):
         try:
-            if detect.generation(detect.update_file(z)[1][:0x200]) == (arch, body):
-                return z
+            name = be.FACTORY.get(sha(detect.update_file(z)[1]), "")
         except (SystemExit, OSError):
-            pass
+            continue
+        if name.startswith(body + " "):
+            return z
     sys.exit("no factory zip for the PENTAX %s in %s; give --base" % (body, ROOT))
 
 
@@ -67,7 +66,7 @@ def main():
 
     name, fw, arch, body = detect.identify(a.firmware)
     be = detect.backend(arch, "fwtest", body)
-    base = os.path.abspath(a.base or factory_zip(arch, body))
+    base = os.path.abspath(a.base or factory_zip(be, body))
     if detect.identify(base)[2:] != (arch, body):
         sys.exit("--base %s is not a PENTAX %s firmware" % (base, body))
     print("fwtest: PENTAX %s (%s), %s; booting %s"
@@ -88,7 +87,9 @@ def main():
         ("generation", detect.GENERATIONS[arch]),
         ("update_file_size", len(fw)),
         ("update_file_sha256", sha(fw)),
-        ("boot_firmware", "%s sha256 %s" % (os.path.basename(base), sha(open(base, "rb").read()))),
+        ("boot_firmware", "%s sha256 %s (%s)" % (
+            os.path.basename(base), sha(open(base, "rb").read()),
+            be.FACTORY.get(sha(detect.update_file(base)[1]), "not a known factory file"))),
         ("repo_commit", git("rev-parse", "HEAD") + dirty),
         ("qemu_commit", git("-C", "qemu", "rev-parse", "HEAD") + (
             " (QEMU_DIR %s)" % os.environ["QEMU_DIR"] if os.environ.get("QEMU_DIR") else "")),

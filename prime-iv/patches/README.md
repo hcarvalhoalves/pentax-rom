@@ -181,7 +181,8 @@ the `.tested.txt` report and the sub-MCU rule). It runs on a fresh card and
 NAND in a private cache, so your emulated camera's state is not touched, and
 takes under a minute. It fails on any sub-MCU `com err`, on any sub-MCU block
 retry the board logged (the camera would show `ERROR`), or when the board's
-sub-MCU flash differs from the file's decoded sub-MCU image; `user fw update
+sub-MCU flash differs from the file's decoded sub-MCU image, or when the run
+logs no sub-MCU update request (the step was skipped); `user fw update
 complete!` alone is not taken as success.
 
 Not proved:

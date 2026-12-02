@@ -15,12 +15,12 @@ PENTAX_CACHE (for the build). macOS only (hdiutil).
 PASS = the file passes the camera's checks (apply.camera_checks), the updater
 logs "user fw update complete!" with no refusal, the NAND holds exactly
 file[0x200:0x1000200] (the map in block 0, as nandfw.py walks it), and the
-sub-MCU step is accepted when the board models it: when the run logged the
-board's `pentax-mcu: ... firmware update request`, the board's done line
-must follow with a flash equal to the file's decoded sub-MCU image, no
-"cpu fwup ... com err" and no block retry (B prints "complete!" even when a
-retry made its result ERROR, and logs no retry itself; the board does); without that request line the step is reported "not
-verified" (a board without the model) and its com err lines do not fail.
+sub-MCU step is accepted: the run must log the board's `pentax-mcu: ...
+firmware update request` and its done line, with a flash equal to the file's
+decoded sub-MCU image, no "cpu fwup ... com err" and no block retry (B prints
+"complete!" even when a retry made its result ERROR, and logs no retry
+itself; the board does). A run with no request line fails: the step was
+skipped.
 """
 import hashlib
 import os
@@ -41,6 +41,11 @@ import pcomp  # noqa: E402
 BODIES = {"KP": ("kp", "FWDC232B.BIN", 168),
           "K-1 Mark II": ("k1", "FWDC240B.BIN", 182)}
 FLASHED = apply.FLASHED
+# The factory update files (sha256 of fwdc*.bin) a default --base may boot.
+FACTORY = {
+    "6c3cb0301b4d06b315f39c934d7b0b1dd963e1960861bb3a628008fb69734bb3": "KP 1.31",
+    "f76874f40f236049c0d53c9bd448846ea325313c43f0f75507d7d62fdbcf0809": "K-1 Mark II 2.51",
+}
 
 
 def sha(b):
@@ -134,22 +139,22 @@ def vet(fw, body, base, launch, display=False, manual=False):
     if not nand_ok:
         fails.append("NAND: " + ("nothing flashed" if stream is None else
                                  "does not equal file[0x200:0x1000200]"))
-    if mcu_req:     # the board models the sub-MCU update: it must succeed
-        if comerr:
-            fails.append("sub-MCU: %d com err lines, first: %s" %
-                         (len(comerr), comerr[0].strip()))
-        if retry:
-            fails.append("sub-MCU: %d block retries (the camera ends in ERROR), "
-                         "first: %s" % (len(retry), retry[0]))
-        if mcu != [sha(cpu)]:
-            fails.append("sub-MCU: flash %s, the file's decoded image %s" %
-                         (mcu or "not written", sha(cpu)))
-        submcu = ("accepted, no com err, no retry; the board's sub-MCU flash equals the "
-                  "file's decoded sub-MCU image (sha256 %s)" % sha(cpu))
-    else:
-        submcu = ("not verified: no sub-MCU update request in the run (step "
-                  "not reached, or a board without the model; %d com err lines)"
-                  % len(comerr))
+    if not mcu_req:
+        fails.append("sub-MCU: no update request in the run (step skipped; "
+                     "%d com err lines)" % len(comerr))
+    if comerr:
+        fails.append("sub-MCU: %d com err lines, first: %s" %
+                     (len(comerr), comerr[0].strip()))
+    if retry:
+        fails.append("sub-MCU: %d block retries (the camera ends in ERROR), "
+                     "first: %s" % (len(retry), retry[0]))
+    if mcu_req and mcu != [sha(cpu)]:
+        fails.append("sub-MCU: flash %s, the file's decoded image %s" %
+                     (mcu or "not written", sha(cpu)))
+    submcu = ("FAIL (see the fail: lines)" if any(f.startswith("sub-MCU")
+                                                for f in fails) else
+              "accepted, no com err, no retry; the board's sub-MCU flash equals "
+              "the file's decoded sub-MCU image (sha256 %s)" % sha(cpu))
 
     flat = apply.pdecomp.decompress(fw)[0]
     facts = [
