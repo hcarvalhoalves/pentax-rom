@@ -12,11 +12,15 @@
 #define WINMAX   0x1FFF     /* 13-bit offset window (8191) */
 #define MINMATCH 3
 #define MAXMATCH 0x800      /* cap a match -> bounds token and block size */
-#define MAXBLOCK 0x7C00     /* cut a block near here (payload must stay < 0x8000) */
+#define FIRSTOUT 0x8000     /* the vendor's blocks: the first decodes to */
+#define BLOCKOUT 0x6000     /* 0x8000 bytes, every later one to 0x6000 */
 #define CHAIN    128        /* hash-chain walk depth */
 #define HSIZE    (1 << 24)  /* exact 3-byte key */
 
-/* Returns the stream length, or -1 if out_cap is too small, -2 on OOM. */
+/*
+ * Returns the stream length, or -1 if out_cap is too small, -2 on OOM, -3 if
+ * a block's payload would not fit its u16 length (< 0x8000).
+ */
 int pentax_compress(const uint8_t *mv, int n, uint8_t *out, int out_cap)
 {
     int *head = (int *)malloc((size_t)HSIZE * sizeof(int));
@@ -24,7 +28,7 @@ int pentax_compress(const uint8_t *mv, int n, uint8_t *out, int out_cap)
     if (!head || !prev) { free(head); free(prev); return -2; }
     for (int i = 0; i < HSIZE; i++) head[i] = -1;
 
-    uint8_t block[0x8200];
+    uint8_t block[0x9200];
     int blen = 0;
     uint16_t flags = 0;
     int fcount = 0;
@@ -44,12 +48,13 @@ int pentax_compress(const uint8_t *mv, int n, uint8_t *out, int out_cap)
     #define END_BLOCK() do { \
         FLUSH_GROUP(); \
         block[blen++] = 0; block[blen++] = 0; \
+        if (blen >= 0x8000) { rc = -3; goto done; } \
         if (outp + 2 + blen > out_cap) { rc = -1; goto done; } \
         out[outp++] = blen >> 8; out[outp++] = blen & 0xFF; \
         memcpy(out + outp, block, blen); outp += blen; blen = 0; \
     } while (0)
 
-    int pos = 0;
+    int pos = 0, lim = FIRSTOUT;
     while (pos < n) {
         int best_len = 0, best_off = 0;
         if (pos + MINMATCH <= n) {
@@ -57,6 +62,7 @@ int pentax_compress(const uint8_t *mv, int n, uint8_t *out, int out_cap)
             int cand = head[key];
             int lo = pos - WINMAX; if (lo < 0) lo = 0;
             int hi = pos + MAXMATCH; if (hi > n) hi = n;
+            if (hi > lim) hi = lim;                 /* no match across a cut */
             int depth = 0;
             while (cand >= lo && depth < CHAIN) {
                 int a = cand, b = pos;
@@ -101,12 +107,14 @@ int pentax_compress(const uint8_t *mv, int n, uint8_t *out, int out_cap)
             }
             pos++;
         }
-        if (fcount == 16) {
+        if (pos == lim) {                           /* block cut */
+            END_BLOCK();
+            lim += BLOCKOUT;
+        } else if (fcount == 16) {
             FLUSH_GROUP();
-            if (blen >= MAXBLOCK) END_BLOCK();
         }
     }
-    END_BLOCK();
+    if (fcount || blen) END_BLOCK();
     if (outp + 2 > out_cap) { rc = -1; goto done; }
     out[outp++] = 0; out[outp++] = 0;   /* end-of-stream marker */
     rc = outp;

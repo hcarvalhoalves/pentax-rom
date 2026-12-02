@@ -1,0 +1,14 @@
+# KP: the firmware's own update, with C:\FWDC232B.BIN on the card's root
+# (EMULATION.md, "Firmware update (KP)"): MENU held at power-on opens the
+# update screen (mode 168), Up selects Start, OK flashes. The run ends on the
+# updater's last line; the console says whether the file was accepted.
+#   MACHINE_OPTS=keys=prime-iv/emulator/keys/kp-fw-update.keys ICOUNT=shift=3,sleep=off \
+#     DISPLAY_OPT="-display none" ./launch.sh kp_v131.zip
+# QEMU exits 0 when the updater is done, 3 if the file was refused (no line).
+0 m down
+wait 30000 New Mode Id 168
++1000 m up
++3000 up
++5000 ret
+wait 120000 user fw update complete!
++3000 quit

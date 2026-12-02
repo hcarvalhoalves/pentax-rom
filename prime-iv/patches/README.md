@@ -16,7 +16,8 @@ the patch to the flat image, recompresses the whole image with the vendor's
 LZ77 format (`firmware/pcomp.py`), reassembles the update file with the second
 image / resource package / size unchanged, **verifies** it decompresses back to
 exactly the patched image, restores the whole-file checksum (the integrity check
-the camera runs when flashing), and repackages the zip. Test the result with the
+the camera runs when flashing), runs the camera's own update checks on the result,
+and repackages the zip. Test the result with the
 emulator:
 
 ```sh
@@ -71,6 +72,10 @@ for. Optional, for patches that add code or data:
   relocation: firmware targets are cave-relative `.set`s, a `bl` is an
   encoded word) and `armasm.py --check PATCH` reassembles and compares.
 
+- **`noop_repack`** (any PRIME IV body) — no edit: the factory image
+  recompressed, reassembled and checksummed as a patch would be. The first
+  file to flash on a body: it tests only the packaging (see
+  [Flashing a real body](#flashing-a-real-body)).
 - **`serial_shell`** (K-1 II) / **`serial_shell_kp`** (KP) — **debug patch.** Let
   the debug command shell take input on the serial console. One instruction in
   DebugService's "serial input" flag getter (`cmp r1,#1` -> `cmp r1,r1`) is
@@ -112,12 +117,102 @@ python3 prime-iv/firmware/fwdiff.py k1II_v251.zip k1II_v251_seasonal_custom_imag
 A no-op round-trip shows 0 changed regions here, so `fwdiff` confirms a patched
 build contains only its intended edits.
 
+## Flashing a real body
+
+This is the KP 1.31; the K-1 II 2.51's updater is the same code (its twin addresses are in
+[ARCHITECTURE.md](../firmware/ARCHITECTURE.md#the-user-update-traced-on-the-kp-131-and-its-k-1-ii-twin)).
+Nothing here has been flashed to a real camera yet. Read the whole section first.
+
+### What the camera checks, and what apply.py verifies
+
+The camera's updater (traced, and run on the emulated KP) checks only: the file
+size, the header's type (2) and compressed flag, the body's project number and
+two marks (header +0x18, +0x1F8 and the file's end - 0x10), the sub-MCU image
+(its project number, marks and big-endian sum), and the whole-file 32-bit sum
+(0). There is no signature, hash or encryption, and no version compare: the same
+version and a downgrade are both accepted. `apply.py` keeps the header, the
+sub-MCU image, image A, the package and the trailer of the factory file, restores
+the sum, and its VERIFY step now runs the same checks on the output
+(`camera_checks`), plus: the stream ends inside the 16 MiB the updater flashes,
+and its blocks are cut like the factory stream's (the first decodes to 0x8000
+bytes, every later one to 0x6000), because the boot loader that decodes the
+stream from NAND is not in the image and may depend on that shape.
+
+### What the emulator proved (F) and what it did not
+
+Proved on the emulated KP 1.31 ([EMULATION.md](../emulator/EMULATION.md#firmware-update-kp)),
+with the update file on the card and the firmware's own update screen:
+- the stock file, `noop_repack`, `kp_custom_image_k1` and the set
+  `serial_shell_kp kp_custom_image_k1` all pass the load and the validity
+  check, and the camera flashes them: the image read back from the NAND
+  decodes to exactly `apply.py`'s flat image (and the patched zip boots and
+  takes a still in the emulator);
+- a file with one flipped byte (sum not restored) is refused before anything
+  is written (`FirmwareData Invalid!`).
+
+Not proved:
+- **The boot loader.** The code that reads block 0's map and decodes the
+  stream at power-on (boot ROM / IPL) is not in the update file and is not
+  emulated: the emulator loads the decoded image directly. Our stream is valid
+  for `pdecomp.py`, and its blocks have the factory's shape, but no real KP has
+  decoded a `pcomp` stream yet. This is what the no-op repack tests.
+- **The sub-MCU reflash.** The updater also rewrites the body sub-MCU with the
+  image in the file (unchanged by every patch here); the emulator does not model
+  that protocol, so its update ends with `ERROR` after flashing the DSP image.
+  On a body the step should behave as with a stock file.
+- The KP-only header words +0xA0..+0xB0 (the stream's length and byte sum):
+  `apply.py` keeps the factory values, so they no longer match a new stream. The
+  updater does not read them (traced); their reader, if any, was not found.
+
+### Procedure
+
+1. Power: the AC adapter, or a full battery (the updater accepts one power
+   source outright and otherwise wants the battery level item at 5, inferred
+   "full"; else "Battery NG"). Keep it powered until the camera says it is
+   done: a power cut during the NAND writes most likely leaves no bootable
+   image (inferred: the blocks are erased and rewritten in place).
+2. A card formatted in the camera, with the update file at its root named
+   exactly `FWDC232B.BIN` (K-1 II: `FWDC240B.BIN`), taken from the zip `apply.py`
+   wrote.
+3. Camera off, card in, hold **MENU** and switch on. The screen shows
+   `Ver:1.31 → 1.31` (running → file) with Start / Cancel; select Start, OK.
+4. Wait for the end message, then switch off and on.
+5. Check: the Setup menu's firmware version, a still, playback; then what the
+   patch changes.
+
+Staged order, each step only after the one before worked on the body:
+1. **Stock reflash**: the factory `fwdc232b.bin` (proves the procedure).
+2. **No-op repack**: `apply.py kp_v131.zip noop_repack` (proves our packaging
+   and the boot loader's acceptance of a `pcomp` stream, with stock code).
+3. **Small patch**: e.g. `serial_shell_kp` (one word).
+4. **Full patch**: `kp_custom_image_k1`, or the set.
+
+**Before going back to stock (downgrade) after `kp_custom_image_k1`:** select a
+stock Custom Image look for both stills and movies first. The stock firmware
+asserts if a new look (SATOBI, HARUBENI, KATEN, KYUSHU, FUYUNO, Gold) is saved as
+selected.
+
+### Recovery, by evidence
+
+- **Reflash the stock file** with the same MENU procedure: works as long as
+  the firmware boots far enough to reach the update screen (the update code is
+  in the flashed image itself). Evidence: traced and emulated.
+- **SD Writer** (factory): `main` jumps to a writer at image +0 instead of
+  starting the cores when the shutter's full press, AF/AE-L and (for board
+  versions 2 and up) the card door all read low at power-on, and blinks the
+  card LED twice (traced; pin names from sinu0/pentax-kp-fw, facts only). It is
+  part of the flashed image too, so a patch that breaks `main` or the boot loader
+  breaks it as well, and it reads factory files (`SDRAM.PAR`, `NAND.PAR`,
+  `DATA.BIN`) whose contents we do not have. Evidence: traced, never run;
+  not a usable recovery today.
+- **Service centre**: a body that no longer reaches either needs a factory
+  reflash.
+
 ## Notes
 
 - Offsets are into the **decompressed** flat image (`firmware/pdecomp.py`
   output, loaded at VA `0x40000000`, so file offset = VA − `0x40000000`).
-- The compressor (`firmware/pcomp.py`) is a plain greedy matcher — a few seconds
-  per changed block, fine for localized patches.
-- These target the decompressed image the emulator loads. Flashing a real body
-  would also need the vendor's signature/verification satisfied, which is out of
-  scope here.
+- The compressor (`firmware/pcomp.py`) is a plain greedy matcher (native, a few
+  seconds a whole image); it cuts blocks where the factory stream does.
+- The update file has no signature or encryption; see
+  [Flashing a real body](#flashing-a-real-body) for the checks the camera makes.

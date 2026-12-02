@@ -20,14 +20,17 @@ package again:
      defines build(factory), which returns (BLOBS, RESOURCES) computed from the
      factory's update file and image (.fw, .flat). RESOURCES = {package file
      name: new bytes}.
-  4. recompress the whole flat image (pcomp)
+  4. recompress the whole flat image (pcomp), in blocks cut like the
+     factory stream's (0x8000 decoded bytes, then 0x6000 each; VERIFY'd)
   5. reassemble the update file: original 0x200 header, the new stream, zero
      padding, then the trailing sections (a 2nd image + the resource package,
      which are stored uncompressed after the stream) copied unchanged, except
      the package files a patch replaces (RESOURCES; respkg.rebuild moves the
      later files up, within the padding before the trailer)
   6. restore the whole-file 32-bit LE checksum to 0 (one padding word)
-  7. VERIFY the final update file decompresses back to exactly the patched
+  7. VERIFY the camera's own update checks pass (camera_checks: size, type,
+     project marks, whole-file sum, the sub-MCU image, the 16 MiB flashed);
+     VERIFY the final update file decompresses back to exactly the patched
      flat image, and fwdiff it against factory: every changed byte must lie
      inside a declared EDIT or BLOB of one of the patches (prints the
      effective change)
@@ -77,6 +80,43 @@ def checksum(buf):
     for i in range(0, len(buf), 4):
         s = (s + struct.unpack_from("<I", buf, i)[0]) & 0xFFFFFFFF
     return s
+
+
+FLASHED = 0x200 + 128 * 0x20000   # the updater writes file[0x200:FLASHED] to NAND
+
+
+def camera_checks(f):
+    """The checks the camera's own updater makes on the file before it
+    flashes (KP 1.31 LoadFirmwareForUser 0x405F8158 and the validity check
+    0x405F6AE4 called by UpdateFirmwareForUser 0x405F840C; the K-1 II's
+    FUN_40517228 / FUN_40515C1C; prime-iv/firmware/ARCHITECTURE.md,
+    "The user update"). Returns what fails."""
+    u16 = lambda o: struct.unpack_from("<H", f, o)[0]   # noqa: E731
+    u32 = lambda o: struct.unpack_from("<I", f, o)[0]   # noqa: E731
+    proj, bad = u32(0x18), []
+    marks = struct.pack("<II", proj * 0x10001, 0xA55A5AA5)
+    if len(f) != u32(0x20):
+        bad.append("size 0x%x, the camera wants 0x%x" % (len(f), u32(0x20)))
+    if u16(0x24) != 2:
+        bad.append("firmware type %d, the user update wants 2" % u16(0x24))
+    if not u16(0x1F6):
+        bad.append("not marked compressed (+0x1F6)")
+    if f[0x1F8:0x200] != marks or f[len(f) - 0x10:len(f) - 8] != marks:
+        bad.append("project marks at 0x1F8 / end-0x10")
+    if f[-4:] != b"\xff" * 4 and checksum(f):
+        bad.append("whole-file sum 0x%08x" % checksum(f))
+    cpu = f[u32(0x3C):u32(0x3C) + u32(0x40)]            # sub-MCU image
+    if u16(0x1F4):
+        cpu = bytes(pdecomp.decompress(cpu, start=0)[0])
+    if (len(cpu) != 0x20000 or cpu[0x80:0x84] != f[0x18:0x1C]
+            or any(cpu[o:o + 8] != marks for o in (0x70, 0x10000, 0x1FFC0))):
+        bad.append("sub-MCU image: size, project or marks")
+    elif cpu[0x7C:0x80] != b"\xff" * 4 and sum(
+            struct.unpack(">%dI" % (len(cpu) // 4), cpu)) & 0xFFFFFFFF:
+        bad.append("sub-MCU image: big-endian sum not 0")
+    if pdecomp.decompress(f)[3] > FLASHED:
+        bad.append("stream ends past the 16 MiB the updater flashes")
+    return bad
 
 
 class Firmware:
@@ -176,6 +216,8 @@ def main():
 
     tail = trailing_offset(fw, stream_end)
     stream = pcomp.compress(bytes(flat))
+    if not pcomp.vendor_shape(stream):      # the boot loader's decoder is unseen
+        sys.exit("VERIFY failed: stream blocks not cut like the factory's")
     pad = tail - HDR - len(stream)
     if pad < 0:
         sys.exit("recompressed stream (0x%x) overruns the trailing sections at "
@@ -191,6 +233,9 @@ def main():
     assert corr + 4 <= tail and not any(out[corr:corr + 4]), "no free pad word"
     struct.pack_into("<I", out, corr, (-checksum(out)) & 0xFFFFFFFF)
     assert checksum(out) == 0, "checksum fixup failed"
+    bad = camera_checks(bytes(out))
+    if bad:
+        sys.exit("VERIFY failed: the camera's update checks: " + "; ".join(bad))
 
     # VERIFY the final update file: it must decompress to exactly the patched
     # image, and (fwdiff) differ from factory only inside the declared EDITS.

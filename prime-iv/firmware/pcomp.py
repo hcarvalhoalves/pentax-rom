@@ -12,6 +12,14 @@ length = (s0 & 7) + 3, or, when that is 10, keep adding extension bytes until on
 is != 0xFF; offset = ((s0 & 0xF8) << 5) | s1 (a 13-bit, max 8191-byte window over
 the decompressed output so far, which may cross block boundaries).
 
+Blocks are cut where the vendor's are: by decoded size, 0x8000 bytes for the
+first and 0x6000 for each later one (every factory stream, K-1 II 2.51 and KP
+1.31, has this shape; its stored 0xE000 blocks hold 0x6000 bytes too), and no
+back-reference runs across a cut. The camera's boot loader that decodes this
+stream from NAND is not in the image, so the stream copies the vendor's block
+structure rather than relying on any decoder freedom. A back-reference may
+still reach into earlier blocks, as the vendor's do.
+
 Greedy hash-chain matcher. The hot loop is in pcomp.c, compiled on demand with
 cc (a whole 32 MB image in a few seconds); if cc is unavailable it falls back to
 the pure-Python _compress_py (identical output, minutes). ponytail: greedy, no
@@ -29,7 +37,8 @@ from array import array
 WINMAX = 0x1FFF          # 13-bit offset window (8191)
 MINMATCH = 3
 MAXMATCH = 0x800         # cap a match (bounds token size -> block size)
-MAXBLOCK = 0x7C00        # cut a block near here (payload must stay < 0x8000)
+FIRSTOUT = 0x8000        # the vendor's blocks: the first decodes to 0x8000
+BLOCKOUT = 0x6000        # bytes, every later one to 0x6000 (see compress())
 CHAIN = 128              # hash-chain walk depth
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
@@ -128,6 +137,8 @@ def _compress_py(data):
     def end_block():
         flush_group()
         block.extend(b"\x00\x00")               # block terminator
+        if len(block) >= 0x8000:
+            raise ValueError("block payload 0x%x does not fit" % len(block))
         out.append(len(block) >> 8)
         out.append(len(block) & 0xFF)
         out.extend(block)
@@ -139,7 +150,7 @@ def _compress_py(data):
             prev[i] = head.get(k, -1)
             head[k] = i
 
-    pos = 0
+    pos, lim = 0, FIRSTOUT
     while pos < n:
         best_len = 0
         best_off = 0
@@ -149,9 +160,7 @@ def _compress_py(data):
             lo = pos - WINMAX
             if lo < 0:
                 lo = 0
-            hi = pos + MAXMATCH
-            if hi > n:
-                hi = n
+            hi = min(pos + MAXMATCH, n, lim)      # no match across a cut
             depth = 0
             while cand >= lo and depth < CHAIN:
                 a = cand
@@ -177,13 +186,41 @@ def _compress_py(data):
             flags.append(0)
             insert(pos)
             pos += 1
-        if len(flags) == 16:
+        if pos == lim:                            # block cut
+            end_block()
+            lim += BLOCKOUT
+        elif len(flags) == 16:
             flush_group()
-            if len(block) >= MAXBLOCK:
-                end_block()
-    end_block()
+    if flags or block:
+        end_block()
     out.extend(b"\x00\x00")                      # end-of-stream marker
     return bytes(out)
+
+
+def block_outputs(stream):
+    """Decoded size of each block of a stream body (pdecomp format)."""
+    import pdecomp
+    p, out, sizes = 0, bytearray(), []
+    while True:
+        n = stream[p] << 8 | stream[p + 1]
+        p += 2
+        if n == 0:
+            return sizes
+        a = len(out)
+        if n == 0xE000:
+            out += stream[p:p + 0x6000]
+            p += 0x6000
+        else:
+            pdecomp.decompress_block(out, stream, p, n)
+            p += n
+        sizes.append(len(out) - a)
+
+
+def vendor_shape(stream):
+    """True if every block but the last decodes to 0x8000 (the first) or
+    0x6000 bytes, as in the factory streams."""
+    s = block_outputs(stream)
+    return all(n == (FIRSTOUT if i == 0 else BLOCKOUT) for i, n in enumerate(s[:-1]))
 
 
 if __name__ == "__main__":
@@ -198,6 +235,7 @@ if __name__ == "__main__":
     dt = time.time() - t
     out, *_ = pdecomp.decompress(bytes(0x200) + stream, start=0x200)
     assert bytes(out) == data, "round-trip mismatch"
+    assert vendor_shape(stream), "blocks not cut like the vendor's"
     # cross-check the two backends agree
     assert compress(data) == _compress_py(data), "native != python"
     print("ok (%s): 0x%x bytes -> 0x%x stream (%.2fx) in %.2fs" %
