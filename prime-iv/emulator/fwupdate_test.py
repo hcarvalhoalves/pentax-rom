@@ -2,10 +2,10 @@
 """PRIME IV backend of fwtest.py: vet an update file by letting the emulated
 camera (K-1 Mark II or KP) flash it. Run it through the frontend:
 
-    ./fwtest.py FIRMWARE [--base ZIP] [--display] [--manual] [--keep]
+    ./fwtest.py --update-fw FIRMWARE [--boot-fw ZIP] [--display] [--manual] [--keep]
 
-(this file run directly does the same). The camera boots the stock firmware
-in the base zip, finds the file at the root of a fresh card (KP
+(this file run directly does the same). The camera boots the firmware in
+the --boot-fw zip (stock or patched), finds the file at the root of a fresh card (KP
 FWDC232B.BIN, K-1 II FWDC240B.BIN), runs its own user update (MENU held at
 power-on, Start, OK; keys/<body>-fw-update.keys) and flashes the NAND.
 Everything runs in a private cache (a fresh NAND and card); only the QEMU
@@ -41,7 +41,7 @@ import pcomp  # noqa: E402
 BODIES = {"KP": ("kp", "FWDC232B.BIN", 168),
           "K-1 Mark II": ("k1", "FWDC240B.BIN", 182)}
 FLASHED = apply.FLASHED
-# The factory update files (sha256 of fwdc*.bin) a default --base may boot.
+# The factory update files (sha256 of fwdc*.bin) a default --boot-fw may boot.
 FACTORY = {
     "6c3cb0301b4d06b315f39c934d7b0b1dd963e1960861bb3a628008fb69734bb3": "KP 1.31",
     "f76874f40f236049c0d53c9bd448846ea325313c43f0f75507d7d62fdbcf0809": "K-1 Mark II 2.51",
@@ -80,9 +80,9 @@ def card(img, fw, name):
         subprocess.run(["hdiutil", "detach", "-quiet", dev])
 
 
-def vet(fw, body, base, launch, display=False, manual=False):
+def vet(fw, body, boot, launch, display=False, manual=False):
     """Backend interface: flash FW (update file bytes) on the emulated BODY
-    booted from the BASE zip, through LAUNCH (the root launch.sh). Returns a
+    booted from the BOOT zip (--boot-fw), through LAUNCH (the root launch.sh). Returns a
     dict: fails (list, empty = PASS), facts [(key, value)] for the report,
     proves (text), log (console lines), workdir (the private cache)."""
     if body not in BODIES:
@@ -111,7 +111,7 @@ def vet(fw, body, base, launch, display=False, manual=False):
         env["DISPLAY_OPT"] = "-display none"
     print("fwtest: running the update (fresh NAND: first-boot setup, then the "
           "update; under a minute)%s" % ("; drive it in the window" if manual else ""))
-    run = subprocess.run([launch, base], env=env, stderr=subprocess.PIPE,
+    run = subprocess.run([launch, boot], env=env, stderr=subprocess.PIPE,
                          text=True, errors="replace")
     sys.stderr.write(run.stderr)
 

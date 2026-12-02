@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
 """Vet a PENTAX firmware update file by letting the emulated camera flash it.
 
-    fwtest.py FIRMWARE [--base ZIP] [--display] [--manual] [--keep]
+    fwtest.py --update-fw FIRMWARE [--boot-fw ZIP] [--display] [--manual] [--keep]
 
-FIRMWARE is an update zip (patch.py's output, or a factory one) or a bare
+--update-fw FIRMWARE, the file under test, is an update zip (patch.py's output, or a factory one) or a bare
 update .bin. Recognises its generation and body (detect.py) and hands the run
 to that generation's update-test backend (PRIME IV:
-prime-iv/emulator/fwupdate_test.py), which boots the stock firmware in --base
-(default: the factory zip for that body in the repo root, recognised by
-its update file's sha256 in the backend's FACTORY list), puts the file on a fresh card and runs the camera's own update.
+prime-iv/emulator/fwupdate_test.py), which boots the firmware in --boot-fw (any
+firmware zip for that body, patched or not; default: the factory zip for that
+body in the repo root, recognised by its update file's sha256 in the
+backend's FACTORY list), puts the file on a fresh card and runs that
+firmware's own update.
   --display  show the QEMU window (default: headless)
   --manual   only hold the update key at power-on; drive the update yourself
              and close the window when done
@@ -50,13 +52,15 @@ def factory_zip(be, body):
             continue
         if name.startswith(body + " "):
             return z
-    sys.exit("no factory zip for the PENTAX %s in %s; give --base" % (body, ROOT))
+    sys.exit("no factory zip for the PENTAX %s in %s; give --boot-fw" % (body, ROOT))
 
 
 def main():
     ap = argparse.ArgumentParser(usage=__doc__.split("\n\n")[1].strip())
-    ap.add_argument("firmware")
-    ap.add_argument("--base")
+    ap.add_argument("--update-fw", required=True, metavar="FIRMWARE",
+                    help="the update file to flash (zip or bare .bin)")
+    ap.add_argument("--boot-fw", metavar="ZIP",
+                    help="the firmware the camera boots (default: the factory zip)")
     ap.add_argument("--display", action="store_true")
     ap.add_argument("--manual", action="store_true")
     ap.add_argument("--keep", action="store_true")
@@ -64,16 +68,16 @@ def main():
     a.display |= a.manual
     sys.stdout.reconfigure(line_buffering=True)   # in order with launch.sh's lines
 
-    name, fw, arch, body = detect.identify(a.firmware)
+    name, fw, arch, body = detect.identify(a.update_fw)
     be = detect.backend(arch, "fwtest", body)
-    base = os.path.abspath(a.base or factory_zip(be, body))
-    if detect.identify(base)[2:] != (arch, body):
-        sys.exit("--base %s is not a PENTAX %s firmware" % (base, body))
+    boot = os.path.abspath(a.boot_fw or factory_zip(be, body))
+    if detect.identify(boot)[2:] != (arch, body):
+        sys.exit("--boot-fw %s is not a PENTAX %s firmware" % (boot, body))
     print("fwtest: PENTAX %s (%s), %s; booting %s"
-          % (body, detect.GENERATIONS[arch], name, os.path.basename(base)))
+          % (body, detect.GENERATIONS[arch], name, os.path.basename(boot)))
 
     t0 = time.time()
-    r = be.vet(fw, body, base, os.path.join(ROOT, "launch.sh"), a.display, a.manual)
+    r = be.vet(fw, body, boot, os.path.join(ROOT, "launch.sh"), a.display, a.manual)
     wall = time.time() - t0
     fails = r["fails"]
 
@@ -82,21 +86,21 @@ def main():
     head = [
         ("result", "FAIL" if fails else "PASS"),
         ("tested_at", now),
-        ("firmware", os.path.basename(a.firmware)),
-        ("firmware_sha256", sha(open(a.firmware, "rb").read())),
+        ("update_fw", os.path.basename(a.update_fw)),
+        ("update_fw_sha256", sha(open(a.update_fw, "rb").read())),
         ("generation", detect.GENERATIONS[arch]),
         ("update_file_size", len(fw)),
         ("update_file_sha256", sha(fw)),
-        ("boot_firmware", "%s sha256 %s (%s)" % (
-            os.path.basename(base), sha(open(base, "rb").read()),
-            be.FACTORY.get(sha(detect.update_file(base)[1]), "not a known factory file"))),
+        ("boot_fw", "%s sha256 %s (%s)" % (
+            os.path.basename(boot), sha(open(boot, "rb").read()),
+            be.FACTORY.get(sha(detect.update_file(boot)[1]), "not a factory file"))),
         ("repo_commit", git("rev-parse", "HEAD") + dirty),
         ("qemu_commit", git("-C", "qemu", "rev-parse", "HEAD") + (
             " (QEMU_DIR %s)" % os.environ["QEMU_DIR"] if os.environ.get("QEMU_DIR") else "")),
         ("mode", ("manual" if a.manual else "scripted") + (", display" if a.display else ", headless")),
         ("wall_seconds", "%.0f" % wall),
     ]
-    rep = a.firmware + ".tested.txt"
+    rep = a.update_fw + ".tested.txt"
     with open(rep, "w") as f:
         f.write("# PENTAX firmware update test (fwtest.py)\n")
         f.writelines("%s: %s\n" % kv for kv in head + r["facts"])

@@ -175,7 +175,7 @@ with the update file on the card and the firmware's own update screen:
   checksum would not catch it: it compares the sub-MCU's sum with the DSP's
   own copy, so it only guards the transfer.
 
-To vet a file of your own this way (KP or K-1 II), run `./fwtest.py OUT.zip`
+To vet a file of your own this way (KP or K-1 II), run `./fwtest.py --update-fw OUT.zip`
 ([PATCHING.md](../../PATCHING.md#2-vet-it-on-the-emulated-camera): options,
 the `.tested.txt` report and the sub-MCU rule). It runs on a fresh card and
 NAND in a private cache, so your emulated camera's state is not touched, and

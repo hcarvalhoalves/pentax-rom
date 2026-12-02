@@ -34,18 +34,23 @@ factory zip downloaded from Ricoh, never from an earlier output.
 ## 2. Vet it on the emulated camera
 
 ```sh
-./fwtest.py kp_custom.zip            # headless, about a minute
-./fwtest.py kp_custom.zip --display  # watch the camera's update screens
-./fwtest.py kp_custom.zip --manual   # drive the update screen yourself
+./fwtest.py --update-fw kp_custom.zip            # headless, about a minute
+./fwtest.py --update-fw kp_custom.zip --display  # watch the camera's update screens
+./fwtest.py --update-fw kp_custom.zip --manual   # drive the update screen yourself
 ```
 
-`fwtest.py FIRMWARE [--base ZIP] [--display] [--manual] [--keep]` takes an
-update zip or a bare update `.bin`. The emulated camera boots the stock
-firmware in `--base` (default: the factory zip for the same body in the
-repository root, recognised by its update file's sha256 in the backend's
-`FACTORY` list, so a patched zip is never taken; give `--base` to boot another
-stock version or a zip kept elsewhere), finds FIRMWARE on a
-fresh card, runs its own user update and flashes its NAND. Everything runs in
+`fwtest.py --update-fw FIRMWARE [--boot-fw ZIP] [--display] [--manual] [--keep]`
+takes the file under test, an update zip or a bare update `.bin`, as `--update-fw`. The emulated camera boots the
+firmware in `--boot-fw`, finds FIRMWARE on a fresh card, runs that firmware's own
+user update and flashes its NAND. `--boot-fw` is any firmware zip for the same
+body, patched or not: the default is the factory zip in the repository root
+(recognised by its update file's sha256 in the backend's `FACTORY` list, so a
+patched zip is never taken by default), and a patched base tests that a
+patched camera still updates, e.g. back to stock:
+`./fwtest.py --update-fw kp_v131.zip --boot-fw kp_v131_kp_custom_image_k1.zip`. The emulator
+boots the base's image directly, not through the camera's boot loader (see
+below). The report's `boot_fw` line names it and whether it is a
+factory file. Everything runs in
 a private cache under `$TMPDIR`; your emulated camera's settings and card in
 `~/.cache/pentax-rom` are not touched (only the QEMU build is shared). The
 cache is removed on PASS unless `--keep`, and kept on a FAIL for its
@@ -60,9 +65,9 @@ The first block is the same for every generation:
 |---|---|
 | `result` | PASS or FAIL; a FAIL adds one `fail:` line per reason |
 | `tested_at` | UTC time of the run |
-| `firmware`, `firmware_sha256` | the file you gave, and its hash: check it is the file you will flash |
+| `update_fw`, `update_fw_sha256` | the file you gave, and its hash: check it is the file you will flash |
 | `generation`, `update_file_size`, `update_file_sha256` | the update file inside it |
-| `boot_firmware` | the stock zip the camera ran, and its hash |
+| `boot_fw` | the firmware zip the camera ran, its hash, and which factory file it is (or "not a factory file") |
 | `repo_commit`, `qemu_commit` | the tools and the emulator (`(dirty)`: uncommitted changes; `QEMU_DIR` if a separate build ran) |
 | `mode`, `wall_seconds` | scripted or manual, headless or display; how long it took |
 
@@ -106,7 +111,7 @@ step only after the one before worked on the body:
 4. **The full patch or set.**
 
 Each file: `fwtest.py` PASS first, and flash exactly the file whose
-`firmware_sha256` the report shows. Keep the camera powered (adapter or a full
+`update_fw_sha256` the report shows. Keep the camera powered (adapter or a full
 battery) until it says it is done: a power cut while it writes the flash most
 likely leaves nothing bootable. Before going back to stock, undo any setting
 only the patch knows (PRIME IV `kp_custom_image_k1`: select a stock Custom
@@ -128,14 +133,14 @@ generation and returns data.
     (default name its own), printing what changed; exit with a message and
     write nothing on any refusal.
 - `<arch>/emulator/fwupdate_test.py` (update-test backend):
-  - `vet(fw, body, base, launch, display=False, manual=False) -> dict` with
+  - `vet(fw, body, boot, launch, display=False, manual=False) -> dict` with
     `fails` (list of reasons, empty = PASS), `facts` (`[(key, value)]` for the
     report), `proves` (text), `log` (console lines) and `workdir` (the private
     cache, removed by the frontend on PASS). `fw` is the update file's bytes,
-    `body` the name `detect.py` gave, `base` the stock zip to boot and `launch`
+    `body` the name `detect.py` gave, `boot` the firmware zip to boot (`--boot-fw`) and `launch`
     the root `launch.sh`. Run everything in a private cache, never the user's.
   - `FACTORY`: `{sha256 of a factory update file: "BODY VERSION"}`, how the
-    frontend finds the default `--base` (a name starting with the body).
+    frontend finds the default `--boot-fw` (a name starting with the body).
 
 PRIME IV's are [prime-iv/patches/apply.py](prime-iv/patches/apply.py) and
 [prime-iv/emulator/fwupdate_test.py](prime-iv/emulator/fwupdate_test.py); both
