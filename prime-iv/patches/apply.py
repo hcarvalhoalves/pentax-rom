@@ -1,15 +1,20 @@
 #!/usr/bin/env python3
-"""Apply a firmware patch to a factory PENTAX firmware .zip (PRIME IV).
+"""Apply firmware patches to a factory PENTAX firmware .zip (PRIME IV).
 
-    apply.py FACTORY.zip PATCH [-o OUT.zip]
+    apply.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]
 
-PATCH is a module name in this directory (e.g. seasonal_custom_image). The
+Each PATCH is a module name in this directory (e.g. seasonal_custom_image).
+Several make a patch set, applied in the order given: each patch's original
+bytes are checked against the image as the earlier ones left it, and its
+build() sees that image and their resource files. Patches of a set must not
+overlap: two that change the same image byte (EDITS, BLOBS, cave data) or the
+same resource-package file are refused before anything is written. The
 pipeline is the obvious one -- uncompress the zip, patch the flat image, and
 package again:
 
   1. read the update file (fwdc*.bin) from the zip
   2. decompress its LZ77 stream to the flat image (pdecomp)
-  3. apply the patch's EDITS (u32 words) and BLOBS (byte runs) to the flat
+  3. apply each patch's EDITS (u32 words) and BLOBS (byte runs) to the flat
      image, asserting the original bytes. A patch whose data depends on the
      factory image (tables it copies and extends, the resource package)
      defines build(factory), which returns (BLOBS, RESOURCES) computed from the
@@ -24,7 +29,8 @@ package again:
   6. restore the whole-file 32-bit LE checksum to 0 (one padding word)
   7. VERIFY the final update file decompresses back to exactly the patched
      flat image, and fwdiff it against factory: every changed byte must lie
-     inside a declared EDIT or BLOB (prints the effective change)
+     inside a declared EDIT or BLOB of one of the patches (prints the
+     effective change)
   8. write the patched zip (all other entries copied unchanged)
 
 The trailing-section offset is read from the firmware (the first non-zero byte
@@ -74,26 +80,50 @@ def checksum(buf):
 
 
 class Firmware:
-    """An update file (.fw) and its decompressed image (.flat)."""
-    def __init__(self, fw, flat):
-        self.fw, self.flat = fw, flat
+    """An update file (.fw) and its decompressed image (.flat); `resources`
+    holds the package files earlier patches of a set replaced."""
+    def __init__(self, fw, flat, resources=None):
+        self.fw, self.flat, self.resources = fw, flat, resources or {}
 
     def file(self, name):
         """A file of the resource package, e.g. A:\\Icon\\Icon.bin."""
+        if name in self.resources:
+            return self.resources[name]
         b = respkg.locate(self.fw)
         o, n = next((o, n) for f, o, n in respkg.parse(self.fw) if f == name)
         return self.fw[b + o:b + o + n]
 
 
+def spans(patch, blobs):
+    """The image byte ranges a patch changes: its EDITS words and BLOBS."""
+    return ([(o, o + 4) for o in patch.EDITS] +
+            [(o, o + len(n)) for o, (_, n) in blobs.items()])
+
+
+def overlap(a, b):
+    """First pair of overlapping ranges between two span lists, or None."""
+    a, b = sorted(a), sorted(b)
+    i = j = 0
+    while i < len(a) and j < len(b):
+        if a[i][0] < b[j][1] and b[j][0] < a[i][1]:
+            return a[i], b[j]
+        if a[i][1] <= b[j][1]:
+            i += 1
+        else:
+            j += 1
+    return None
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("zip")
-    ap.add_argument("patch")
+    ap.add_argument("patch", nargs="+", help="patch modules, applied in order")
     ap.add_argument("-o", "--out")
     args = ap.parse_args()
 
-    patch = importlib.import_module(args.patch.replace(".py", ""))
-    blobs, resources = dict(getattr(patch, "BLOBS", {})), {}
+    patches = [importlib.import_module(p.replace(".py", "")) for p in args.patch]
+    if len({p.NAME for p in patches}) != len(patches):
+        sys.exit("a patch is listed twice")
 
     with zipfile.ZipFile(args.zip) as zf:
         name = find_update(zf)
@@ -104,26 +134,45 @@ def main():
     factory, _, _, stream_end = pdecomp.decompress(fw)
     factory = bytes(factory)
     flat = bytearray(factory)
-    if patch.MODEL not in flat:
-        sys.exit("firmware is not a %s image" % patch.MODEL.decode())
-    if hasattr(patch, "build"):
-        b, resources = patch.build(Firmware(fw, factory))
-        blobs.update(b)
+    blobs, resources, done = {}, {}, []   # done: (patch, spans, files)
+    for patch in patches:
+        if patch.MODEL not in flat:
+            sys.exit("%s: firmware is not a %s image"
+                     % (patch.NAME, patch.MODEL.decode()))
+        pblobs, pres = dict(getattr(patch, "BLOBS", {})), {}
+        if hasattr(patch, "build"):     # sees the earlier patches' image and files
+            b, pres = patch.build(Firmware(fw, bytes(flat), dict(resources)))
+            pblobs.update(b)
+        mine = spans(patch, pblobs)
+        for other, theirs, files in done:   # a set must not overlap
+            hit = overlap(mine, theirs)
+            if hit:
+                sys.exit("%s and %s both change 0x%06x..0x%06x (VA 0x%08x)"
+                         % (other.NAME, patch.NAME, max(hit[0][0], hit[1][0]),
+                            min(hit[0][1], hit[1][1]),
+                            fwdiff.VA_BASE + max(hit[0][0], hit[1][0])))
+            both = files & set(pres)
+            if both:
+                sys.exit("%s and %s both replace %s"
+                         % (other.NAME, patch.NAME, ", ".join(sorted(both))))
+        done.append((patch, mine, set(pres)))
 
-    for off, (orig, new) in patch.EDITS.items():
-        have = struct.unpack_from("<I", flat, off)[0]
-        if have == new:
-            continue
-        if have != orig:
-            sys.exit("0x%06x: expected %08x, found %08x -- wrong firmware/version"
-                     % (off, orig, have))
-        struct.pack_into("<I", flat, off, new)
-    for off, (orig, new) in blobs.items():
-        have = bytes(flat[off:off + len(new)])
-        if have != new and have != orig:
-            sys.exit("0x%06x: %d bytes not as expected -- wrong firmware/version"
-                     % (off, len(new)))
-        flat[off:off + len(new)] = new
+        for off, (orig, new) in patch.EDITS.items():
+            have = struct.unpack_from("<I", flat, off)[0]
+            if have == new:
+                continue
+            if have != orig:
+                sys.exit("%s: 0x%06x: expected %08x, found %08x -- wrong "
+                         "firmware/version" % (patch.NAME, off, orig, have))
+            struct.pack_into("<I", flat, off, new)
+        for off, (orig, new) in pblobs.items():
+            have = bytes(flat[off:off + len(new)])
+            if have != new and have != orig:
+                sys.exit("%s: 0x%06x: %d bytes not as expected -- wrong "
+                         "firmware/version" % (patch.NAME, off, len(new)))
+            flat[off:off + len(new)] = new
+        blobs.update(pblobs)
+        resources.update(pres)
 
     tail = trailing_offset(fw, stream_end)
     stream = pcomp.compress(bytes(flat))
@@ -164,8 +213,7 @@ def main():
         print("  %s: %d -> %d bytes, sha1 %s" % (n, len(old[n]), len(new[n]),
               hashlib.sha1(new[n]).hexdigest()[:12]))
     ranges = fwdiff.diff_ranges(factory, bytes(check))
-    declared = [(o, o + 4) for o in patch.EDITS] + [
-        (o, o + len(n)) for o, (_, n) in blobs.items()]
+    declared = [s for _, sp, _ in done for s in sp]
     stray = [(s, e) for s, e in ranges
              if not all(any(o <= i < n for o, n in declared)
                         for i in range(s, e))]
@@ -181,14 +229,14 @@ def main():
         print("  0x%06x  VA 0x%08x  %s -> %s" % (s, fwdiff.VA_BASE + s,
               factory[s:e].hex(), check[s:e].hex()))
 
-    outzip = args.out or args.zip.rsplit(".", 1)[0] + "_%s.zip" % (
-        patch.NAME.replace("-", "_"))
+    tag = "+".join(p.NAME.replace("-", "_") for p in patches)
+    outzip = args.out or args.zip.rsplit(".", 1)[0] + "_%s.zip" % tag
     with zipfile.ZipFile(outzip, "w", zipfile.ZIP_DEFLATED) as zf:
         for info, data in others:
             zf.writestr(info, data)
         zf.writestr(name, bytes(out))
     print("%s: stream 0x%x (pad 0x%x), checksum 0 -> %s"
-          % (patch.NAME, len(stream), pad, outzip))
+          % (" + ".join(p.NAME for p in patches), len(stream), pad, outzip))
 
 
 if __name__ == "__main__":

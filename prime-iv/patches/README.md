@@ -11,7 +11,7 @@ python3 prime-iv/patches/apply.py k1II_v251.zip seasonal_custom_image
 # -> k1II_v251_seasonal_custom_image.zip
 ```
 
-`apply.py FACTORY.zip PATCH [-o OUT.zip]` uncompresses the update file, applies
+`apply.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]` uncompresses the update file, applies
 the patch to the flat image, recompresses the whole image with the vendor's
 LZ77 format (`firmware/pcomp.py`), reassembles the update file with the second
 image / resource package / size unchanged, **verifies** it decompresses back to
@@ -22,6 +22,23 @@ emulator:
 ```sh
 ./launch.sh k1II_v251_seasonal_custom_image.zip [SAMPLE.DNG]
 ```
+
+### Patch sets
+
+Give several patches to apply them together, in the order listed:
+
+```sh
+python3 prime-iv/patches/apply.py kp_v131.zip serial_shell_kp kp_custom_image_k1
+# -> kp_v131_serial_shell+kp_custom_image_k1.zip
+```
+
+Each patch's original bytes are checked against the image as the earlier
+patches left it, and a patch's `build()` sees that image and their replaced
+resource files. Patches of a set must not overlap: if two change the same
+image byte (an EDITS word, a BLOBS run, cave data) or replace the same
+resource-package file, `apply.py` names both patches and the address and writes
+nothing. VERIFY then checks every change lies inside one of the patches'
+declared ranges.
 
 The emulator's `k1hle` plugin still stands in for the firmware at a few fixed
 PCs. If a patch changes the code at one of them, QEMU prints
