@@ -215,6 +215,16 @@ Study in [ARCHITECTURE.md, Movie encoder](prime-iv/firmware/ARCHITECTURE.md#movi
 - [ ] Not planned unless asked: decrypting the codec segments (hardware-keyed stream cipher, keys via 0xD0010100/120/130/134); software HEVC decode for playback; a 4:2:2 front-end probe (YW0MD[10:8] = 5 in movie), which cannot change the 4:2:0 codec input
 - [ ] Open facts: YW0MD [1:0] and the IZA x1.5 / x2 pitch modes (bit depth?); the 2304 x 1312 bridge geometry; KP movie YW0MD, IZA formats and bridge map (assumed equal to the K-1 II); the KP twins of SetupMovieMain, BootH264Codec, StoreUnitData, EditEncodeStream; Cortex-A5 clock and whether it has VFP/NEON (a CPACR probe on a body)
 
+### Log encoding (Custom Image)
+
+Study in [ARCHITECTURE.md, Log encoding](prime-iv/firmware/ARCHITECTURE.md#log-encoding): movie frames take the stills' B2Y curve and matrix; a Log curve fits the Gold slot.
+
+- [x] K-1 II: [`log_custom_image`](prime-iv/patches/log_custom_image.py) turns Gold into a Log look (Gold's curves made absolute, a Log curve of our own, identity look matrix); emulator: `fwtest.py` PASS, the gamma RAM in movie and stills equals the design
+- [ ] On a body: a stock clip's `ffprobe` color_range / VUI (sets the curve's top code, 255 or 235), then the patched look (see the manual test in [the patches README](prime-iv/patches/README.md))
+- [ ] KP: the same curve as an option of `kp_custom_image_k1` (its Gold stub and cave curves; a separate patch would overlap them)
+- [ ] Optional: a Rec.709 conversion LUT (.cube) from the formula; a label other than "Gold" (string and icon edits)
+- [ ] Open facts: the LV / movie sensor-direct scaling into the 12-bit B2Y input (assumed full scale like stills); the meaning of dev +0x56 (remap curve 0x40B346D4 and matrix 0x40B1BD62, never seen set); the 122 x 720 B2Y pass that rewrites the gamma RAM with a fixed curve around mode changes
+
 ### More PRIME IV bodies
 
 - [ ] Another Milbeaut PRIME IV body (K-70, KF, ...): body description from its firmware, plugin table

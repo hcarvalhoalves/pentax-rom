@@ -105,6 +105,31 @@ for. Optional, for patches that add code or data:
   every site. The maker note carries the looks in ImageTone, HARUBENI's
   toning tag and the RAW-development entry (tag 0x021A), as the K-1 II's.
 
+- **`log_custom_image`** (K-1 II 2.51) — the **Gold** Custom Image becomes a
+  flat Log look for movies, live view and stills: Gold's three tone curves are
+  made absolute (six `ldrh` in GammaService's Gold loops, FUN_40232D10, become
+  `mov r2, r3, lsl #6`) and replaced by one Log curve of our own
+  (y = A + B log2(x + o): black 16, 18 % grey 102 at EV -2, 90 % white 170,
+  clip 255, 32 codes a stop), and Gold's look matrix becomes the identity.
+  Name, icon and maker note stay Gold's. Limits: 8-bit 4:2:0 H.264 (bands
+  under strong grading); the LCD shows the flat picture (no assist); the
+  curve ignores contrast / high-low key / highlight / shadow and ISO, while
+  saturation, hue and sharpness still act. Use Highlight Correction Off,
+  Shadow Correction Off, sharpness minimum, EV -2.0, a fixed white balance.
+  Design and evidence: [ARCHITECTURE.md, Log encoding](../firmware/ARCHITECTURE.md#log-encoding).
+  Verified in the emulator only (`fwtest.py --update-fw` PASS; the gamma RAM
+  written in movie LV, during the recording and for the still equals the
+  design bit for bit).
+  **Manual test (a body, after the staged flashing below):** (1) before
+  patching, record a stock clip and run `ffprobe -show_streams` on it: note
+  `color_range` (pc = full; tv or unknown means players clip above 235: then
+  set `CLIP = 235 / 255` in the module and rebuild); (2) flash, Right on the
+  4-way pad, select Gold, OK; the LCD turns flat and grey-lifted; (3) with
+  EV -2.0, record a scene with a grey card, a white card and sky; check in
+  a scope that the grey card sits near code 102 (40 %), the white near 170,
+  black near 16 and the sky not clipped where a stock Natural clip clips;
+  (4) take a JPEG the same way and compare.
+
 ## Audit the effective change
 
 The repacked firmware's compressed bytes differ from factory -- `pcomp` is a
