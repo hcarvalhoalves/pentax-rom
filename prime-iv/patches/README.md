@@ -111,7 +111,8 @@ for. Optional, for patches that add code or data:
   contrast -4), so a stub on Flat's CI type (10) in FUN_40232D10 [KP
   0x4032D510] copies one Log curve of our own into the R, G, B and Y tables
   (y = A + B log2(x + o): black 16, 18 % grey 102 at EV -2, 90 % white 170,
-  clip 255, 32 codes a stop), and Flat's look matrix becomes the identity.
+  clip 255, about 25-28 codes a stop around grey, rising to about 31 near
+  the clip), and Flat's look matrix becomes the identity.
   One branch word, a 640-byte cave (stub and curve) and 18 bytes of matrix per
   body; Gold and every other look run stock code. Name, icon and maker note
   stay Flat's (ImageTone 11). Composes with `seasonal_custom_image` and
