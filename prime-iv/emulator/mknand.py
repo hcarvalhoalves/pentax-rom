@@ -18,7 +18,9 @@ B: FAT12, E: FAT16, 4 sectors a cluster, 512 root entries. With DRIVES
 as the update writer (FUN_40514870) lays them down: Icon/Icon.bin,
 Jpeg/*.jpg, fonts, sounds and the SRIC firmware on A:; LogData.bin,
 Mode.bin, ... on B:; Adjust.bin, AeSensor.bin, Hw1Pixl.bin, ... (the ROM's
-unadjusted templates) on E:. Without it they are empty. Of A: only the
+unadjusted templates) on E:, except Adjust.bin, which holds the
+ADJUST_GENERAL record below, as a body's backup matches its record (the user
+update writes it back into sector 0x1101). Without it they are empty. Of A: only the
 blocks its files fill are mapped; the rest of its 0xC0 blocks are the FTL's
 free pool.
 
@@ -56,6 +58,7 @@ META, FIRST_PHYS, SECT_PER_BLOCK = 0x2C, 0xC0, 0x100
 P0, A, B, E = ((0x100, 0x12000), (0x12100, 0xC000), (0x1E100, 0x2000),
                (0x20100, 0x14000))
 SPC, NROOT = 4, 512                      # FAT: sectors a cluster, root entries
+REC = struct.pack('<4I', 0xA55A5AA5, 1, 0, 0)   # ADJUST_GENERAL, "adjusted"
 
 
 def fat(nsect, files):
@@ -133,7 +136,11 @@ def tree(d):
 
 
 def build(drives=None):
-    vols = [(s, fat(n, drive(drives, letter)))
+    # E:\Adjust.bin, ADJUST_GENERAL's backup, holds the same record: the
+    # user update copies it back into sector 0x1101 (F, board: with the
+    # package's template there every updated NAND booted with E000)
+    e = [(n, REC if n.lower() == 'adjust.bin' else d) for n, d in drive(drives, 'E')]
+    vols = [(s, fat(n, e if letter == 'E' else drive(drives, letter)))
             for (s, n), letter in ((A, 'A'), (B, 'B'), (E, 'E'))]
     # the partitions' logical blocks, packed into physical blocks from 0xC0;
     # of A: only the blocks its files use (the rest is the FTL's free pool)
@@ -153,7 +160,7 @@ def build(drives=None):
         img[o:o + 512] = data.ljust(512, b'\0')
 
     sector(0x1100, b'ADJUST_GENERAL')
-    sector(0x1101, struct.pack('<4I', 0xA55A5AA5, 1, 0, 0))
+    sector(0x1101, REC)
     for start, v in vols:
         for i in range(0, len(v), 512):
             sector(start + i // 512, v[i:i + 512])

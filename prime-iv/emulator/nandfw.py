@@ -20,7 +20,7 @@ with NANDs the updater wrote on the board, EMULATION.md):
   kept as it was;
 - drive A: holds the package's A: files (the updater's resource step); a new
   image is made by mknand.py (A:, B:, E: from the package, the ADJUST_GENERAL
-  record); in an existing one only A: is replaced, so settings (partition 0,
+  record and its backup E:Adjust.bin); in an existing one only A: is replaced, so settings (partition 0,
   B:, E:) and the card stay.
 What differs from the camera's own update: A:'s FAT layout (the camera
 formats A: itself: its own FAT size, file order and RTC time stamps) and the

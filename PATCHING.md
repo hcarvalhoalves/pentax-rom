@@ -95,11 +95,10 @@ updated NAND, which must be the file's, the status screen's virtual time, the
 still, and whether E000 showed); then `icount`, `keys`, "What this proves" and
 the updater's key console lines.
 
-**E000 after the update is reported, not failed.** The emulated user update
-rewrites the factory record ADJUST_GENERAL with its "not adjusted" template
-(with the factory files too, on both bodies), so every updated NAND boots
-with the E000 warning; `boot_after` says so. Open: whether a real body does
-the same (TODO.md).
+**E000 after the update fails the test.** The user update writes the
+factory record ADJUST_GENERAL back from its backup file `E:\Adjust.bin`, so
+the emulated NAND keeps the two equal, as a body's factory data does; an
+updated NAND that boots with E000 means the update lost that record.
 
 **The sub-MCU verdict is decided from the run, not assumed.** A body's
 sub-MCU (PRIME IV: the body controller reflashed over CpuCom during the update)

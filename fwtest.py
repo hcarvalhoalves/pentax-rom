@@ -100,7 +100,9 @@ def main():
             os.path.basename(boot), sha(open(boot, "rb").read()),
             be.FACTORY.get(sha(detect.update_file(boot)[1]), "not a factory file"))),
         ("repo_commit", git("rev-parse", "HEAD") + dirty),
-        ("qemu_commit", git("-C", "qemu", "rev-parse", "HEAD") + (
+        ("qemu_commit", (git("-C", "qemu", "rev-parse", "HEAD")
+                         if os.path.exists(os.path.join(ROOT, "qemu", ".git"))
+                         else git("rev-parse", "HEAD:qemu") + " (submodule pointer)") + (
             " (QEMU_DIR %s)" % os.environ["QEMU_DIR"] if os.environ.get("QEMU_DIR") else "")),
         ("mode", ("manual" if a.manual else "scripted") + (", display" if a.display else ", headless")),
         ("wall_seconds", "%.0f" % wall),

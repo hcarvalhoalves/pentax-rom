@@ -16,8 +16,8 @@ emulated camera (K-1 Mark II or KP). Run it through the frontend:
  c. boot_after: the camera restarts from the NAND as the update left it
     (launch.sh with NAND_KEEP=1, no programming): the board's decoded image
     must be the file's, the camera reaches mode 1 and takes a viewfinder
-    still (keys/<body>-vf-still.keys) with no assertion or ERROR line (E000
-    is reported, not failed: see BAD below).
+    still (keys/<body>-vf-still.keys) with no assertion, ERROR line or
+    E000 warning.
 Everything runs in a private cache (a fresh NAND and card); only the QEMU
 build is shared. env: ICOUNT (default shift=3,sleep=off), QEMU_DIR,
 PENTAX_CACHE (for the build). macOS only (hdiutil).
@@ -29,7 +29,7 @@ as nandfw.py walks it), the sub-MCU step is accepted (the board's
 `pentax-mcu: ... firmware update request` and done lines, a flash equal to
 the file's decoded sub-MCU image, no "cpu fwup ... com err", no block
 retry: B prints "complete!" even when a retry made its result ERROR), and
-the updated NAND boots the file's image and takes a still.
+the updated NAND boots the file's image, without E000, and takes a still.
 """
 import hashlib
 import os
@@ -104,10 +104,6 @@ def image_sha(fw):
 
 
 BAD = r"(?i:assert)|\bERROR\b"
-# ponytail: E000 after the update is reported, not failed. The emulated user
-# update rewrites partition 0's ADJUST_GENERAL with its "not adjusted"
-# template (sector 0x1101 = ffffffff 0 0 0; seen with the factory files on
-# both bodies), so every updated NAND boots with E000 (TODO.md, open).
 
 
 def vet(fw, body, boot, launch, display=False, manual=False):
@@ -238,6 +234,8 @@ def vet(fw, body, boot, launch, display=False, manual=False):
         fails.append("boot_after: no viewfinder still (launcher exit %d)" % arc)
     if bad:
         fails.append("boot_after: %d assert/ERROR lines, first: %s" % (len(bad), bad[0]))
+    if e000:
+        fails.append("boot_after: E000 (ADJUST_GENERAL not adjusted after the update)")
 
     flat = apply.pdecomp.decompress(fw)[0] if image_sha(fw) else b""
     facts = [
@@ -268,7 +266,7 @@ def vet(fw, body, boot, launch, display=False, manual=False):
             "--boot-fw's" if after_sha == boot_img else "NOT the expected image",
             after_t, "taken (mode 4)" if not arc and any(
                 "New Mode Id 4" in ln for ln in alines) else "FAIL", len(bad),
-            "E000 (known: the emulated update resets ADJUST_GENERAL)" if e000 else "no E000")),
+            "E000" if e000 else "no E000")),
         ("icount", icount),
         ("keys", os.path.relpath(keys, os.path.join(R, "..", "..")) if not manual
          else "hold MENU only, driven by hand"),
