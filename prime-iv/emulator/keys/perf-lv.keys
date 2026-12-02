@@ -1,0 +1,8 @@
+# Benchmark: 10 s of virtual time in live view, as perf-status.keys (both
+# bodies: L is the K-1 II's LV button and the KP's LV toggle).
+wait 60000 New Mode Id 1
++500 s down
++700 s up
++1500 l
+wait 30000 New Mode Id 3
++11000 quit

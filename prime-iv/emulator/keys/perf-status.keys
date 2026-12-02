@@ -1,0 +1,11 @@
+# Benchmark: 10 s of virtual time on the status screen (EMULATION.md,
+# Performance). CPU seconds of a run (/usr/bin/time) minus those of the same
+# script with the last line's +11000 changed to +1000 = the 10 s window.
+#   MACHINE_OPTS=af=0,keys=prime-iv/emulator/keys/perf-status.keys ICOUNT=on \
+#     DISPLAY_OPT="-display none" /usr/bin/time ./launch.sh k1II_v251.zip
+# the display starts off (first-boot settings, af=0); a half-press wakes it
+wait 60000 New Mode Id 1
++500 s down
+wait 30000 New Mode Id 1
++200 s up
++11000 quit
