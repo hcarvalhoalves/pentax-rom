@@ -193,6 +193,24 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] SD Writer: what `SDRAM.PAR`, `NAND.PAR` and `DATA.BIN` hold (image +0, `NANDFlashWriterMain`), and whether a usable recovery card can be built
 - [ ] manual (real KP; step 2 is the first real decode of a `pcomp` stream and a failure most likely needs a service centre): staged flash per [Flashing a real body](prime-iv/patches/README.md#flashing-a-real-body): stock reflash, `noop_repack`, `serial_shell_kp`, then `kp_custom_image_k1`; report the version shown, a still and playback after each
 
+### Movie encoder (bit rate, 4:2:2, H.265)
+
+Study in [ARCHITECTURE.md, Movie encoder](prime-iv/firmware/ARCHITECTURE.md#movie-encoder) and [its verdicts](prime-iv/firmware/ARCHITECTURE.md#movie-encoder-bit-rate-422-h265): a higher bit rate is patchable on the ARM; 4:2:2 / 10-bit and H.265 are not (the codec is a fixed-function 8-bit 4:2:0 H.264 engine with encrypted microcode).
+
+- [ ] Baseline: ffprobe/mediainfo one stock out-of-camera K-1 II and KP 1080p30 clip (profile_idc, level_idc, CABAC or CAVLC, real bit rate, field coding at 60i). Decides the Level 4.1 ceiling (N <= 56250 for High, <= 45000 for Main)
+- [ ] Bit-rate patch (`movie_bitrate`, both bodies): base `movw` at K-1 II 0x406fc568 (KP 0x409aaa2c), optional peak factor 0x406fc618 (KP 0x409aab1c), never avg > peak; steps 30000 / 40000 / 50000
+  - [ ] Emulator: W+0x2006/0x2008, unit size +0x450, no `CreateUnitData() Fail New`, remaining time, the 4 GB stop (small free space on `sd.img`), 60i / 720p60 / 24p
+  - [ ] Emulator: inflate `codec.c`'s output to the target and 1.5x it to measure EditEncodeStream's unchecked unit overrun margin (peak x 1.36 x 1.2)
+  - [ ] manual (real body): 2 min high-detail 1080p30 on a U3 card per step; ffprobe rate, level_idc 41, frame count; stop if the rate stays near 21-25 Mb/s (microcode clamp)
+- [ ] Trace the codec's struct 0xC7750 +0x18 (default 4,000,000, never set from the ARM): a CPB/VBV size that would cap the real rate?
+- [ ] Meaning of the codec's +0x80 threshold set (switch on +0x98 at 0x80A836A2): High vs Main or something else
+- [ ] Which codec error goes with which rate-order check at 0x80A83084..0x80A8312C (0x14060003 / 0x14220003 / 0x14200003)
+- [ ] Is the bit-rate class MS+0x2701 reachable from a menu on either body (trace the record message builder upstream of 0x40418078); the KP DebugService 800 kb/s override (FUN_405e7054) and its command
+- [ ] Heap headroom for two "(Movie)" units at 50-60 Mb/s peak; sustained SD write speed of the SD host
+- [ ] Unidentified encode words: +0x200A, +0x200E, +0x2038..0x203C, +0x2388 high byte (RB[6] = 1), +0x238C bits 2/3
+- [ ] Not planned unless asked: decrypting the codec segments (hardware-keyed stream cipher, keys via 0xD0010100/120/130/134); software HEVC decode for playback; a 4:2:2 front-end probe (YW0MD[10:8] = 5 in movie), which cannot change the 4:2:0 codec input
+- [ ] Open facts: YW0MD [1:0] and the IZA x1.5 / x2 pitch modes (bit depth?); the 2304 x 1312 bridge geometry; KP movie YW0MD, IZA formats and bridge map (assumed equal to the K-1 II); the KP twins of SetupMovieMain, BootH264Codec, StoreUnitData, EditEncodeStream; Cortex-A5 clock and whether it has VFP/NEON (a CPACR probe on a body)
+
 ### More PRIME IV bodies
 
 - [ ] Another Milbeaut PRIME IV body (K-70, KF, ...): body description from its firmware, plugin table
