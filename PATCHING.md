@@ -48,7 +48,11 @@ body's whole update cycle, in three stages:
    (the one already on the camera's flash) the way the camera's own updater
    lays it down (`prime-iv/emulator/nandfw.py write`), and the camera boots it
    (the launcher's first-boot setup reaches the status screen). The board's
-   decoded image must be `--boot-fw`'s.
+   decoded image must be `--boot-fw`'s. With `FIRST_BOOT=skip ./fwtest.py ...`
+   no setup runs (about 20 s less): the plugin sets the first-boot flags and
+   skips auto power off instead (see [launch.sh](launch.sh)), and this stage
+   checks the booted image up to the update screen. Don't use it to vet a
+   patch to the startup mode select or the power-off path: both are hooked.
 2. **update**: FIRMWARE goes on a fresh card, the camera powers on with MENU
    held and runs its own user update, which flashes the NAND.
 3. **boot_after**: the camera restarts from the NAND exactly as the update

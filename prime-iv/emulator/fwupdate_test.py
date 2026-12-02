@@ -169,12 +169,20 @@ def vet(fw, body, boot, launch, display=False, manual=False):
     slines = open(setup, errors="replace").read().splitlines() if os.path.exists(setup) else []
     slog = os.path.join(w, sub, "setup.log")
     serr = open(slog, errors="replace").read() if os.path.exists(slog) else ""
-    before_sha, before_t = booted(serr), vtime(slines, r"New Mode Id 1$")
+    if os.environ.get("FIRST_BOOT") == "skip":
+        # no setup ran: the update run's own boot is the evidence, up to the
+        # update screen (MENU is held from power-on, so no mode 1 first)
+        before_sha, before_t = booted(stderr), vtime(lines, r"New Mode Id %d$" % mode)
+        before_what = "update screen, FIRST_BOOT=skip"
+    else:
+        before_sha, before_t = booted(serr), vtime(slines, r"New Mode Id 1$")
+        before_what = "status screen, first-boot setup"
     if before_sha != boot_img or booted(stderr) != boot_img:
         fails.append("boot_before: the board booted %s, --boot-fw's image is %s"
                      % (before_sha or booted(stderr) or "nothing", boot_img))
     if before_t is None:
-        fails.append("boot_before: the first-boot setup did not reach mode 1 (%s)" % setup)
+        fails.append("boot_before: the booted firmware did not reach its %s (%s)"
+                     % (before_what, setup))
 
     grab = lambda pat: [ln for ln in lines if re.search(pat, ln)]  # noqa: E731
     done = grab(r"user fw update complete!")
@@ -249,9 +257,9 @@ def vet(fw, body, boot, launch, display=False, manual=False):
         ("factory_stream_shape", "pass" if shape else
          "FAIL (block sizes / token rules differ from the factory streams)"),
         ("boot_before", "NAND programmed with %s (nandfw.py write); booted image sha256 %s "
-         "(--boot-fw's: %s); status screen at %s s virtual (first-boot setup)"
+         "(--boot-fw's: %s); %s at %s s virtual"
          % (os.path.basename(boot), before_sha, "yes" if before_sha == boot_img else "NO",
-            before_t)),
+            before_what.split(",")[0] + " (" + before_what.split(", ")[1] + ")", before_t)),
         ("update", ("user fw update complete! at %s s virtual; " % vt if done
                     else "not completed; ") + ("accepted" if updated else "FAIL")),
         ("nand", ("file[0x200:0x1000200] written byte-exact (%d bytes%s)"
