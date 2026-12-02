@@ -1,7 +1,7 @@
 """Turn the K-1 Mark II's Flat Custom Image into a Log look (stills, live view, movie).
 
 Firmware: K-1 Mark II v2.51 (fwdc240b.bin). The KP twin is
-log_custom_image_kp.py (same curve, KP addresses).
+kp/log_custom_image.py (same curve, KP addresses).
 
     ./patch.py k1II_v251.zip log_custom_image
 

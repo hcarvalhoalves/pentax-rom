@@ -37,7 +37,7 @@ import zlib
 
 VA = 0x40000000
 # body: (directory VA, icon count, palette VA). The IconDecoder sites that
-# depend on the count: patches/kp_custom_image_k1.py (_MOVW).
+# depend on the count: patches/kp/custom_image_k1.py (_MOVW).
 BODIES = {
     'k1ii': (0x40D101E4, 0x558, 0x40D179B8),
     'kp': (0x40D90970, 0x4D7, 0x40D97954),

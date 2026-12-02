@@ -1,6 +1,6 @@
 """DEBUG PATCH: let the debug shell on the serial console take input (KP).
 
-Firmware: KP v1.31 (fwdc232b.bin). The KP twin of serial_shell.py (see it for
+Firmware: KP v1.31 (fwdc232b.bin). The KP twin of k1/serial_shell.py (see it for
 the gate): the same code at KP addresses -- shell set-up 0x4073DC44 (string
 "Serial Input is disabled!" at 0x4073DEA8), getter 0x405E6E78 (DebugService
 byte +0x64 here, vs the K-1 II's +0x68). Debug patch: skips the factory gate.

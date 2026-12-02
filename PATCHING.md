@@ -18,13 +18,16 @@ the emulated update in
 ## 1. Make a patch set
 
 ```sh
-./patch.py kp_v131.zip --list                     # the patches that apply to this firmware
+./patch.py kp_v131.zip --list                     # the patches for this body that apply
 ./patch.py k1II_v251.zip seasonal_custom_image    # -> k1II_v251_seasonal_custom_image.zip
-./patch.py kp_v131.zip serial_shell_kp kp_custom_image_k1 -o kp_custom.zip
+./patch.py kp_v131.zip serial_shell custom_image_k1 -o kp_custom.zip
 ```
 
 `patch.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]` applies the patches in the
-order given (a set) and writes a zip that installs like a factory one. The
+order given (a set) and writes a zip that installs like a factory one. Patch
+names are per body: PRIME IV keeps each camera's patches in its own folder
+(`prime-iv/patches/k1/`, `prime-iv/patches/kp/`), and naming another camera's
+patch fails with a message saying whose it is. The
 backend refuses, writing nothing, a patch made for another firmware (its
 original bytes do not match), two patches of a set that change the same byte or
 file, and any output that would fail the camera's own update checks. It prints
@@ -144,7 +147,7 @@ Each file: `fwtest.py` PASS first, and flash exactly the file whose
 `update_fw_sha256` the report shows. Keep the camera powered (adapter or a full
 battery) until it says it is done: a power cut while it writes the flash most
 likely leaves nothing bootable. Before going back to stock, undo any setting
-only the patch knows (PRIME IV `kp_custom_image_k1`: select a stock Custom
+only the patch knows (PRIME IV `custom_image_k1`: select a stock Custom
 Image look first).
 
 ## Adding a generation
@@ -158,7 +161,7 @@ generation and returns data.
 
 - `<arch>/patches/apply.py` (patch backend):
   - `available(fw) -> [(name, description)]`: the patches that apply to the
-    update file bytes `fw`;
+    update file bytes `fw` (only that body's);
   - `apply(zip_path, names, out_path=None) -> out_path`: write the patched zip
     (default name its own), printing what changed; exit with a message and
     write nothing on any refusal.

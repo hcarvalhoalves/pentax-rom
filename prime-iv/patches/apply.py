@@ -8,7 +8,10 @@ This is the PRIME IV patch backend of the root patch.py (interface:
 PATCHING.md, "Adding a generation": available() and apply() below); run
 directly, `apply.py FACTORY.zip PATCH... [-o OUT.zip]` does the same.
 
-Each PATCH is a module name in this directory (e.g. seasonal_custom_image).
+Each PATCH is a module of the body's folder: k1/ (K-1 Mark II) or kp/ (KP),
+e.g. seasonal_custom_image (k1/seasonal_custom_image.py). Only the folder of
+the firmware's body is searched, so a patch cannot be applied to the other
+camera; common/ holds code both bodies' patches import (not patches).
 Several make a patch set, applied in the order given: each patch's original
 bytes are checked against the image as the earlier ones left it, and its
 build() sees that image and their resource files. Patches of a set must not
@@ -61,7 +64,13 @@ import pcomp     # noqa: E402
 import fwdiff    # noqa: E402
 import respkg    # noqa: E402
 sys.path.insert(0, str(HERE.parents[1]))
-from detect import find_update   # noqa: E402
+from detect import find_update, generation   # noqa: E402
+sys.path.insert(0, str(HERE))      # the patches: k1.NAME, kp.NAME, common.*
+
+FOLDERS = {"K-1 Mark II": "k1", "KP": "kp"}   # body (detect.py) -> patch folder
+RENAMED = {"kp_custom_image_k1": "kp/custom_image_k1",   # the flat-folder names
+           "log_custom_image_kp": "kp/log_custom_image",
+           "serial_shell_kp": "kp/serial_shell"}
 
 HDR = 0x200
 
@@ -154,14 +163,41 @@ def overlap(a, b):
     return None
 
 
+def folder(fw):
+    """(body, patch folder) of an update file."""
+    body = generation(fw[:HDR])[1]
+    if body not in FOLDERS:
+        sys.exit("no patches for the PENTAX %s" % body)
+    return body, FOLDERS[body]
+
+
+def load(fw, name):
+    """The patch module NAME (`log_custom_image`, `kp/log_custom_image` or a
+    .py path) from the folder of FW's body; exits naming the camera a patch
+    of the other body belongs to."""
+    body, mine = folder(fw)
+    stem, d = Path(name).stem, Path(name).parent.name
+    if d in ("", mine) and (HERE / mine / (stem + ".py")).is_file():
+        return importlib.import_module("%s.%s" % (mine, stem))
+    owners = [b for b, f in FOLDERS.items() if (HERE / f / (stem + ".py")).is_file()
+              and d in ("", f)]
+    if owners:
+        sys.exit("%s is a PENTAX %s patch (prime-iv/patches/%s/); this firmware "
+                 "is a PENTAX %s -- see patch.py FIRMWARE --list"
+                 % (name, owners[0], FOLDERS[owners[0]], body))
+    sys.exit("no patch %s for the PENTAX %s (prime-iv/patches/%s/)%s -- see "
+             "patch.py FIRMWARE --list" % (name, body, mine, (
+                 "; renamed %s" % RENAMED[stem]) if stem in RENAMED else ""))
+
+
 def available(fw):
-    """Backend interface: [(name, description)] of the patch modules here
-    that apply to this update file (MODEL in its image, every EDITS word the
-    original or already patched)."""
+    """Backend interface: [(name, description)] of the patch modules in the
+    body's folder that apply to this update file (MODEL in its image, every
+    EDITS word the original or already patched)."""
     flat = bytes(pdecomp.decompress(fw)[0])
     out = []
-    for p in sorted(HERE.glob("*.py")):
-        m = importlib.import_module(p.stem)
+    for p in sorted((HERE / folder(fw)[1]).glob("*.py")):
+        m = load(fw, p.stem)
         if not hasattr(m, "EDITS") or m.MODEL not in flat:
             continue
         if all(struct.unpack_from("<I", flat, o)[0] in w
@@ -183,15 +219,14 @@ def apply(zip_path, names, out_path=None):
     """Backend interface: write ZIP with the patch modules NAMES applied, in
     order, to OUT_PATH (default ZIP_<names>.zip); returns the path. Exits
     with a message on any refusal, writing nothing."""
-    patches = [importlib.import_module(p.replace(".py", "")) for p in names]
-    if len({p.NAME for p in patches}) != len(patches):
-        sys.exit("a patch is listed twice")
-
     with zipfile.ZipFile(zip_path) as zf:
         name = find_update(zf)
         fw = bytes(zf.read(name))
         others = [(i, zf.read(i.filename)) for i in zf.infolist()
                   if i.filename != name]
+    patches = [load(fw, p) for p in names]
+    if len({p.NAME for p in patches}) != len(patches):
+        sys.exit("a patch is listed twice")
 
     factory, _, _, stream_end = pdecomp.decompress(fw)
     factory = bytes(factory)

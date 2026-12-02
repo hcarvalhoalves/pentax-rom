@@ -1,15 +1,15 @@
 """Turn the KP's Flat Custom Image into a Log look (stills, live view, movie).
 
-Firmware: KP v1.31 (fwdc232b.bin). The KP twin of log_custom_image.py (see it
+Firmware: KP v1.31 (fwdc232b.bin). The KP twin of k1/log_custom_image.py (see it
 for the design): the same Log curve and identity matrix at KP addresses.
 
-    ./patch.py kp_v131.zip log_custom_image_kp
-    ./patch.py kp_v131.zip kp_custom_image_k1 log_custom_image_kp   (either order)
+    ./patch.py kp_v131.zip log_custom_image
+    ./patch.py kp_v131.zip custom_image_k1 log_custom_image   (either order)
 
 Flat is CI type 10 here too (stock on the KP; the Custom Image screen shows
 contrast -4). FUN_4032D510 (the K-1 II's FUN_40232D10) has no look branch on
 a stock KP: with dev +0xD4 == 0 its beq at 0x4032D560 goes to the plain copy
-at 0x4032D6F8 (kp_custom_image_k1 puts its Gold test on that beq and sends
+at 0x4032D6F8 (custom_image_k1 puts its Gold test on that beq and sends
 the other looks on to 0x4032D6F8). The patch takes that first word,
 `ldr r0, [r5, #0xc40]`, for a branch to a stub: type 10 copies the Log curve
 into R / G / B / Y (r9 r8 r7 r6) with memcpy 0x40748D9C and leaves as the
@@ -18,11 +18,11 @@ whose dev +0xE9 test fills R / G / B with 0x1000 as for any look); any other
 type re-executes the word and returns. Flat's look matrix (its descriptor
 0x41055F88 +4) is 0x40B7668E, the K-1 II's Flat matrix; it becomes the
 identity. Cave: the zero run of image B at 0x40F80000, past
-kp_custom_image_k1's data (which ends below 0x40F71000).
+custom_image_k1's data (which ends below 0x40F71000).
 """
 import struct
 
-from log_custom_image import IDENTITY, VA, b_, blobs, copies, curve
+from k1.log_custom_image import IDENTITY, VA, b_, blobs, copies, curve
 
 NAME = "log-custom-image"
 MODEL = b"PENTAX KP"

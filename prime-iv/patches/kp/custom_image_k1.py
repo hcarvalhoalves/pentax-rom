@@ -3,7 +3,7 @@
 Firmware: KP v1.31 (fwdc232b.bin), with data from the K-1 Mark II v2.51
 (fwdc240b.bin) embedded at the end of this module:
 
-    ./patch.py kp_v131.zip kp_custom_image_k1
+    ./patch.py kp_v131.zip custom_image_k1
 
 Looks: SATOBI, HARUBENI (spring), KATEN (summer), KYUSHU (autumn), FUYUNO
 (winter) and Gold. They are the whole difference: the K-1 II has 17 look colour
@@ -16,8 +16,8 @@ Where the KP lacks them, and what the patch does
 ------------------------------------------------
 All new code and data live in the zero run of image B at 0x40F64A00.. (mapped
 read-only, so nothing can write to them unnoticed: a stray write data-aborts).
-kp_custom_image_k1.s holds the stubs and the KP-side data; armasm.py assembles
-it to CODE_HEX (`armasm.py --check kp_custom_image_k1` reassembles and
+custom_image_k1.s holds the stubs and the KP-side data; armasm.py assembles
+it to CODE_HEX (`armasm.py --check kp/custom_image_k1` reassembles and
 compares). Each EDIT replaces one instruction at a switch with a branch to the
 stub's entry; a stub handles the new values and otherwise re-executes the
 instruction it replaced and branches back.
@@ -190,7 +190,7 @@ MODEL = b"PENTAX KP"
 DESCRIPTION = "The K-1 Mark II's SATOBI, seasonal and Gold Custom Image looks on the KP"
 
 VA = 0x40000000
-BASE = 0x40F64A00            # kp_custom_image_k1.s: entry table at BASE
+BASE = 0x40F64A00            # custom_image_k1.s: entry table at BASE
 SELLIST = BASE + 0x2000      # 19-byte selector list (.org 0x2000 in the .s)
 PANLIST = BASE + 0x2013      # 19-byte control-panel cycle, right after it
 DON = 0x40F68000             # K-1 II matrices; Gold curves at DON + 0x100
@@ -294,7 +294,7 @@ EDITS.update({
     0x7A77C4: (0x40A6B0D0, PANLIST), 0x7A708C: (0xE3A0100C, 0xE3A01012),
 })
 
-# the assembled .s (armasm.py kp_custom_image_k1.s > kp_custom_image_k1.hex)
+# the assembled .s (armasm.py kp/custom_image_k1.s > kp/custom_image_k1.hex)
 CODE_HEX = Path(__file__).with_suffix(".hex").read_text().strip()
 BLOBS = {BASE - VA: (bytes(len(CODE_HEX) // 2), bytes.fromhex(CODE_HEX))}
 

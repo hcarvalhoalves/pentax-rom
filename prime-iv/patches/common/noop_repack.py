@@ -1,5 +1,8 @@
 """NO-OP REPACK: change nothing, only package again (any PRIME IV body).
 
+The module both k1/noop_repack.py and kp/noop_repack.py import (the patch
+names each body offers).
+
     ./patch.py kp_v131.zip noop_repack      # -> kp_v131_noop_repack.zip
 
 The output is the factory image recompressed with pcomp, reassembled and

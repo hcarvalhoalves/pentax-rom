@@ -2,7 +2,9 @@
 """Assemble a patch's ARM stub source (.s) into the bytes the patch commits.
 
     armasm.py FILE.s            print the .text bytes as hex
-    armasm.py --check MODULE    reassemble MODULE.s, compare with MODULE.CODE_HEX
+    armasm.py --check [PATCH]   reassemble PATCH.s (e.g. kp/custom_image_k1;
+                                default: every k1/*.s and kp/*.s) and compare
+                                with the committed PATCH.hex
 
 Needs the host clang (`--target=armv7-none-eabi`); apply.py does not, it uses
 the committed hex. The source must assemble without relocations: branch to a
@@ -10,7 +12,6 @@ firmware address through `.set X, cave + (VA - BASE)` (a label offset, which
 the assembler resolves), and load cave data addresses as plain numbers or as
 `BASE + (label - cave)`. Any relocation section is an error.
 """
-import importlib
 import struct
 import subprocess
 import sys
@@ -42,13 +43,14 @@ def assemble(src):
 
 def main():
     if sys.argv[1] == "--check":
-        name = sys.argv[2].replace(".py", "")
-        sys.path.insert(0, str(HERE))
-        mod = importlib.import_module(name)
-        got = assemble(HERE / (name + ".s")).hex()
-        if got != mod.CODE_HEX:
-            sys.exit("%s.s does not match %s.CODE_HEX" % (name, name))
-        print("%s: CODE_HEX matches (%d bytes)" % (name, len(got) // 2))
+        srcs = sys.argv[2:] or sorted(HERE.glob("k[1p]/*.s"))
+        for s in srcs:
+            s = (HERE / s).with_suffix(".s")
+            got = assemble(s).hex()
+            if got != s.with_suffix(".hex").read_text().strip():
+                sys.exit("%s does not match %s" % (s, s.with_suffix(".hex").name))
+            print("%s: matches %s (%d bytes)" % (s.relative_to(HERE),
+                  s.with_suffix(".hex").name, len(got) // 2))
     else:
         print(assemble(sys.argv[1]).hex())
 
