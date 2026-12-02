@@ -1614,7 +1614,7 @@ Can a firmware patch give the K-1 II / KP a flat Log tone curve, for movies and 
 - **LV and the viewfinder of the movie** (FACT): the display is the same YW0 bank, so the user sees the flat picture; no assist LUT exists in the display path we know (the IZA LV job only resizes). A view assist would need a second tone stage on the IZA/IIP path (the IIP CSC unit is not decoded), out of scope.
 - **Range** (open): if the real codec flags the stream limited range (or not at all), players clip codes above 235 (the top 0.6 stop); the module's `CLIP` constant then goes to 235 / 255.
 
-### 4. The curve (our own formula, [`log_custom_image.py`](../patches/k1/log_custom_image.py))
+### 4. The curve (our own formula, [`common/log_curve.py`](../patches/common/log_curve.py))
 
 y = A + B log2(x + o), x = 12-bit linear input / 4095, y = 8-bit full-range code / 255, solved for y(0) = 16/255, y(grey) = 0.40, y(1) = 1 with grey = 504 / 4095 / 2^2: A 0.9990, B 0.1253 (32.0 codes a stop asymptotically; 25-28 around grey, about 31 near the clip), o 0.005637 (23 input codes of linear toe). Code values (hardware interpolation): black 16, 1 % reflectance (grey - 4.2 stops) 26.5, 18 % grey 102, 90 % white 170, clip 255; steepest segment 24 codes per 16 inputs (pattern row 24, sum 22; the table clamps at row 49). The same curve on both bodies (their Bright curves and 12-bit clip are equal). The matrix is the camera's own (identity look matrix), the gamut the camera's standard rendering (INF: sRGB/Rec.709 primaries), so a Rec.709 conversion LUT is the inverse of this formula followed by the 709 OETF. Published Log formulas (S-Log3, V-Log, C-Log) have the same shape; none of their constants or tables are used.
 
