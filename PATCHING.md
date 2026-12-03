@@ -30,7 +30,13 @@ names are per body: PRIME IV keeps each camera's patches in its own folder
 patch fails with a message saying whose it is. The
 backend refuses, writing nothing, a patch made for another firmware (its
 original bytes do not match), two patches of a set that change the same byte or
-file, and any output that would fail the camera's own update checks. It prints
+file, any output that would fail the camera's own update checks, and (PRIME
+IV) any output whose stream leaves the factory envelope, the shape every
+factory file's stream has and the only one the emulated camera boots
+(`VERIFY failed: the stream is outside the factory envelope
+(prime-iv/firmware/envelope.py): E3: ...`, naming the rule; the rules are in
+[ARCHITECTURE.md, The pre-loader](prime-iv/firmware/ARCHITECTURE.md#the-pre-loader-boot-rom--ipl-what-is-known);
+`prime-iv/firmware/envelope.py FIRMWARE...` checks any file). It prints
 the effective change and the output's update-file SHA-256. Start from the
 factory zip downloaded from Ricoh, never from an earlier output.
 
@@ -44,6 +50,10 @@ factory zip downloaded from Ricoh, never from an earlier output.
 
 `fwtest.py --update-fw FIRMWARE [--boot-fw ZIP] [--display] [--manual] [--keep]`
 takes the file under test, an update zip or a bare update `.bin`, as `--update-fw`.
+PRIME IV first checks its stream against the factory envelope
+(`fwtest: factory envelope (envelope.py): pass`); a file outside it fails at
+once with the rule (`fail: envelope: E8: ...`), before any emulator stage,
+since the emulated camera would refuse to boot it.
 The emulated camera boots only from its NAND, as a body does, so the test is a
 body's whole update cycle, in three stages:
 
@@ -93,7 +103,7 @@ The first block is the same for every generation:
 
 Then the backend's own fields. PRIME IV: `body`, `update_file` (the name the
 camera wants on the card), the decoded image's size and hash, `camera_checks`,
-`factory_stream_shape`; one line per stage: `boot_before` (the `--boot-fw` zip
+`factory_envelope` (pass, or the rule the stream breaks); one line per stage: `boot_before` (the `--boot-fw` zip
 the NAND was programmed with, the image sha256 the board booted and the
 virtual time of the status screen), `update` (the updater's last line and its
 virtual time), `nand` (the NAND holds exactly what the updater should have

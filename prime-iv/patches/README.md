@@ -20,7 +20,9 @@ block the patch does not reach byte for byte (the few it reaches become
 stored blocks, or `firmware/pcomp.py` blocks when the slack runs out), reassembles the update file with the second
 image / resource package / size unchanged, **verifies** it decompresses back to
 exactly the patched image, restores the whole-file checksum (the integrity check
-the camera runs when flashing), runs the camera's own update checks on the result,
+the camera runs when flashing; in the file's last word, as the factory does),
+checks the stream is inside the factory envelope ([`envelope.py`](../firmware/envelope.py)),
+runs the camera's own update checks on the result,
 and repackages the zip. Test the result with the
 emulator:
 
@@ -257,14 +259,20 @@ sub-MCU image, image A, the package and the trailer of the factory file, and
 every stream block the patches do not reach, restores
 the sum, and its VERIFY step now runs the same checks on the output
 (`camera_checks`), plus: the stream ends inside the 16 MiB the updater flashes,
+and it is inside the factory envelope ([`envelope.py`](../firmware/envelope.py),
+rules E1-E8, [ARCHITECTURE.md](../firmware/ARCHITECTURE.md#the-pre-loader-boot-rom--ipl-what-is-known)):
 its blocks are cut like the factory stream's (the first decodes to 0x8000
-bytes, every later one to 0x6000), and its tokens follow two rules every factory
-block keeps (`vendor_tokens`): each block's `00 00` terminator is a flagged
-token (copy-map bit 1, an offset-0 back-reference), and no extension byte is 0
-(no match of length 10, no 0xFF chain ending in 0). The boot loader that
-decodes the stream from NAND is not in the image, so these are matched rather
-than assumed unneeded. They are the rules we found by comparing streams; the
-decoder itself is unseen, so there may be others.
+bytes, every later one to 0x6000), every LZ block is shorter than 0x6000, its
+tokens follow two rules every factory block keeps (each block's `00 00`
+terminator is a flagged token, copy-map bit 1, an offset-0 back-reference,
+with no map bit after it; no extension byte is 0: no match of length 10, no
+0xFF chain ending in 0), the decoded image has the body's length, and the file
+is zero from the stream end to 0x7E0200 (so the sum is restored in the last
+word, the factory's own correction word, not in that padding). The boot loader
+that decodes the stream from NAND is not in the image, so these are matched
+rather than assumed unneeded, and the emulated camera boots nothing outside
+them. They are the rules we found by comparing the four factory streams we
+have; the decoder itself is unseen, so there may be others.
 
 ### What the emulator proved (F) and what it did not
 

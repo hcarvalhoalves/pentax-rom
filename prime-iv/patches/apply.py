@@ -39,8 +39,12 @@ every factory stream block the patches do not reach byte for byte:
      which are stored uncompressed after the stream) copied unchanged, except
      the package files a patch replaces (RESOURCES; respkg.rebuild moves the
      later files up, within the padding before the trailer)
-  6. restore the whole-file 32-bit LE checksum to 0 (one padding word)
-  7. VERIFY the camera's own update checks pass (camera_checks: size, type,
+  6. restore the whole-file 32-bit LE checksum to 0 (the file's last word,
+     the factory's own correction word)
+  7. VERIFY the stream is inside the factory envelope (envelope.py, rules
+     E1-E8: block sizes, LZ block lengths, terminators, extension bytes, the
+     body's image length, zeros after the stream), naming the rule it breaks;
+     VERIFY the camera's own update checks pass (camera_checks: size, type,
      project marks, whole-file sum, the sub-MCU image, the 16 MiB flashed);
      VERIFY the final update file decompresses back to exactly the patched
      flat image, and fwdiff it against factory: every changed byte must lie
@@ -65,6 +69,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "firmware"))
 import pdecomp   # noqa: E402
 import pcomp     # noqa: E402
+import envelope  # noqa: E402
 import fwdiff    # noqa: E402
 import respkg    # noqa: E402
 sys.path.insert(0, str(HERE.parents[1]))
@@ -331,13 +336,8 @@ def apply(zip_path, names, out_path=None):
 
     tail = trailing_offset(fw, stream_end)
     stream, touched = splice(fw, cuts, stream_end, factory, bytes(flat),
-                             min(tail, SRAM_AREA) - stream_end - 8)   # 8: the checksum word
-    if not pcomp.vendor_shape(stream):      # the boot loader's decoder is unseen
-        sys.exit("VERIFY failed: stream blocks not cut like the factory's")
-    if not pcomp.vendor_tokens(stream):
-        sys.exit("VERIFY failed: a block terminator without its map bit, or an "
-                 "extension byte 0 (the factory streams have neither)")
-    if HDR + len(stream) + 8 > SRAM_AREA:
+                             min(tail, SRAM_AREA) - stream_end)
+    if HDR + len(stream) > SRAM_AREA:
         sys.exit("recompressed stream (0x%x) runs into logical block 0x3C (file "
                  "0x%x), the area block 0's page 1 names" % (len(stream), SRAM_AREA))
     pad = tail - HDR - len(stream)
@@ -349,12 +349,16 @@ def apply(zip_path, names, out_path=None):
         out = bytearray(respkg.rebuild(bytes(out), resources))
     assert len(out) == len(fw), (len(out), len(fw))
 
-    # restore the whole-file 32-bit LE sum to 0 via one word of the zero padding
-    corr = HDR + len(stream)
-    corr += (-corr) & 3
-    assert corr + 4 <= tail and not any(out[corr:corr + 4]), "no free pad word"
-    struct.pack_into("<I", out, corr, (-checksum(out)) & 0xFFFFFFFF)
+    # restore the whole-file 32-bit LE sum to 0 in the last word, where the
+    # factory's own correction sits (the camera skips the sum when it is
+    # 0xFFFFFFFF); the padding after the stream stays zero (envelope E8)
+    last = struct.unpack_from("<I", out, len(out) - 4)[0]
+    struct.pack_into("<I", out, len(out) - 4, (last - checksum(out)) & 0xFFFFFFFF)
     assert checksum(out) == 0, "checksum fixup failed"
+    rule = envelope.check(bytes(out[HDR:]), folder(fw)[0])
+    if rule:        # the boot loader's decoder is unseen: stay in the factory's
+        sys.exit("VERIFY failed: the stream is outside the factory envelope "
+                 "(prime-iv/firmware/envelope.py): " + rule)
     bad = camera_checks(bytes(out))
     if bad:
         sys.exit("VERIFY failed: the camera's update checks: " + "; ".join(bad))
@@ -372,7 +376,7 @@ def apply(zip_path, names, out_path=None):
     lim = pb + max(o + z for _, o, z in respkg.parse(fw))
     while fw[lim] == 0:
         lim += 1
-    if out[tail:pb] != fw[tail:pb] or out[lim:] != fw[lim:]:
+    if out[tail:pb] != fw[tail:pb] or out[lim:-4] != fw[lim:-4]:
         sys.exit("VERIFY failed: image A or the trailer changed")
     if list(new) != list(old) or any(new[n] != resources.get(n, old[n]) for n in old):
         sys.exit("VERIFY failed: resource package files differ from the intended")

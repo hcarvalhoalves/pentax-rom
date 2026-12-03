@@ -117,7 +117,9 @@ def main():
                    "\n".join(r["log"])))
     if fails:
         print("fwtest: FAIL\n  " + "\n  ".join(fails))
-        print("fwtest: kept %s; report %s" % (r["workdir"], rep))
+        if r["workdir"]:
+            print("fwtest: kept %s" % r["workdir"])
+        print("fwtest: report %s" % rep)
         return 1
     print("fwtest: PASS; report %s" % rep)
     if not a.keep:

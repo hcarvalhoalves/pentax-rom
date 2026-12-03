@@ -15,8 +15,9 @@ the decompressed output so far, which may cross block boundaries).
 Every factory block ends its terminator as a flagged token (map bit 1, an
 offset-0 back-reference, in a new map word if the last is full), and no factory
 extension byte is 0 (no length 10, no 0xFF chain ending in 0); pcomp does the
-same (a match of length 10 + 255k is cut by one byte) and vendor_tokens() checks
-both, since a boot decoder may stop a block on that token rather than its length.
+same (a match of length 10 + 255k is cut by one byte), since a boot decoder may
+stop a block on that token rather than its length. envelope.py holds the rules
+(E1-E8) every stream must keep; apply.py and the emulator's NAND boot check them.
 
 Blocks are cut where the vendor's are: by decoded size, 0x8000 bytes for the
 first and 0x6000 for each later one (every factory stream, K-1 II 2.51 and KP
@@ -208,72 +209,10 @@ def _compress_py(data):
     return bytes(out)
 
 
-def block_outputs(stream):
-    """Decoded size of each block of a stream body (pdecomp format)."""
-    import pdecomp
-    p, out, sizes = 0, bytearray(), []
-    while True:
-        n = stream[p] << 8 | stream[p + 1]
-        p += 2
-        if n == 0:
-            return sizes
-        a = len(out)
-        if n == 0xE000:
-            out += stream[p:p + 0x6000]
-            p += 0x6000
-        else:
-            pdecomp.decompress_block(out, stream, p, n)
-            p += n
-        sizes.append(len(out) - a)
-
-
-def vendor_shape(stream):
-    """True if every block but the last decodes to 0x8000 (the first) or
-    0x6000 bytes, as in the factory streams."""
-    s = block_outputs(stream)
-    return all(n == (FIRSTOUT if i == 0 else BLOCKOUT) for i, n in enumerate(s[:-1]))
-
-
-def vendor_tokens(stream):
-    """True if, as in every factory stream, each block's terminator sits under
-    a map bit of 1 and no back-reference has an extension byte 0."""
-    p = 0
-    while True:
-        n = stream[p] << 8 | stream[p + 1]
-        p += 2
-        if n == 0:
-            return True
-        if n == 0xE000:
-            p += 0x6000
-            continue
-        end, q, mask, cmap = p + n - 2, p, 0, 0
-        while q < end:
-            if mask == 0:
-                cmap, mask = stream[q] << 8 | stream[q + 1], 0x8000
-                q += 2
-                continue
-            if cmap & mask:
-                s0 = stream[q]
-                q += 2
-                if s0 & 7 == 7:
-                    while True:
-                        b = stream[q]
-                        q += 1
-                        if b == 0:
-                            return False
-                        if b != 0xFF:
-                            break
-            else:
-                q += 1
-            mask >>= 1
-        if q != end or not cmap & mask:  # the 00 00 at end needs a 1 bit
-            return False
-        p += n
-
-
 if __name__ == "__main__":
     import time
     sys.path.insert(0, _HERE)
+    import envelope
     import pdecomp
     data = open(sys.argv[1], "rb").read() if len(sys.argv) > 1 else bytes(
         (i * 37 + (i >> 3)) & 0xFF for i in range(0x20000))
@@ -283,8 +222,7 @@ if __name__ == "__main__":
     dt = time.time() - t
     out, *_ = pdecomp.decompress(bytes(0x200) + stream, start=0x200)
     assert bytes(out) == data, "round-trip mismatch"
-    assert vendor_shape(stream), "blocks not cut like the vendor's"
-    assert vendor_tokens(stream), "terminator or extension byte unlike the vendor's"
+    assert envelope.check(stream) is None, envelope.check(stream)
     # cross-check the two backends agree
     assert compress(data) == _compress_py(data), "native != python"
     print("ok (%s): 0x%x bytes -> 0x%x stream (%.2fx) in %.2fs" %

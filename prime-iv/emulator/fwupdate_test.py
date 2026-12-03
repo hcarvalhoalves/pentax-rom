@@ -22,6 +22,9 @@ Everything runs in a private cache (a fresh NAND and card); only the QEMU
 build is shared. env: ICOUNT (default shift=3,sleep=off), QEMU_DIR,
 PENTAX_CACHE (for the build). macOS only (hdiutil).
 
+First the file's stream must be inside the factory envelope
+(prime-iv/firmware/envelope.py, the rules the board's NAND boot holds it to):
+a file outside fails at once, naming the rule, before any emulator stage.
 PASS = all three stages: the file passes the camera's checks
 (apply.camera_checks), the updater logs "user fw update complete!" with no
 refusal, the NAND holds exactly file[0x200:0x1000200] (the map in block 0,
@@ -44,7 +47,7 @@ R = os.path.dirname(os.path.abspath(__file__))
 sys.path[:0] = [R, os.path.join(R, "..", "firmware"), os.path.join(R, "..", "patches")]
 import apply  # noqa: E402
 import nandfw  # noqa: E402
-import pcomp  # noqa: E402
+import envelope  # noqa: E402
 
 # body: (cache and keys name, card file name, update screen mode id); FACT,
 # ARCHITECTURE.md "The user update" (the C:\ names) and the runs' New Mode Id
@@ -115,8 +118,12 @@ def vet(fw, body, boot, launch, display=False, manual=False):
     if body not in BODIES:
         sys.exit("PRIME IV %s: no update test for this body yet (KP, K-1 Mark II)" % body)
     sub, name, mode = BODIES[body]
+    rule = envelope.check(fw[0x200:], body)
+    print("fwtest: factory envelope (envelope.py): %s" % (rule or "pass"))
+    if rule:        # the board's NAND boot refuses it too: no emulator stages
+        return dict(fails=["envelope: " + rule], facts=[("factory_envelope", rule)],
+                    proves="", log=[], workdir=None)
     fails = ["camera_checks: " + b for b in apply.camera_checks(fw)]
-    shape = pcomp.vendor_shape(fw[0x200:]) and pcomp.vendor_tokens(fw[0x200:])
 
     main_cache = os.environ.get("PENTAX_CACHE",
                                 os.path.expanduser("~/.cache/pentax-rom"))
@@ -254,8 +261,7 @@ def vet(fw, body, boot, launch, display=False, manual=False):
         ("header_project", "0x%x" % u32(0x18)),
         ("camera_checks", "FAIL" if apply.camera_checks(fw) else
          "pass (size, type 2, compressed, project marks, whole-file sum, sub-MCU image)"),
-        ("factory_stream_shape", "pass" if shape else
-         "FAIL (block sizes / token rules differ from the factory streams)"),
+        ("factory_envelope", "pass (E1-E8, prime-iv/firmware/envelope.py)"),
         ("boot_before", "NAND programmed with %s (nandfw.py write); booted image sha256 %s "
          "(--boot-fw's: %s); %s at %s s virtual"
          % (os.path.basename(boot), before_sha, "yes" if before_sha == boot_img else "NO",
@@ -284,7 +290,8 @@ accepted this file through its own update path, wrote it to its NAND byte for
 byte, and then booted the flashed image from the NAND and took a still. The
 boot from the NAND is a model of the camera's pre-loader (boot ROM / IPL,
 not in any image): it follows the map the updater writes and decodes the
-stream as pdecomp.py does. It does not prove the real pre-loader decodes the
+stream as pdecomp.py does, and only inside the factory envelope
+(envelope.py). It does not prove the real pre-loader decodes the
 flashed stream, nor the real sub-MCU's boot loader (also not in the image;
 the board's follows the protocol the DSP side expects). See
 prime-iv/patches/README.md, "Flashing a real body".""" % body
