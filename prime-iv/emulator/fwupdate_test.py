@@ -120,7 +120,7 @@ def vet(fw, body, boot, launch, display=False, manual=False):
     sub, name, mode = BODIES[body]
     rule = envelope.check(fw[0x200:], body)
     print("fwtest: factory envelope (envelope.py): %s" % (rule or "pass"))
-    if rule:        # the board's NAND boot refuses it too (nand-strict=on): no emulator stages
+    if rule:        # the board's NAND boot refuses it too: no emulator stages
         return dict(fails=["envelope: " + rule], facts=[("factory_envelope", rule)],
                     proves="", log=[], workdir=None)
     fails = ["camera_checks: " + b for b in apply.camera_checks(fw)]
