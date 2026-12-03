@@ -1330,8 +1330,17 @@ No camera's data is copied. The KP 1.31 uses the same logic, sectors, FTL and pa
 **The backup, `E:\Adjust.bin`.** The user update writes ADJUST_GENERAL back from its backup file
 `E:\Adjust.bin` (F, board, both bodies, factory files: with the package's template `ffffffff 0 0 0`
 there, every updated NAND booted with E000; with the record there, sector 0x1101 keeps it and the
-boot after the update shows no E000). Which call does the write is not traced (INF: the update's
-user-data step, FUN_405142ac(…, 1), item 0x35). A body's backup matches its record (INF: the factory
+boot after the update shows no E000). The write is the updater's restore of drive J from E:
+(F, K-1 II static and both bodies traced with the trace plugin during `fwtest.py`, see
+[ARCHITECTURE.md, Factory adjust records](../firmware/ARCHITECTURE.md#factory-adjust-records)): once
+the firmware and resources are written, the user update FUN_40514E08 (KP: the call at 0x405F5D98)
+calls FUN_40671BC4 (KP 0x407382D8), which calls every adjust slot's backup-file load
+(LoadFlashMemoryFromFile FUN_40622840, KP 0x40704F20): it reads the slot's E: file and writes the
+record only where the file differs from the NAND (FUN_40622364, KP 0x40704A44). With the template
+in `E:\Adjust.bin` exactly one record was written on each body, ADJUST_GENERAL (record object
+0x41214608, KP 0x41012AE0), and the next boot showed E000; with the record there nothing differs and
+nothing is written (INF from the same compare). FUN_405142ac(…, 1) (item 0x35) is not the write: it
+runs twice earlier in the update and only posts a message. A body's backup matches its record (INF: the factory
 writes both; real bodies show no E000 after an update), so [`mknand.py`](mknand.py) writes the same
 16 bytes into `E:\Adjust.bin`; the other E: files stay the package's templates. A NAND made before
 this (2026-12-02) has the template there and shows E000 after an emulated update; delete
