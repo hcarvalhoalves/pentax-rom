@@ -1,0 +1,37 @@
+# K-1 Mark II from the factory settings (M, ISO 100): ISO 400, then Rec menu 2 >
+# D-Range Settings > Highlight Correction On, then a viewfinder still; the run
+# then ends. The JPEG's MakerNote reads `On; Enabled` (exiftool
+# -DynamicRangeExpansion) and the board's readout line says gain 2.000, not 4:
+# the firmware records 1 EV under and lifts it with the tone table. At ISO 100
+# the menu greys out On and the JPEG says Off.
+#   MACHINE_OPTS=keys=prime-iv/emulator/keys/k1-highlight-correction.keys \
+#     ICOUNT=shift=3,sleep=off DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip
+wait 60000 New Mode Id 1
+# ISO button, rear dial two stops up, OK
++500 o
++1300 dot
++2100 dot
++2900 ret
+# MENU, rear dial to Rec page 2, down to D-Range Settings, into it, open the
+# Highlight Correction choices (cursor on Auto), down to On, OK, out
++3700 m
++4500 dot
++5300 down
++6100 down
++6900 down
++7700 down
++8500 down
++9300 right
++10100 right
++10900 down
++11700 ret
++12500 m
++13300 m
+# half-press, then the full press
++14100 s down
++16100 spc down
++16600 spc up
++17100 s up
+wait 30000 New Mode Id 4
+wait 30000 New Mode Id 1
++500 quit
