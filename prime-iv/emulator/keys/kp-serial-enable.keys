@@ -1,0 +1,27 @@
+# KP: turn on the serial shell's input with the Development Menu (page 6,
+# SERIAL INPUT EN <DIS> -> <EN>, OK); EMULATION.md, "Serial console shell".
+# Needs the Development Menu card (devmenu_card.py) and the door open; the
+# setting goes to the NAND, so the shell answers from the next boot on, run
+# with NAND_KEEP=1 and the door closed:
+#   MACHINE_OPTS=door-open=on,keys=prime-iv/emulator/keys/kp-serial-enable.keys \
+#     ICOUNT=shift=3,sleep=off ./launch.sh kp_v131.zip
+#   NAND_KEEP=1 SERIAL=socket,path=con.sock,server=on,wait=off ./launch.sh kp_v131.zip
+# Page 1 is up about 1.8 s after power-on; the rear e-dial (comma) steps to page 6,
+# whose cursor already sits on SERIAL INPUT EN.
+4000 comma down
+4300 comma up
+5500 comma down
+5800 comma up
+7000 comma down
+7300 comma up
+8500 comma down
+8800 comma up
+10000 comma down
+10300 comma up
+# <DIS> -> <EN>, then OK applies: the camera saves and shuts down by itself
+13000 right down
+13300 right up
+16000 ret down
+16300 ret up
+wait 10000 Good-bye
++1000 quit

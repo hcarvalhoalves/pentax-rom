@@ -1,0 +1,27 @@
+# K-1 Mark II: turn on the serial shell's input with the Development Menu (page 6,
+# SERIAL INPUT EN <DIS> -> <EN>, OK); EMULATION.md, "Serial console shell".
+# Needs the Development Menu card (devmenu_card.py) and the door open; the
+# setting goes to the NAND, so the shell answers from the next boot on, run
+# with NAND_KEEP=1 and the door closed:
+#   MACHINE_OPTS=door-open=on,keys=prime-iv/emulator/keys/k1-serial-enable.keys \
+#     ICOUNT=shift=3,sleep=off ./launch.sh k1II_v251.zip
+#   NAND_KEEP=1 SERIAL=socket,path=con.sock,server=on,wait=off ./launch.sh k1II_v251.zip
+# Page 1 is up about 1.1 s after power-on; the rear e-dial (dot) steps to page 6,
+# whose cursor already sits on SERIAL INPUT EN.
+4000 dot down
+4300 dot up
+5500 dot down
+5800 dot up
+7000 dot down
+7300 dot up
+8500 dot down
+8800 dot up
+10000 dot down
+10300 dot up
+# <DIS> -> <EN>, then OK applies: the camera saves and shuts down by itself
+13000 right down
+13300 right up
+16000 ret down
+16300 ret up
+wait 10000 Good-bye
++1000 quit

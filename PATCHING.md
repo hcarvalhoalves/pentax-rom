@@ -20,7 +20,7 @@ the emulated update in
 ```sh
 ./patch.py kp_v131.zip --list                     # the patches for this body that apply
 ./patch.py k1II_v251.zip seasonal_custom_image    # -> k1II_v251_seasonal_custom_image.zip
-./patch.py kp_v131.zip serial_shell seasonal_custom_image -o kp_custom.zip
+./patch.py kp_v131.zip seasonal_custom_image log_custom_image -o kp_custom.zip
 ```
 
 `patch.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]` applies the patches in the

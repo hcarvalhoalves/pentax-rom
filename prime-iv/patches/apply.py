@@ -74,8 +74,10 @@ sys.path.insert(0, str(HERE))      # the patches: k1.NAME, kp.NAME, common.*
 FOLDERS = {"K-1 Mark II": "k1", "KP": "kp"}   # body (detect.py) -> patch folder
 RENAMED = {"kp_custom_image_k1": "kp/seasonal_custom_image",   # earlier names
            "custom_image_k1": "kp/seasonal_custom_image",
-           "log_custom_image_kp": "kp/log_custom_image",
-           "serial_shell_kp": "kp/serial_shell"}
+           "log_custom_image_kp": "kp/log_custom_image"}
+REMOVED = dict.fromkeys(("serial_shell", "serial_shell_kp"), "removed: enable the "
+                        "shell with Development Menu page 6, SERIAL INPUT EN (see "
+                        "prime-iv/emulator/EMULATION.md, Serial console shell)")
 
 HDR = 0x200
 
@@ -226,6 +228,8 @@ def load(fw, name):
     of the other body belongs to."""
     body, mine = folder(fw)
     stem, d = Path(name).stem, Path(name).parent.name
+    if stem in REMOVED:
+        sys.exit("%s: %s" % (name, REMOVED[stem]))
     if d in ("", mine) and (HERE / mine / (stem + ".py")).is_file():
         return importlib.import_module("%s.%s" % (mine, stem))
     owners = [b for b, f in FOLDERS.items() if (HERE / f / (stem + ".py")).is_file()

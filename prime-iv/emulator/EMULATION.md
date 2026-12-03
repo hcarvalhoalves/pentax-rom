@@ -230,17 +230,15 @@ MODEL=kp NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.
 ```
 
 - The board boots from the NAND only ([Boot from the NAND](#boot-from-the-nand)): it decodes the flashed image to 0x40000000 and starts both CPUs at the body's image B entry (`PentaxBody.entry`: K-1 II 0x40200000, KP 0x40300000). Core 1 parks itself, exactly as on the camera. For disassembly, `python3 prime-iv/firmware/pdecomp.py fwdc240b.bin k1ii_plain.bin` gives the same flat image (K-1 II 32 MB, KP 19 MB, VA 0x40000000).
-- UART ch5, the console, goes to `out/console.txt`. Use `-serial stdio` instead for live output. RX is modelled (the serial reaches the firmware's shell); B's shell still ignores input unless DebugService's factory-only "serial input" flag is set, which the `serial-shell` debug patch forces. See [Serial console shell](#serial-console-shell).
+- UART ch5, the console, goes to `out/console.txt`. Use `-serial stdio` instead for live output. RX is modelled and follows the receiver enable (SCR.RXE): a stock firmware turns RX off and the console is output only until the Development Menu's SERIAL INPUT EN is set. See [Serial console shell](#serial-console-shell).
 - Console prefixes: `[Cx]` is core 1 (image A, "CpuCore"); `[Dx]` is core 0 (image B, "DspCore"). The number is the firmware's millisecond tick, and the bracketed name is the task.
 - `DISPLAY_OPT` picks the LCD output (default `-display none`): `DISPLAY_OPT="-display cocoa"` opens a 720x480 window, `DISPLAY_OPT="-vnc :0"` serves it over VNC. `QMP=sock` adds a QMP socket (`-qmp unix:sock,server,wait=off`; macOS limits the path to 103 bytes, so use a short relative one).
 
 ### Serial console shell
 
-Image B runs a debug command shell (task `Shell`) on the console UART (ch5). Its
-RX path is modelled faithfully ([`soc.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/soc.c) `pentax_uart_rx`: a byte typed into QEMU's serial lands in
-the RX FIFO, sets SSR.RDRF (+3 bit 2), reports in FBYTE, and raises the ch5 RX
-interrupt), so typed bytes reach the firmware exactly as on hardware. Two things
-gate using it:
+Image B runs a debug command shell (task `Shell`) on the console UART (ch5).
+A stock camera keeps it output only: B turns the receiver on and off with
+the flag below. Two things are needed to type into it:
 
 1. **Attach the serial so you can type.** The launcher's `SERIAL` env var hands
    QEMU a chardev for ch5 while still logging every byte to `console.txt` (via
@@ -249,27 +247,49 @@ gate using it:
    - `SERIAL="socket,path=/tmp/con.sock,server=on,wait=off"` — then `nc -U /tmp/con.sock` (or a script) connects; keeps the LCD/QMP free.
    - `SERIAL=pty` — QEMU prints the pty path to open with a terminal.
 
-2. **The firmware only reads input in a factory mode.** B's shell (0x406788A4)
-   reads the UART only when DebugService's "serial input" flag is set
-   (FUN_4050785C). That flag is set only by the factory mode-set service
-   (`SERIAL INPUT : %s`, 0x409050A8), which reads an authenticated factory file
-   from the card; the emulator does not forge or bypass that file. (The
-   Development Menu's page 6 item SERIAL INPUT EN calls the same setter without
-   that file, see [Debug menu](#debug-menu-development-menu); not tried yet.)
-   Without it the console prints `Serial Input is disabled!` and stays output only. To use the
-   shell, flash the `serial-shell` debug patch (see
-   [`prime-iv/patches`](../patches/README.md)), which flips the one instruction
-   in the flag getter so it always reports enabled. The patch is debug-only; it
-   skips the gate and should not ship in a real firmware.
+2. **Turn on serial input: Development Menu page 6, SERIAL INPUT EN.** B's
+   shell (0x406788A4) asks DebugService's "serial input" getter (FUN_4050785C;
+   KP 0x405E6E78) once at start-up. When it reports 0, B prints `Serial Input
+   is disabled!` and clears ch5 SCR.RXE (bit 1; K-1 II 0x40201661 via
+   FUN_4068a9a8, KP 0x40301639). The console init set RXE about 0.3 s
+   earlier, so a byte sent before that line is still taken, as on the chip.
+   The flag is the NAND record word +0x28 = 0x5AA5A55A, written by the setter
+   FUN_40507828 (KP 0x405E6E44). Two places call the setter: the factory
+   mode-set service (`SERIAL INPUT : %s`, 0x409050A8, from an authenticated
+   card file) and page 6 of the [Debug menu](#debug-menu-development-menu),
+   item SERIAL INPUT EN. The board models RXE
+   ([`soc.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/soc.c)
+   `pentax_uart_rx`: while RXE is clear a byte from the host is lost; with it
+   set the byte lands in the RX FIFO, sets SSR.RDRF, shows in FBYTE and raises
+   the ch5 RX interrupt when RIE is set).
 
-Full launch (K-1 II; the same name and command for the KP with `kp_v131.zip`):
+   Two runs, the first with the Development Menu card and the door open, the
+   second from the NAND the first saved, with the door closed. The keys
+   scripts [`keys/k1-serial-enable.keys`](keys/k1-serial-enable.keys) and
+   [`keys/kp-serial-enable.keys`](keys/kp-serial-enable.keys) step the rear
+   e-dial to page 6 (the cursor is already on SERIAL INPUT EN `<DIS>`), press
+   Right (`<EN>`) and OK. The camera then saves and shuts down by itself
+   (`Good-bye...`), and the script quits.
 
 ```sh
-./patch.py k1II_v251.zip serial_shell -o k1_serial.zip
-SERIAL="socket,path=/tmp/con.sock,server=on,wait=off" DISPLAY_OPT="-display none" \
-  ICOUNT=off ./launch.sh k1_serial.zip &
+# the Development Menu card as in "Debug menu" (mksd.sh + devmenu_card.py),
+# in a cache of its own (KP: kp/, kp-serial-enable.keys, kp_v131.zip)
+export PENTAX_CACHE=~/.cache/pentax-shell; mkdir -p $PENTAX_CACHE/k1
+cp card.img $PENTAX_CACHE/k1/sd.img
+MACHINE_OPTS=door-open=on,keys=prime-iv/emulator/keys/k1-serial-enable.keys \
+  ICOUNT=shift=3,sleep=off ./launch.sh k1II_v251.zip
+# every later boot of this NAND has the shell (door closed)
+NAND_KEEP=1 SERIAL="socket,path=/tmp/con.sock,server=on,wait=off" \
+  DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip &
 nc -U /tmp/con.sock                 # type a command, Enter; prompt is "->"
 ```
+
+Verified (F, fork `a708398`, both bodies, `ICOUNT=shift=3,sleep=off`, `FIRST_BOOT=skip`;
+`SYS_help` sent 8 times once the status screen was up): the stock NAND
+prints `Serial Input is disabled!` and answers none; after the page-6 run
+the next boot prints no such line and answers all 8 with the command
+table. Before the fix the stock firmware answered as well. (A `serial_shell`
+debug patch that forced the getter was removed in favour of page 6.)
 
 The prompt is `->`. Commands come from three tables (built-ins, plus
 `A:\cmd_cc.txt` core-1 and `A:\cmd_dc.txt` core-0 names extracted from the
@@ -1234,7 +1254,7 @@ Results (F; `128 blocks written` on the board means no retry, a retry writes its
 | stock `fwdc232b.bin` | `cpu fw is compressed.` | passed | `udpating cpu fw...` at 7.93 s (128 blocks, no `com err`, the sub-MCU flash's SHA-256 77c182e3...7365 = the file's decoded sub-MCU image), `updating dsp fw...` at 9.47 s, `updating resource...`, `Resource Update success!`, `user fw update complete!` at 14.07 s; screen `COMPLETE` | block 0 maps logical 0x3C..0x3F to 61..64 and the 128 to 1..128; the 128 blocks hold file[0x200:0x1000200]; decoded: identical to `pdecomp.py fwdc232b.bin` |
 | `patch.py kp_v131.zip noop_repack` | same | passed | same (complete at 14.09 s) | identical to the stock flat image (the stream differs: pcomp's) |
 | `patch.py kp_v131.zip seasonal_custom_image` | same | passed | same | identical to apply.py's flat image |
-| `patch.py kp_v131.zip serial_shell seasonal_custom_image` | same | passed | same (complete at 14.11 s; also `fwtest.py`: PASS) | identical to apply.py's flat image |
+| `patch.py kp_v131.zip serial_shell seasonal_custom_image` (a debug patch since removed) | same | passed | same (complete at 14.11 s; also `fwtest.py`: PASS) | identical to apply.py's flat image |
 | stock with one byte flipped (0x100000 ^= 1), sum not restored | same | **refused**: `UpdateFirmwareForUser : FirmwareData Invalid!` (whole-file sum 0xFFFFFFFF) | none | untouched (no map in block 0) |
 | stock with one literal of the sub-MCU stream changed (file +0x7E1200, image +0x170C in block 5, +1), whole-file sum restored | same | **refused** at 7.80 s: `FirmwareData Invalid!` (the decoded sub-MCU image's big-endian sum is no longer 0) | none | untouched |
 | as above plus a second literal -1 in the same byte lane (image +0x1710), so the sub-MCU image's sum still holds, whole-file sum restored | same | passed | complete at 14.07 s, no `com err`; the sub-MCU flash holds the corrupted image (SHA-256 f8414dda...a1a2 = that file's decoded image) | the stock image |
@@ -1282,7 +1302,7 @@ MACHINE_OPTS=door-open=on,keys=prime-iv/emulator/keys/k1-debug-menu.keys \
 - **Does not open:** door closed (the status screen, as a normal start, also on the KP); door open with no files, with only one of the two, with a wrong last byte in `DEVELOP.MOD`, or with the K-1 II's file name on a KP: `TriggerShutDown(3)` and `Good-bye...` at about 2 s. An empty mode-set file, or one with only an authenticated token (`[SW_DEBUG_MENU EN]`), enters the developers application, shows nothing and shuts down the same way.
 - **Key D** opens and closes the door while the camera runs: opened on the status screen, the firmware shuts down (`[SwitchSe] TriggerShutDown(3)!`).
 
-Nothing on the pages was run (they write factory data, see the care note in ARCHITECTURE.md); only the menu and its navigation are verified.
+Nothing else on the pages was run (they write factory data, see the care note in ARCHITECTURE.md): only the menu, its navigation and page 6's SERIAL INPUT EN ([Serial console shell](#serial-console-shell)) are verified.
 
 ### E000
 
@@ -1750,7 +1770,7 @@ from 4 to 1. No new errors appear.
 - **Fixed: K-1 II LV freeze in about 1 of 20 LV sessions** (k1hang/lv; was "1 in 5-10 raw sessions"). Verifier, fixed build, with the guest-timed session script (L retried once if missed): 0 frozen in 72 sessions under extra host load; the old build froze 1 in 24 under the same load. FACT (g14 trace): in LV the second aperture drive FUN_4057FB8C finds 0xD000202C bit 7 already high, so the ack starts at sub-MCU command 7; B's first poll of 0xD0002038 bit 7 came before it and B slept; image A's DPU chip-select read-modify-write of the same port (FUN_400149C4, lr 0x4000BD44 / 0x4000BDAC, key scan, about 9000 reads per 45 s) read the ack 2 ms after its start, which ended it on the board; B's 1 ms sleep stretched to 15 ms under host load and B then polled at lr 0x4057FBF8 forever: no drive event 0x40000B, the LV 3A hold stayed, LV stopped after about 8 `FRAME DROP` lines and L was ignored (no 400008). Not caused by `sensor-raw` or the `k1hle` job-7 hooks (the old plugin without raw froze too). Load dependent: 7 freezes in 144 unfixed sessions. Fix: only the requesting core's read ends the ack ([`io.c`](https://github.com/hcarvalhoalves/qemu/blob/pentax/hw/arm/pentax/io.c)). Fixed board: 0 in 128 sessions (k1hang/lv) and 0 in 24 more in the real tree (k1hang/fix, `sensor-raw`, 4 at once). The earlier `lvm.sh` failures (2 of 5) were probably this race (INF: those runs were not traced). Host-timed harnesses can also count a slow guest as frozen (QEMU killed before L is handled); `k1hang/lv/s.sh` waits on guest events instead.
 - **High-ISO NR is not computed.** ELA and SPR "finish" 100 ms after their start and move no pixels (SPR works in place, so the picture is just not denoised; later stages that read ELA's output see stale memory; the JPEGs look normal). Which ELAINTF bit means "done" (0x02, 0x10 or 0x20; the ISR takes any) is not known; the board sets 0x02.
 - Release gate, mirror and exposure are HLE on the K-1 II (see [Capture (shutter)](#capture-shutter); the KP does not need them); the rest of what is HLE or missing in a shot is in [Open problems (common)](#open-problems-common). LV prints one `FRAME DROP` at its start (it printed one every pass, about 7 a second, before the B2Y timing fix in [Performance](#performance)).
-- **Shell input** is gated by DebugService's factory-only "serial input" flag, so a stock firmware prints `Serial Input is disabled!` and the console stays output only. The emulator's UART RX is faithful; the gate lives in the firmware (B's shell 0x406788A4 reads only when FUN_4050785C reports the flag, set solely by the factory mode-set service 0x409050A8 from an authenticated card file, which the emulator does not forge). For debugging, the `serial-shell` debug patch flips the flag getter so the shell accepts input. Verified on both bodies: typing `SYS_help` over the serial lists the command table. See [Serial console shell](#serial-console-shell).
+- **Shell input** is gated by DebugService's "serial input" flag, so a stock firmware prints `Serial Input is disabled!`, turns the console's receiver off (SCR.RXE) and stays output only. Development Menu page 6, SERIAL INPUT EN, sets the flag in the NAND; from the next boot `SYS_help` over the serial lists the command table (verified on both bodies). The board drops host bytes while RXE is clear (until fork `a708398` it took them, and the stock shell answered). See [Serial console shell](#serial-console-shell).
 - **The LCD blanks after a viewfinder shot** as the KP's does (see [LCD off after a viewfinder shot](#lcd-off-after-a-viewfinder-shot)): event 0x3F7 comes from the power hold falling, not from the AE sensor or `WaitNormalAdEnd`. `WaitNormalAdEnd` is image A's ADC averaging (FACT): FUN_40005690 starts 32 samples of its ADC 0x2C010400 (channels 1 and 3, data +0x14 / +0x1C, busy +0xC bit 0; FUN_4008C164 per timer tick, FUN_4008C0AC) and waits 20 ms for them. With the 1 ms tick fix ([Performance](#performance)) it ends: one `TimeUp!!( WaitNormalAdEnd )` at boot in a 40 s run (it was every ~126 ms with the slow tick), and its values (0 today) did not change the metered exposure (constant 0, 0x100, 0x200, 0x3FF tried).
 
 ## PENTAX KP 1.31

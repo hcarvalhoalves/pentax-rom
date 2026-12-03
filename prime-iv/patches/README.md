@@ -33,8 +33,8 @@ emulator:
 Give several patches to apply them together, in the order listed:
 
 ```sh
-./patch.py kp_v131.zip serial_shell seasonal_custom_image
-# -> kp_v131_serial_shell+seasonal_custom_image.zip
+./patch.py kp_v131.zip seasonal_custom_image log_custom_image
+# -> kp_v131_seasonal_custom_image+log_custom_image.zip
 ```
 
 Each patch's original bytes are checked against the image as the earlier
@@ -60,13 +60,13 @@ body's own):
 
 | Folder | Body | Patches |
 |---|---|---|
-| [`k1/`](k1/) | K-1 Mark II 2.51 | `log_custom_image`, `noop_repack`, `seasonal_custom_image`, `serial_shell` |
-| [`kp/`](kp/) | KP 1.31 | `seasonal_custom_image`, `log_custom_image`, `noop_repack`, `serial_shell` |
+| [`k1/`](k1/) | K-1 Mark II 2.51 | `log_custom_image`, `noop_repack`, `seasonal_custom_image` |
+| [`kp/`](kp/) | KP 1.31 | `seasonal_custom_image`, `log_custom_image`, `noop_repack` |
 | [`common/`](common/) | (code both import; not patches) | `noop_repack` (the one module behind both bodies' `noop_repack`), `log_curve` (the Log curve, cave layout) |
 
-A name may carry its folder (`kp/serial_shell`). Renamed in the move to the
+A name may carry its folder (`kp/log_custom_image`). Renamed in the move to the
 folders: `kp_custom_image_k1` -> `kp/custom_image_k1`, `log_custom_image_kp` ->
-`kp/log_custom_image`, `serial_shell_kp` -> `kp/serial_shell`; then
+`kp/log_custom_image`; then
 `kp/custom_image_k1` -> `kp/seasonal_custom_image`, the K-1 II patch's name
 (the old names fail with a message giving the new one; every output is
 byte-identical; the KP port's output zip is now `kp_v131_seasonal_custom_image.zip`).
@@ -101,12 +101,9 @@ for. Optional, for patches that add code or data:
   pipeline: the output is the factory update file byte for byte (same
   sha256), which checks the pipeline (see
   [Flashing a real body](#flashing-a-real-body)).
-- **`serial_shell`** (`k1/`, `kp/`) — **debug patch.** Let
-  the debug command shell take input on the serial console. One instruction in
-  DebugService's "serial input" flag getter (`cmp r1,#1` -> `cmp r1,r1`) is
-  flipped so it always reports enabled, skipping the factory-file gate the stock
-  firmware requires. Flash it, attach the serial (`SERIAL=...` on the launcher),
-  and type commands (`SYS_help` lists them). Debug-only; see
+- **`serial_shell`** — removed (`serial_shell` and `serial_shell_kp` now fail
+  with a message): Development Menu page 6, SERIAL INPUT EN, turns the serial
+  shell's input on without a patch; see
   [Serial console shell](../emulator/EMULATION.md#serial-console-shell).
 - **`seasonal_custom_image`** (`k1/`) — enable the four hidden seasonal Custom Image
   looks on the K-1 II 2.51 (HARUBENI / KATEN / KYUSHU / FUYUNO). The look data
@@ -142,11 +139,11 @@ for. Optional, for patches that add code or data:
   reads **V. LOG** in every language (Custom Image screen, control panel,
   RAW development: its one label block, repointed); its icon still draws
   FLAT and the maker note keeps Flat's ImageTone 11. Composes with each body's
-  `seasonal_custom_image` and `serial_shell`, in any order:
+  `seasonal_custom_image`, in either order:
 
   ```sh
   ./patch.py k1II_v251.zip log_custom_image
-  ./patch.py k1II_v251.zip seasonal_custom_image serial_shell log_custom_image
+  ./patch.py k1II_v251.zip seasonal_custom_image log_custom_image
   ./patch.py kp_v131.zip log_custom_image
   ./patch.py kp_v131.zip seasonal_custom_image log_custom_image
   ```
@@ -222,7 +219,8 @@ decoder itself is unseen, so there may be others.
 Proved on the emulated KP 1.31 ([EMULATION.md](../emulator/EMULATION.md#firmware-update-kp)),
 with the update file on the card and the firmware's own update screen:
 - the stock file, `noop_repack`, `seasonal_custom_image` and the set
-  `serial_shell seasonal_custom_image` all pass the load and the validity
+  `serial_shell seasonal_custom_image` (a debug patch since removed) all pass
+  the load and the validity
   check, and the camera flashes them: the image read back from the NAND
   decodes to exactly `apply.py`'s flat image (and the patched zip boots and
   takes a still in the emulator);
@@ -309,8 +307,9 @@ Staged order, each step only after the one before worked on the body:
 2. **No-op repack**: `./patch.py kp_v131.zip noop_repack` writes the factory
    `fwdc232b.bin` itself (check its sha256 against the factory file's), so
    this is a second stock reflash: optional.
-3. **Small patch**: e.g. `serial_shell` (one word, one stored block). The first
-   stream of ours the boot loader meets. **This step is a real risk to the
+3. **Small patch**: `log_custom_image` (four stored blocks, the KP's smallest;
+   on a K-1 II, `seasonal_custom_image`, one stored block). The first stream of
+   ours the boot loader meets. **This step is a real risk to the
    body, not a dry run.** The updater accepts the file (emulated), but if the
    boot loader cannot decode the stream the camera will not boot, and the MENU
    reflash lives in the image that no longer boots: a failed step 3 most likely
