@@ -98,6 +98,10 @@ def checksum(buf):
 
 
 FLASHED = 0x200 + 128 * 0x20000   # the updater writes file[0x200:FLASHED] to NAND
+# Logical blocks 0x3C..0x3F (file 0x780200..) are what block 0's page 1, the
+# boot block's sram-code LUT, names (FACT: the updater and the KP's SD Writer);
+# every factory stream ends far below, so the stream stays out (INF).
+SRAM_AREA = 0x200 + 0x3C * 0x20000
 SIZE = 0x1201610   # the loader's literal file size, KP and K-1 II alike
 
 
@@ -327,12 +331,15 @@ def apply(zip_path, names, out_path=None):
 
     tail = trailing_offset(fw, stream_end)
     stream, touched = splice(fw, cuts, stream_end, factory, bytes(flat),
-                             tail - stream_end - 8)   # 8: the checksum word
+                             min(tail, SRAM_AREA) - stream_end - 8)   # 8: the checksum word
     if not pcomp.vendor_shape(stream):      # the boot loader's decoder is unseen
         sys.exit("VERIFY failed: stream blocks not cut like the factory's")
     if not pcomp.vendor_tokens(stream):
         sys.exit("VERIFY failed: a block terminator without its map bit, or an "
                  "extension byte 0 (the factory streams have neither)")
+    if HDR + len(stream) + 8 > SRAM_AREA:
+        sys.exit("recompressed stream (0x%x) runs into logical block 0x3C (file "
+                 "0x%x), the area block 0's page 1 names" % (len(stream), SRAM_AREA))
     pad = tail - HDR - len(stream)
     if pad < 0:
         sys.exit("recompressed stream (0x%x) overruns the trailing sections at "

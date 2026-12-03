@@ -16,8 +16,9 @@ with NANDs the updater wrote on the board, EMULATION.md):
   it), 128 KiB a block, into the main areas of 128 good physical blocks from
   1 (up to 0xBF); their spares stay erased;
 - block 0: the 128-entry map at main +0x1000 and the map of logical blocks
-  0x3C..0x3F at +0x800; the rest of block 0 (the parameter area at 0) is
-  kept as it was;
+  0x3C..0x3F at +0x800 (pages 2 and 1 of the boot block: the "sdram code"
+  and "sram code" LUTs, FACT from the KP's SD Writer); the rest of block 0
+  (page 0, the FUJITSU! header, erased on a new image) is kept as it was;
 - drive A: holds the package's A: files (the updater's resource step); a new
   image is made by mknand.py (A:, B:, E: from the package, the ADJUST_GENERAL
   record and its backup E:Adjust.bin); in an existing one only A: is replaced, so settings (partition 0,
