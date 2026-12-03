@@ -150,7 +150,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] **Queued after the shared-core lanes (decided 2026-12-03), to remove the last hooks:**
   - [ ] **CAPT shutter speed** from the drive model: the still's Tv from reload-timer ch0's count (Tv = count x 4 / 27 MHz), not the recipe read; **CAPT aperture** from the aperture model (shared-core item "Lens: ... Aperture")
   - [ ] **Retire `af=0` entirely** (user decision): the AF sensor link is always modelled, as on a body, so image A clears its release lock itself and **RGATE** goes (it acts only with `af=0`); move every `af=0` keys script, doc and default (e.g. `lv-still.keys`) to the default AF and re-run them
-  - [ ] **`FIRST_BOOT=skip` without MARK / APO:** start skipped runs from a cached copy of a NAND that has been through the first-boot setup, per body, so the opt-in hooks go
+  - Not planned (user decision): `FIRST_BOOT=skip` keeps MARK / APO as an opt-in test flag (off by default; normal runs have no first-boot hooks)
 
 ### PENTAX K-1 Mark II 2.51
 
