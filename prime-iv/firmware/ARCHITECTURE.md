@@ -48,7 +48,67 @@ An earlier emulation plan assumed a Milbeaut M10V (quad Cortex-A7 plus a Cortex-
 | 0xF8000000-0xF81FFFFF                                                               | Strongly-ordered                                    | MPCore private region at 0xF8100000; PL310 at 0xF8102000                                                                                                                                                                                                                                                |
 | 0xFFE00000-0xFFFFFFFF                                                               | Strongly-ordered                                    | IPCU mailbox/semaphore at 0xFFF50000; XDMAC at 0xFFF51000; external interrupt unit at 0xFFF6F000. The boot ROM is presumably also here, but the image never references it.                                                                                                                              |
 
-## How it boots, in one paragraph
+## Boot
+
+Power-on to both cores, then each core's own start. Colours in the first two diagrams: teal FACT (traced in the KP's factory SD Writer and image B's NAND reader), amber INF, grey dashed unknown. Details and sources: [The pre-loader](#the-pre-loader-boot-rom--ipl-what-is-known); the emulator's model of it: [Boot from the NAND](../emulator/EMULATION.md#boot-from-the-nand).
+
+### Pre-loader flow
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryTextColor': '#000000', 'textColor': '#000000', 'lineColor': '#555555', 'fontSize': '15px'}}}%%
+flowchart TD
+  ROM["Boot ROM / IPL<br/>in no image we have"]:::unknown
+  P0["Read block 0, page 0<br/>FUJITSU! + NAND / DDR parameters"]:::fact
+  DDR["Set up DDR and the NAND controller<br/>timing, ECC level (header +0x10C)"]:::inf
+  P2["Follow page 2's LUT<br/>up to 128 stream blocks, bad blocks skipped"]:::fact
+  P1["Page 1's LUT: sram code<br/>logical 0x3C..0x3F, role unsettled"]:::inf
+  DEC["Decode the vendor LZ77 stream<br/>to 0x40000000"]:::inf
+  RELC["RELC hardware decoder?<br/>may do the decode"]:::unknown
+  CORES["Both cores start at 0x40200000"]:::inf
+  B["CPU0: image B<br/>GUI, imaging, NAND"]:::fact
+  A["CPU1: waits in wfe,<br/>then image A at 0x40000000"]:::fact
+  ROM --> P0 --> DDR --> P2 --> DEC --> CORES
+  P2 -.- P1
+  DEC -.- RELC
+  CORES --> B
+  CORES --> A
+  B -- "0x416FFFF0 = 1, SEV" --> A
+  classDef fact fill:#E1F5EE,stroke:#0F6E56,color:#000000
+  classDef inf fill:#FAEEDA,stroke:#854F0B,color:#000000
+  classDef unknown fill:#F1EFE8,stroke:#5F5E5A,color:#000000,stroke-dasharray:4 3
+```
+
+### NAND boot layout
+
+What the user update writes and the pre-loader reads (128 KiB blocks; the 4-entry and 128-entry maps of [The user update](#the-user-update-traced-on-the-kp-131-and-its-k-1-ii-twin) are pages 1 and 2). Page 0 is never written by an update, so its factory values are unknown. A stream must end before logical block 0x3C: every factory stream does, the board refuses one that does not, and [`apply.py`](../patches/apply.py) keeps patched streams below file offset 0x780200.
+
+```mermaid
+%%{init: {'theme': 'base', 'themeVariables': {'primaryTextColor': '#000000', 'textColor': '#000000', 'lineColor': '#555555', 'fontSize': '15px'}}}%%
+flowchart LR
+  subgraph B0["Block 0 (boot block)"]
+    direction TB
+    PG0["Page 0<br/>FUJITSU! header"]:::hdr
+    PG1["Page 1<br/>sram code LUT"]:::inf
+    PG2["Page 2<br/>sdram code LUT"]:::fact
+  end
+  subgraph BS["Blocks 1..128"]
+    direction TB
+    STR["Compressed stream<br/>logical 0x00..0x3B"]:::fact
+    SRAM["Logical 0x3C..0x3F<br/>zeros + sub-MCU image"]:::inf
+  end
+  subgraph BF["Blocks after the firmware area"]
+    FTL["FTL drives<br/>adjust records, A:, B:, E:"]:::ftl
+  end
+  PG2 --> STR
+  PG1 --> SRAM
+  STR ~~~ FTL
+  classDef fact fill:#E1F5EE,stroke:#0F6E56,color:#000000
+  classDef inf fill:#FAEEDA,stroke:#854F0B,color:#000000
+  classDef hdr fill:#EEEDFE,stroke:#534AB7,color:#000000
+  classDef ftl fill:#FAECE7,stroke:#993C1D,color:#000000
+```
+
+### Cores and REALOS, in one paragraph
 
 A pre-loader outside this image (boot ROM or IPL) reads NAND block 0, the boot block: a `FUJITSU!` header with NAND and DDR parameters in page 0 and the logical-to-physical maps the updater writes in pages 1 and 2 (FACT: the layout, from the updater and the KP's factory SD Writer; [The pre-loader](#the-pre-loader-boot-rom--ipl-what-is-known)). It LZ77-decompresses the image to 0x40000000 and starts both cores at **0x40200000** (INF: the pre-loader is unseen; the emulator models it, [Boot from the NAND](../emulator/EMULATION.md#boot-from-the-nand)). Core 0 then:
 - sets up the PL310 and SCU;
@@ -300,7 +360,7 @@ Nothing else is checked: no hash, signature or encryption, no version compare, n
 
 Then (FACT, emulator console): `udpating cpu fw...` (the sub-MCU is reflashed over CpuCom in 128 blocks of 1 KiB, each with a block number, the data, a 0xF0 verify byte and a byte checksum, 3 tries each, 0x405F617C [FUN_405152F4]; a failure is logged and the DSP flash still runs, but the result is failure; the protocol is below, [The sub-MCU update protocol](#the-sub-mcu-update-protocol)); `updating dsp fw...` (0x405F5C08 [FUN_40514E08]: file +0x200..+0x1000200, the still-compressed stream and whatever follows it, goes 128 KiB at a time to NAND physical blocks 1..0xBF until 128 good blocks are written, then block 0 gets the 128-entry map at +0x1000 and a 4-entry map for logical blocks 0x3C..0x3F at +0x800 through 0x405343F4 [FUN_40898674]; in a user update its 0x46-word parameter area is left as it was (header +0xC0 is used only by the factory "full" mode, with header +0x26 non-zero); up to 3 tries); `updating resource...` / `Resource Update success!` (the package files of drive A: only, 0x405F5698 [FUN_40514870] with the user-mode filter [FUN_40514794]; B: and E: are untouched); `user fw update complete!`. FACT, emulator: after the stock file, block 0 holds the maps (logical 0x3C..0x3F at physical 61..64, the 128 at 1..128) and the 128 blocks hold exactly file[0x200:0x1000200], which decodes to the same flat image `pdecomp.py` gives.
 
-**After the update (INF).** The boot path that reads this back is not in the image: a boot ROM or IPL must follow block 0's map and decode the stream to 0x40000000 (see [How it boots](#how-it-boots-in-one-paragraph)). The emulator's board boots only this way, through a model of that pre-loader ([EMULATION.md, Boot from the NAND](../emulator/EMULATION.md#boot-from-the-nand)): FACT is the layout above (what the updater writes, byte-compared on the board); INF is that the pre-loader follows the 128-entry map and decodes the stream as `pdecomp.py` does to where `-bios` used to load it. F: the decoded image's sha256 equals `pdecomp.py`'s for both factory files, and an updated NAND boots the new image. Also F (board): the user update writes partition 0's ADJUST_GENERAL back from its backup `E:\Adjust.bin` (the package's template there gave E000 on the next boot; the record there keeps it). The factory stream's blocks all decode to fixed sizes, 0x8000 bytes for the first and 0x6000 for every later one (the stored 0xE000 blocks hold 0x6000 bytes too; K-1 II 2.51 1365 blocks, KP 1.31 811, FACT), which suggests that decoder works in 0x6000-byte steps, so `pcomp.py` cuts its blocks the same way. Two token rules hold in every factory block (KP 1.31 805 compressed blocks, K-1 II 2.51 1360, the sub-MCU image 5; FACT by walking the streams): the block's `00 00` terminator sits under a copy-map bit of 1 (an offset-0 back-reference, in a new map word when the last one is full), and no extension byte is 0 (no length 10 among the KP's 1.57M or the K-1 II's 1.65M references, while the KP has 44,548 of length 9 and 44,648 of length 11; no 0xFF chain ends in 0). `pdecomp.py` stops a block by its length and cannot tell; a decoder that stops on the flagged offset-0 token would misread a stream that breaks the first rule, and the second suggests the real decoder treats an extension byte 0 differently (INF). `pcomp.py` keeps both (it shortens a match of length 10 + 255k by one byte) and `apply.py` checks them (`vendor_tokens`). The blocks are not independent (FACT, walking both factory streams): each block starts a new copy map and ends on its terminator, but the window is shared, and 103,863 (K-1 II) / 98,589 (KP) back-references reach behind their block's start, up to 0x1FF5 bytes; a stored block is its 0xE000 marker and 0x6000 raw bytes, with no terminator (K-1 II 5, KP 6). So `apply.py` copies a factory block verbatim unless its bytes or the 0x1FFF bytes before it changed and its decode no longer matches, and writes those as stored blocks.
+**After the update (INF).** The boot path that reads this back is not in the image: a boot ROM or IPL must follow block 0's map and decode the stream to 0x40000000 (see [Boot](#boot)). The emulator's board boots only this way, through a model of that pre-loader ([EMULATION.md, Boot from the NAND](../emulator/EMULATION.md#boot-from-the-nand)): FACT is the layout above (what the updater writes, byte-compared on the board); INF is that the pre-loader follows the 128-entry map and decodes the stream as `pdecomp.py` does to where `-bios` used to load it. F: the decoded image's sha256 equals `pdecomp.py`'s for both factory files, and an updated NAND boots the new image. Also F (board): the user update writes partition 0's ADJUST_GENERAL back from its backup `E:\Adjust.bin` (the package's template there gave E000 on the next boot; the record there keeps it). The factory stream's blocks all decode to fixed sizes, 0x8000 bytes for the first and 0x6000 for every later one (the stored 0xE000 blocks hold 0x6000 bytes too; K-1 II 2.51 1365 blocks, KP 1.31 811, FACT), which suggests that decoder works in 0x6000-byte steps, so `pcomp.py` cuts its blocks the same way. Two token rules hold in every factory block (KP 1.31 805 compressed blocks, K-1 II 2.51 1360, the sub-MCU image 5; FACT by walking the streams): the block's `00 00` terminator sits under a copy-map bit of 1 (an offset-0 back-reference, in a new map word when the last one is full), and no extension byte is 0 (no length 10 among the KP's 1.57M or the K-1 II's 1.65M references, while the KP has 44,548 of length 9 and 44,648 of length 11; no 0xFF chain ends in 0). `pdecomp.py` stops a block by its length and cannot tell; a decoder that stops on the flagged offset-0 token would misread a stream that breaks the first rule, and the second suggests the real decoder treats an extension byte 0 differently (INF). `pcomp.py` keeps both (it shortens a match of length 10 + 255k by one byte) and `apply.py` checks them (`vendor_tokens`). The blocks are not independent (FACT, walking both factory streams): each block starts a new copy map and ends on its terminator, but the window is shared, and 103,863 (K-1 II) / 98,589 (KP) back-references reach behind their block's start, up to 0x1FF5 bytes; a stored block is its 0xE000 marker and 0x6000 raw bytes, with no terminator (K-1 II 5, KP 6). So `apply.py` copies a factory block verbatim unless its bytes or the 0x1FFF bytes before it changed and its decode no longer matches, and writes those as stored blocks.
 
 **SD Writer (FACT unless marked**SD Writer (FACT unless marked; pin names from sinu0/pentax-kp-fw, facts only).** B's `main` 0x40313A3C reads BoardVer (0x408F66DC) and then, if P0.5 (0xD0002000 bit 5; the shutter's full press), PD.1 (0xD0002034 bit 1; AF/AE-L) and, for BoardVer 2 and up, P9.1 (0xD0002024 bit 1; the card door) all read low, blinks P9.2 (0xD0002024 bit 2, the card LED) twice (0x40313998(2)) and jumps through the veneer 0x406B1B64 to SRAM 0x010041DC instead of starting the cores. 0x010041DC is B's own scatter-loaded SRAM code (KP scatter entry 0x40ECA2C4: 0x4108EB80 -> 0x01004000, 0x5A4 bytes): `ldr r0, =0x40000000; bx r0`, so it starts the writer at image +0 (banner `SD Writer`, `NANDFlashWriterMain` 0x400012C8). The writer is a program of its own linked at 0x40000000 (ARM reset code: caches and MMU off, its own page table and stacks, armcc `__main`); its load image is the decoded image's first 0x100B8 bytes (0xFF from there), which is what the KP header words +0xA8..+0xB0 describe (stream offset 0x200, size 0x100B8, byte sum 0x4DC2DD; recomputed equal). The K-1 II 2.51 image has no SD Writer (no `SD Writer` / `NANDFlashWriterMain` string; its image +0 is image A). What the writer does is in [The pre-loader](#the-pre-loader-boot-rom--ipl-what-is-known). Not a recovery path for a patch that stops the body booting: it runs only after the NAND's own image has booted into B's `main`, and it needs the factory's `SDRAM.PAR` (the DDR controller values) and `NAND.PAR` (the NAND controller values and the sdram code size), which no update file holds; `DATA.BIN` would be the update file's bytes 0x200.. (INF). Not tried on a body.
 
