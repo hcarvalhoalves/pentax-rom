@@ -133,12 +133,7 @@ for. Optional, for patches that add code or data:
   (y = A + B log2(x + o): black 16, 18 % grey 102 at EV -2, 90 % white 170,
   clip 255, about 25-28 codes a stop around grey, rising to about 31 near
   the clip), and Flat's look matrix becomes the identity.
-  Flat's contrast, high/low key and highlight / shadow contrast controls,
-  which the Log curve ignores, are hidden on the Custom Image screens (the
-  parameter screen, the look screen's summary, and RAW development's two),
-  as the firmware already hides what Reversal Film or Monochrome do not use;
-  saturation, hue and sharpness stay. Five branch words, a 768-byte cave
-  (stubs and curve) and 18 bytes of matrix per
+  One branch word, a 640-byte cave (stub and curve) and 18 bytes of matrix per
   body (stubs: [`k1/log_custom_image.s`](k1/log_custom_image.s),
   [`kp/log_custom_image.s`](kp/log_custom_image.s); curve:
   [`common/log_curve.py`](common/log_curve.py)); Gold and every other look run stock code. Name, icon and maker note
@@ -154,7 +149,7 @@ for. Optional, for patches that add code or data:
   ```
 
   Limits: 8-bit 4:2:0 H.264 (bands under strong grading); the LCD shows the
-  flat picture (no assist); the curve ignores contrast (hidden), high/low key (hidden), the
+  flat picture (no assist); the curve ignores contrast, high/low key, the
   curve part of highlight/shadow correction, ISO and D-Range, while
   saturation, hue and sharpness still act (Flat's defaults are 0); in-camera
   RAW development with Flat gives Log too. Use Highlight Correction Off,
