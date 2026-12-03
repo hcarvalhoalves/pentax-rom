@@ -43,6 +43,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Trace the call that writes ADJUST_GENERAL from `E:\Adjust.bin` during the user update (candidate: FUN_405142ac(…, 1), item 0x35)
 - [ ] The real pre-loader (boot ROM / IPL): find it (a dump, or the SoC's boot ROM) to replace the NAND-boot model's INF parts (decoder strictness, the 4-entry map's reader, bad-block handling)
 - [x] `-device loader` is refused (fork `5e3b6b063d`): a machine-init-done notifier exits 1 when a loader device exists (also via `-readconfig`), before the guest runs; monitor `device_add` of one already fails, `guest-loader` fails without an FDT
+- [x] Saved guest state is refused (fork `a438ae6531`): `-incoming`, `-loadvm`, `loadvm` and `snapshot-load` exit 1 from a load-setup handler. The `5e3b6b063d` / `0944f2e` messages wrongly say nothing but the NAND can put code in RAM or set a PC: the gdbstub and a `-plugin` still can (debug tools, not refused; see EMULATION.md, Boot from the NAND)
 - [ ] Rare freeze with `ICOUNT=shift=3,sleep=off` under heavy parallel host load (seen by two reviewers, not reproduced)
 - [ ] The set of I/O instruction addresses that ends a TB under icount (fork `e0194ac`) is never cleared; harmless today (guest code does not move), stale if code is reloaded at the same addresses
 - [ ] Decide: a larger icount slice for more speed, at the cost of outputs no longer byte-identical to today's
