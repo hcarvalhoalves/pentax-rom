@@ -202,7 +202,7 @@ Progress of the [PENTAX Firmware RE Project](README.md). It is grouped by proces
 - [ ] Sub-MCU flash across launches: the modelled flash lives for one QEMU run; persist it (with the NAND image) if a patch ever changes the sub-MCU image, and then boot the sub-MCU model from it
 - [ ] KP-only update header words +0xA0..+0xB0 (stream length and byte sums): find their reader (the SD Writer or a factory tool?); `apply.py` keeps the factory values
 - [ ] SD Writer: what `SDRAM.PAR`, `NAND.PAR` and `DATA.BIN` hold (image +0, `NANDFlashWriterMain`), and whether a usable recovery card can be built
-- [ ] manual (real KP; step 2 is the first real decode of a `pcomp` stream and a failure most likely needs a service centre): staged flash per [Flashing a real body](prime-iv/patches/README.md#flashing-a-real-body): stock reflash, `noop_repack`, `serial_shell`, then `seasonal_custom_image`; report the version shown, a still and playback after each
+- [ ] manual (real KP; `noop_repack` is now the factory file itself, so step 3, `serial_shell`, is the first stream of ours (one stored block) the real boot loader decodes, and a failure most likely needs a service centre): staged flash per [Flashing a real body](prime-iv/patches/README.md#flashing-a-real-body): stock reflash, `noop_repack`, `serial_shell`, then `seasonal_custom_image`; report the version shown, a still and playback after each
 
 ### Movie encoder (bit rate, 4:2:2, H.265)
 

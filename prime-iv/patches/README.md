@@ -15,8 +15,9 @@ workflow for every body (patch, vet, flash in stages) is in
 ```
 
 `patch.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]` (`--list` names the patches that fit the firmware) uncompresses the update file, applies
-the patch to the flat image, recompresses the whole image with the vendor's
-LZ77 format (`firmware/pcomp.py`), reassembles the update file with the second
+the patch to the flat image, rebuilds the LZ77 stream keeping every factory
+block the patch does not reach byte for byte (the few it reaches become
+stored blocks, or `firmware/pcomp.py` blocks when the slack runs out), reassembles the update file with the second
 image / resource package / size unchanged, **verifies** it decompresses back to
 exactly the patched image, restores the whole-file checksum (the integrity check
 the camera runs when flashing), runs the camera's own update checks on the result,
@@ -96,9 +97,9 @@ for. Optional, for patches that add code or data:
   (or one: `armasm.py --check kp/seasonal_custom_image`) and compares with the
   `.hex`. After changing a `.s`: `armasm.py kp/X.s > kp/X.hex`.
 
-- **`noop_repack`** (both bodies: `k1/`, `kp/`) — no edit: the factory image
-  recompressed, reassembled and checksummed as a patch would be. The first
-  file to flash on a body: it tests only the packaging (see
+- **`noop_repack`** (both bodies: `k1/`, `kp/`) — no edit, through the whole
+  pipeline: the output is the factory update file byte for byte (same
+  sha256), which checks the pipeline (see
   [Flashing a real body](#flashing-a-real-body)).
 - **`serial_shell`** (`k1/`, `kp/`) — **debug patch.** Let
   the debug command shell take input on the serial console. One instruction in
@@ -177,10 +178,9 @@ for. Optional, for patches that add code or data:
 
 ## Audit the effective change
 
-The repacked firmware's compressed bytes differ from factory -- `pcomp` is a
-valid but different LZ77 encoder, so the whole stream re-encodes (a no-op repack
-is not byte-identical). The change that actually matters is the *decompressed*
-image diff, which is reproducible and compression-independent:
+Only the stream blocks a patch reaches differ from factory (`apply.py` prints
+them: `block N (image 0x...): stored`); a no-op repack is byte-identical. The
+change that actually matters is the *decompressed* image diff:
 
 ```sh
 python3 prime-iv/firmware/fwdiff.py k1II_v251.zip k1II_v251_seasonal_custom_image.zip
@@ -204,7 +204,8 @@ two marks (header +0x18, +0x1F8 and the file's end - 0x10), the sub-MCU image
 (its project number, marks and big-endian sum), and the whole-file 32-bit sum
 (0). There is no signature, hash or encryption, and no version compare: the same
 version and a downgrade are both accepted. `apply.py` keeps the header, the
-sub-MCU image, image A, the package and the trailer of the factory file, restores
+sub-MCU image, image A, the package and the trailer of the factory file, and
+every stream block the patches do not reach, restores
 the sum, and its VERIFY step now runs the same checks on the output
 (`camera_checks`), plus: the stream ends inside the 16 MiB the updater flashes,
 its blocks are cut like the factory stream's (the first decodes to 0x8000
@@ -265,11 +266,15 @@ Not proved:
   writes and decodes the stream as `pdecomp.py` does,
   [EMULATION.md](../emulator/EMULATION.md#boot-from-the-nand)), so a flashed
   file that boots in the emulator is laid out and decodable as the model
-  expects, not proved against the real decoder. Our stream is valid
-  for `pdecomp.py`, its blocks decode to the factory's block sizes and it keeps
-  the two token rules above, but it is a different encoding of the same image,
-  and no real KP has decoded a `pcomp` stream yet. The no-op repack is the first
-  time one meets the real boot loader.
+  expects, not proved against the real decoder. A patched stream is the
+  factory's byte for byte except the blocks the patch reaches (a block is
+  reached when its bytes change, or when it back-references changed bytes in
+  the 0x1FFF before it: the factory's blocks share one window). Those are
+  stored blocks (0xE000, 0x6000 raw bytes), the form the boot loader already
+  decodes 5 (K-1 II) or 6 (KP) times on every boot, but now at other places
+  in the stream and with a different stream length; no real body has booted
+  one yet. If the slack before the trailing sections ran out, `apply.py`
+  would re-encode with `pcomp` (no patch here does).
 - **The real sub-MCU's boot loader.** The sub-MCU side is modelled from what
   the DSP side checks (its own boot loader is not in the update file): when it
   takes over, how long a block takes to program, what it answers to the block
@@ -279,7 +284,8 @@ Not proved:
   here) the body gets the same bytes in the same transfers as with a stock
   file, so the step should behave as it does for a factory update.
 - The KP-only header words +0xA0..+0xB0 (the stream's length and byte sum):
-  `apply.py` keeps the factory values, so they no longer match a new stream. The
+  `apply.py` keeps the factory values, so they no longer match a patched
+  stream. The
   updater does not read them (traced); their reader, if any, was not found.
 
 ### Procedure
@@ -300,14 +306,15 @@ Not proved:
 
 Staged order, each step only after the one before worked on the body:
 1. **Stock reflash**: the factory `fwdc232b.bin` (proves the procedure).
-2. **No-op repack**: `./patch.py kp_v131.zip noop_repack` (tests our packaging
-   and whether the boot loader decodes a `pcomp` stream, with stock code).
-   **This step is a real risk to the body, not a dry run.** The updater accepts
-   the file (emulated), but if the boot loader cannot decode the stream the
-   camera will not boot, and the MENU reflash lives in the image that no longer
-   boots: a failed step 2 most likely means a service centre (see Recovery).
-   Take it only if you accept that.
-3. **Small patch**: e.g. `serial_shell` (one word).
+2. **No-op repack**: `./patch.py kp_v131.zip noop_repack` writes the factory
+   `fwdc232b.bin` itself (check its sha256 against the factory file's), so
+   this is a second stock reflash: optional.
+3. **Small patch**: e.g. `serial_shell` (one word, one stored block). The first
+   stream of ours the boot loader meets. **This step is a real risk to the
+   body, not a dry run.** The updater accepts the file (emulated), but if the
+   boot loader cannot decode the stream the camera will not boot, and the MENU
+   reflash lives in the image that no longer boots: a failed step 3 most likely
+   means a service centre (see Recovery). Take it only if you accept that.
 4. **Full patch**: `seasonal_custom_image`, or the set.
 
 **Before going back to stock (downgrade) after `seasonal_custom_image`:** select a
@@ -320,7 +327,7 @@ selected.
 - **Reflash the stock file** with the same MENU procedure: works as long as
   the firmware boots far enough to reach the update screen (the update code is
   in the flashed image itself). Evidence: traced and emulated. It does **not**
-  help if the boot loader fails on the stream (step 2 above): then nothing of
+  help if the boot loader fails on the stream (step 3 above): then nothing of
   the flashed image runs, so neither this nor the SD Writer below is reachable.
 - **SD Writer** (factory): `main` jumps to a writer at image +0 instead of
   starting the cores when the shutter's full press, AF/AE-L and (for board
@@ -331,7 +338,7 @@ selected.
   `DATA.BIN`) whose contents we do not have. Evidence: traced, never run;
   not a usable recovery today.
 - **Service centre**: a body that no longer reaches either needs a factory
-  reflash. This is the expected outcome of a failed no-op repack (step 2) or of
+  reflash. This is the expected outcome of a failed first patch (step 3) or of
   a power cut during the flash.
 
 ## Notes
@@ -341,5 +348,7 @@ selected.
 - The compressor (`firmware/pcomp.py`) is a plain greedy matcher (native, a few
   seconds a whole image); it cuts blocks where the factory stream does, ends
   each block with a flagged terminator and never writes an extension byte 0.
+  `apply.py` only falls back to it when stored blocks no longer fit;
+  [`test_splice.py`](test_splice.py) checks the splice on both forms.
 - The update file has no signature or encryption; see
   [Flashing a real body](#flashing-a-real-body) for the checks the camera makes.

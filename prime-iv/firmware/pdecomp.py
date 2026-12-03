@@ -72,7 +72,9 @@ RAW_MARKER = 0xE000
 RAW_SIZES = (0x6000, 0xC002, 0x8000, 0x4000, 0x2000, 0xFFFE)
 
 
-def decompress(src, start=BLOCK_START, rawlen=0x6000):
+def decompress(src, start=BLOCK_START, rawlen=0x6000, cuts=None):
+    """(image, LZ blocks, stored blocks, stream end). CUTS, a list, gets
+    (stream offset, image offset) of each block's start."""
     out = bytearray()
     p = start
     blocks = raws = 0
@@ -81,6 +83,8 @@ def decompress(src, start=BLOCK_START, rawlen=0x6000):
         p += 2
         if blocklen == 0:
             break
+        if cuts is not None:
+            cuts.append((p - 2, len(out)))
         if blocklen == RAW_MARKER:
             out += src[p:p + rawlen]
             p += rawlen

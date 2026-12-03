@@ -135,12 +135,16 @@ step only after the one before worked on the body:
 1. **Stock reflash**: the factory update file, through the camera's own update.
    Proves the procedure (card, file name, power, key at power-on).
 2. **No-op repack**: `./patch.py FACTORY.zip noop_repack` (where the
-   generation has one). Stock code, our packaging: the first time the real
-   boot loader decodes a stream we encoded. **A real risk, not a dry run**: if
-   the boot loader cannot decode it the camera does not boot, and the update
-   screen that would let you reflash lives in the image that no longer boots;
-   expect a service centre.
-3. **Small patch**: one word (e.g. a debug patch).
+   generation has one). PRIME IV writes the factory update file itself
+   (same sha256), so this step is a second stock reflash; check the hash and
+   skip it if you like.
+3. **Small patch**: one word (e.g. a debug patch). The first stream of ours:
+   PRIME IV copies every factory stream block verbatim except the one or few
+   the patch reaches, which become stored blocks (a form every factory stream
+   already holds). **A real risk, not a dry run**: if the boot loader cannot
+   decode it the camera does not boot, and the update screen that would let
+   you reflash lives in the image that no longer boots; expect a service
+   centre.
 4. **The full patch or set.**
 
 Each file: `fwtest.py` PASS first, and flash exactly the file whose

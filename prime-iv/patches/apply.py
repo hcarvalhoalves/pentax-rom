@@ -17,8 +17,8 @@ bytes are checked against the image as the earlier ones left it, and its
 build() sees that image and their resource files. Patches of a set must not
 overlap: two that change the same image byte (EDITS, BLOBS, cave data) or the
 same resource-package file are refused before anything is written. The
-pipeline is the obvious one -- uncompress the zip, patch the flat image, and
-package again:
+pipeline: uncompress the zip, patch the flat image, and package again, keeping
+every factory stream block the patches do not reach byte for byte:
 
   1. read the update file (fwdc*.bin) from the zip
   2. decompress its LZ77 stream to the flat image (pdecomp)
@@ -28,8 +28,12 @@ package again:
      defines build(factory), which returns (BLOBS, RESOURCES) computed from the
      factory's update file and image (.fw, .flat). RESOURCES = {package file
      name: new bytes}.
-  4. recompress the whole flat image (pcomp), in blocks cut like the
-     factory stream's (0x8000 decoded bytes, then 0x6000 each; VERIFY'd)
+  4. splice the stream: each factory block that still decodes to the patched
+     image is copied verbatim; the others (their bytes changed, or they
+     back-reference changed bytes in the 0x1FFF before them) are redone as
+     stored 0xE000 blocks (the factory's own raw form, 0x6000 bytes) while
+     the slack before the trailing sections lasts, else re-encoded by pcomp.
+     No patch: the factory stream, so noop_repack writes the factory file
   5. reassemble the update file: original 0x200 header, the new stream, zero
      padding, then the trailing sections (a 2nd image + the resource package,
      which are stored uncompressed after the stream) copied unchanged, except
@@ -93,6 +97,50 @@ def checksum(buf):
 
 FLASHED = 0x200 + 128 * 0x20000   # the updater writes file[0x200:FLASHED] to NAND
 SIZE = 0x1201610   # the loader's literal file size, KP and K-1 II alike
+
+
+def splice(fw, cuts, stream_end, factory, flat, room):
+    """The new stream: the factory's blocks (CUTS, from pdecomp) copied
+    verbatim, except those that no longer decode to FLAT. A block's decode
+    depends on its own bytes and the 0x1FFF bytes before it (its
+    back-references reach into earlier blocks, as ~100k of the factory's do),
+    so a block is redone when its range changed, or when it reads changed
+    bytes behind it. A redone block of 0x6000 bytes is stored (the factory's
+    own 0xE000 form) while ROOM, the slack before the trailing sections,
+    lasts; otherwise it is re-encoded by pcomp with the patched image behind
+    it. Returns (stream, [(block, image offset, form)])."""
+    cuts = cuts + [(stream_end - 2, len(factory))]
+    pieces, touched = [], []
+    for i, ((p, a), (q, b)) in enumerate(zip(cuts, cuts[1:])):
+        lo = max(0, a - pcomp.WINMAX)
+        if factory[lo:b] == flat[lo:b]:
+            pieces.append(fw[p:q])
+            continue
+        if factory[a:b] == flat[a:b]:      # same bytes, changed history
+            out, n = bytearray(flat[lo:a]), fw[p] << 8 | fw[p + 1]
+            if n == pdecomp.RAW_MARKER:
+                out += fw[p + 2:q]
+            else:
+                pdecomp.decompress_block(out, fw, p + 2, n)
+            if out[a - lo:] == flat[a:b]:
+                pieces.append(fw[p:q])
+                continue
+        if b - a == 0x6000 and room >= 0x6002 - (q - p):
+            new, form = b"\xe0\x00" + flat[a:b], "stored"
+        else:   # ponytail: compresses the whole prefix (seconds) to get its last block
+            s, k = pcomp.compress(flat[:b]), 0
+            while s[k] << 8 | s[k + 1]:
+                last, k = k, k + 2 + (s[k] << 8 | s[k + 1])
+            new, form = s[last:k], "lz"
+        room -= len(new) - (q - p)
+        pieces.append(new)
+        touched.append((i, a, form))
+    pieces.append(b"\0\0")
+    redone = {t[0] for t in touched}
+    keep = [k for k in range(len(cuts) - 1) if k not in redone]
+    assert (b"".join(pieces[k] for k in keep) ==
+            b"".join(fw[cuts[k][0]:cuts[k + 1][0]] for k in keep)), "splice"
+    return b"".join(pieces), touched
 
 
 def camera_checks(f):
@@ -229,7 +277,8 @@ def apply(zip_path, names, out_path=None):
     if len({p.NAME for p in patches}) != len(patches):
         sys.exit("a patch is listed twice")
 
-    factory, _, _, stream_end = pdecomp.decompress(fw)
+    cuts = []
+    factory, _, _, stream_end = pdecomp.decompress(fw, cuts=cuts)
     factory = bytes(factory)
     flat = bytearray(factory)
     blobs, resources, done = {}, {}, []   # done: (patch, spans, files)
@@ -273,7 +322,8 @@ def apply(zip_path, names, out_path=None):
         resources.update(pres)
 
     tail = trailing_offset(fw, stream_end)
-    stream = pcomp.compress(bytes(flat))
+    stream, touched = splice(fw, cuts, stream_end, factory, bytes(flat),
+                             tail - stream_end - 8)   # 8: the checksum word
     if not pcomp.vendor_shape(stream):      # the boot loader's decoder is unseen
         sys.exit("VERIFY failed: stream blocks not cut like the factory's")
     if not pcomp.vendor_tokens(stream):
@@ -341,8 +391,12 @@ def apply(zip_path, names, out_path=None):
         for info, data in others:
             zf.writestr(info, data)
         zf.writestr(name, bytes(out))
-    print("%s: stream 0x%x (pad 0x%x), checksum 0 -> %s"
-          % (" + ".join(p.NAME for p in patches), len(stream), pad, outzip))
+    for i, a, form in touched:
+        print("  block %d (image 0x%06x): %s" % (i, a, form))
+    print("%s: stream 0x%x (pad 0x%x), %d of %d factory blocks redone, the "
+          "rest verbatim; checksum 0 -> %s"
+          % (" + ".join(p.NAME for p in patches), len(stream), pad,
+             len(touched), len(cuts), outzip))
     return outzip
 
 
