@@ -138,7 +138,8 @@ step only after the one before worked on the body:
    generation has one). PRIME IV writes the factory update file itself
    (same sha256), so this step is a second stock reflash; check the hash and
    skip it if you like.
-3. **Small patch**: one word (e.g. a debug patch). The first stream of ours:
+3. **Small patch**: the patch that redoes the fewest blocks (PRIME IV: K-1 II
+   `seasonal_custom_image`, KP `log_custom_image`). The first stream of ours:
    PRIME IV copies every factory stream block verbatim except the one or few
    the patch reaches, which become stored blocks (a form every factory stream
    already holds). **A real risk, not a dry run**: if the boot loader cannot

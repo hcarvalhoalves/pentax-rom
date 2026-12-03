@@ -314,7 +314,8 @@ Staged order, each step only after the one before worked on the body:
    boot loader cannot decode the stream the camera will not boot, and the MENU
    reflash lives in the image that no longer boots: a failed step 3 most likely
    means a service centre (see Recovery). Take it only if you accept that.
-4. **Full patch**: `seasonal_custom_image`, or the set.
+4. **Full patch**: the other patch (KP `seasonal_custom_image`, K-1 II
+   `log_custom_image`), or the set.
 
 **Before going back to stock (downgrade) after `seasonal_custom_image`:** select a
 stock Custom Image look for both stills and movies first. The stock firmware
