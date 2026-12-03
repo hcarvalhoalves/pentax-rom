@@ -1,0 +1,16 @@
+# K-1 Mark II: GPS on (button H), a viewfinder still once it has a fix; the
+# run then ends. Give the fix with the gps= machine option:
+#   MACHINE_OPTS=keys=prime-iv/emulator/keys/k1-gps-still.keys,gps=-33.8568:151.2153:5 \
+#     ICOUNT=shift=3,sleep=off DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip
+# The JPEG's GPS IFD then holds that position (exiftool -gps:all).
+# Without gps= the module searches (red icon) and the still has no GPS IFD.
+wait 60000 New Mode Id 1
+# GPS on; the firmware takes a fix after 3 updates 1 s apart
++2000 h
++8000 s down
++10500 spc down
++11000 spc up
++11500 s up
+wait 30000 New Mode Id 4
+wait 30000 New Mode Id 1
++500 quit
