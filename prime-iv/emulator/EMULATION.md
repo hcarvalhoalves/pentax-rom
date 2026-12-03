@@ -1369,6 +1369,24 @@ Measured (K-1 II, colour bars, P, half-press; an experimental image, not the lau
 
 So [`mknand.py`](mknand.py) still writes only ADJUST_GENERAL (FACT for the readers above; INF that no other record is needed for what the board models). The launcher's NAND image (`$PENTAX_CACHE/<body>/nand.img`, default `~/.cache/pentax-rom/k1/` or `kp/`) is unchanged by this and does not need to be made again; to reset a body's settings, delete that file and the launcher makes a fresh one.
 
+**Per record, for patch validation** (the decision for TODO "Factory data beyond ADJUST_GENERAL"; F for the readers, from [ARCHITECTURE.md, Factory adjust records](../firmware/ARCHITECTURE.md#factory-adjust-records); "adequate" = the unadjusted path runs the same firmware code a patch would touch, with the firmware's own design values, on a board whose sensor and AF are ideal). Only ADJUST_GENERAL is written, because its absence (E000 at power-on) stops the camera; no other record makes the firmware behave unlike a body in anything the board models, so no synthetic record is added, and none can come from a camera (the project copies no camera's data).
+
+| Records | Unadjusted, the firmware | For patch validation |
+|---|---|---|
+| ADJUST_GENERAL | shows E000 | written by [`mknand.py`](mknand.py) (adjusted, word 1 non-zero) |
+| SENSOR_BLACK_BASE, SENSOR_BLACK_DUMMY, DARK_CURRENT, ACT_OB_ADJUST, SENSOR_INFO | uses built-in black levels and dark current, hardware DPC off (`NOT ADJUST ...` lines) | adequate: the board's sensor-raw frame has its own black (the DNG's) and no dark current |
+| HW_DEFECT_1-4, SW_SERIAL_DEFECT, SW_DEFECT_* (KP SW_DEFECT_EX) | corrects no defect pixels | adequate: the board's sensor has no defects; a defect-correction patch can be stepped but shows no pixel effect |
+| K-1 II SENSOR_SPOT / LEFT* maps, KP PLANE1-9, V/H_SHADING_* | skips the per-pixel and plane corrections (validation code checks reload the template); V shading uses ROM tables | adequate: an ideal sensor needs none |
+| CCD_GAIN | KP: LV ISO400 gain off (`[LVS3A] Live View ISO400 Gain Unadjusted!`) | adequate: LV AE still converges at every ISO; the record's gain format is not traced, so no neutral value can be written |
+| AWG_GAIN | reads the template's gains as data (LV-start WB) | adequate: the template is the factory's nominal |
+| COLOR_CORRECT_GAIN, V_SUB_ADJUST, CCD_PHASE_SHIFT, CCD_PULSE_SHIFT, SENSOR_BUMP_LEVEL, LCD_ADJUST, VIDEO_AMP, AUDIO, BLOCK_CONTROL, most of MANUFACTURE_PROCESS | no reader by constant id (only FlashMemoryService's load / save / verify loops) | adequate: nothing reads them |
+| AE_SENSOR | uses built-in CDS, ISO, colour, position and BV values | adequate, and required: the board's AE sensor is calibrated to the built-ins; the template marked adjusted is +0.66 EV off (above) |
+| CPU_CORE_ADJUST | image A uses the templates (uniform AF tables) | adequate: AF-S, AF-C, focus priority work on them |
+| MANUFACTURE_INFO, SERIAL_NO, CAMERA_BARCODE | identity fields empty: the JPEG's MakerNote `SerialNumber` is empty and `InternalSerialNumber` 0 (F, exiftool on both bodies' stills); FunctionReleaseCodeModel (K-1 II FUN_408DA110) checks a release code against the serial and against an all-zero serial | adequate: a patch sees empty identity strings instead of a body's; serial-bound codes belong to real bodies anyway, and a made-up serial would read like a real record |
+| CAMERA_MODE, SPECIAL_FEATURE_FLAG_1-16 (B:) | the templates (default mode, special features off) | adequate (INF: a retail body's state); a patch that depends on a flag can set it in the emulated NAND's record |
+| WIRELESS_LAN | template | not modelled (no wireless on the board); revisit with a wireless model |
+| TEST_ADJUST, OPERATION_CHECK, HW_VERSION | template | adequate: no reader outside FlashMemoryService found (INF: factory state) |
+
 What is still to work out:
 - the field-level format of the records not listed above (manufacturing, block control, LCD, shading, the K-1 II SENSOR_* maps, the KP PLANE maps);
 - what word 1 of ADJUST_GENERAL means;
