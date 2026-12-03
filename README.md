@@ -1,4 +1,4 @@
-# PENTAX Firmware RE Project
+# PENTAX ROM Firmware Emulator Project
 
 The goal of this project is to document and emulate the firmware of every PENTAX camera. With the firmware running in an emulator, custom firmware patches can be tested without risking a camera. The project should also serve as a reference for other cameras built on the same Milbeaut image processors, which Fujitsu designed and Socionext now makes.
 
