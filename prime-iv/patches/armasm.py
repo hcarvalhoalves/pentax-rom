@@ -2,7 +2,7 @@
 """Assemble a patch's ARM stub source (.s) into the bytes the patch commits.
 
     armasm.py FILE.s            print the .text bytes as hex
-    armasm.py --check [PATCH]   reassemble PATCH.s (e.g. kp/custom_image_k1;
+    armasm.py --check [PATCH]   reassemble PATCH.s (e.g. kp/seasonal_custom_image;
                                 default: every k1/*.s and kp/*.s) and compare
                                 with the committed PATCH.hex
 

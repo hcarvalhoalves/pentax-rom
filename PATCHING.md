@@ -20,7 +20,7 @@ the emulated update in
 ```sh
 ./patch.py kp_v131.zip --list                     # the patches for this body that apply
 ./patch.py k1II_v251.zip seasonal_custom_image    # -> k1II_v251_seasonal_custom_image.zip
-./patch.py kp_v131.zip serial_shell custom_image_k1 -o kp_custom.zip
+./patch.py kp_v131.zip serial_shell seasonal_custom_image -o kp_custom.zip
 ```
 
 `patch.py FACTORY.zip PATCH [PATCH...] [-o OUT.zip]` applies the patches in the
@@ -67,7 +67,7 @@ body, patched or not: the default is the factory zip in the repository root
 (recognised by its update file's sha256 in the backend's `FACTORY` list, so a
 patched zip is never taken by default), and a patched `--boot-fw` tests that a
 patched camera still updates, e.g. back to stock:
-`./fwtest.py --update-fw kp_v131.zip --boot-fw kp_v131_kp_custom_image_k1.zip`.
+`./fwtest.py --update-fw kp_v131.zip --boot-fw kp_v131_seasonal_custom_image.zip`.
 The report's `boot_fw` line names it and whether it is a
 factory file. `--manual` hands you stage 2 only (the update screen); stages 1
 and 3 stay scripted. Everything runs in
@@ -147,7 +147,7 @@ Each file: `fwtest.py` PASS first, and flash exactly the file whose
 `update_fw_sha256` the report shows. Keep the camera powered (adapter or a full
 battery) until it says it is done: a power cut while it writes the flash most
 likely leaves nothing bootable. Before going back to stock, undo any setting
-only the patch knows (PRIME IV `custom_image_k1`: select a stock Custom
+only the patch knows (PRIME IV KP `seasonal_custom_image`: select a stock Custom
 Image look first).
 
 ## Adding a generation

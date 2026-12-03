@@ -68,7 +68,8 @@ from detect import find_update, generation   # noqa: E402
 sys.path.insert(0, str(HERE))      # the patches: k1.NAME, kp.NAME, common.*
 
 FOLDERS = {"K-1 Mark II": "k1", "KP": "kp"}   # body (detect.py) -> patch folder
-RENAMED = {"kp_custom_image_k1": "kp/custom_image_k1",   # the flat-folder names
+RENAMED = {"kp_custom_image_k1": "kp/seasonal_custom_image",   # earlier names
+           "custom_image_k1": "kp/seasonal_custom_image",
            "log_custom_image_kp": "kp/log_custom_image",
            "serial_shell_kp": "kp/serial_shell"}
 

@@ -1225,8 +1225,8 @@ Results (F; `128 blocks written` on the board means no retry, a retry writes its
 |---|---|---|---|---|
 | stock `fwdc232b.bin` | `cpu fw is compressed.` | passed | `udpating cpu fw...` at 7.93 s (128 blocks, no `com err`, the sub-MCU flash's SHA-256 77c182e3...7365 = the file's decoded sub-MCU image), `updating dsp fw...` at 9.47 s, `updating resource...`, `Resource Update success!`, `user fw update complete!` at 14.07 s; screen `COMPLETE` | block 0 maps logical 0x3C..0x3F to 61..64 and the 128 to 1..128; the 128 blocks hold file[0x200:0x1000200]; decoded: identical to `pdecomp.py fwdc232b.bin` |
 | `patch.py kp_v131.zip noop_repack` | same | passed | same (complete at 14.09 s) | identical to the stock flat image (the stream differs: pcomp's) |
-| `patch.py kp_v131.zip custom_image_k1` | same | passed | same | identical to apply.py's flat image |
-| `patch.py kp_v131.zip serial_shell custom_image_k1` | same | passed | same (complete at 14.11 s; also `fwtest.py`: PASS) | identical to apply.py's flat image |
+| `patch.py kp_v131.zip seasonal_custom_image` | same | passed | same | identical to apply.py's flat image |
+| `patch.py kp_v131.zip serial_shell seasonal_custom_image` | same | passed | same (complete at 14.11 s; also `fwtest.py`: PASS) | identical to apply.py's flat image |
 | stock with one byte flipped (0x100000 ^= 1), sum not restored | same | **refused**: `UpdateFirmwareForUser : FirmwareData Invalid!` (whole-file sum 0xFFFFFFFF) | none | untouched (no map in block 0) |
 | stock with one literal of the sub-MCU stream changed (file +0x7E1200, image +0x170C in block 5, +1), whole-file sum restored | same | **refused** at 7.80 s: `FirmwareData Invalid!` (the decoded sub-MCU image's big-endian sum is no longer 0) | none | untouched |
 | as above plus a second literal -1 in the same byte lane (image +0x1710), so the sub-MCU image's sum still holds, whole-file sum restored | same | passed | complete at 14.07 s, no `com err`; the sub-MCU flash holds the corrupted image (SHA-256 f8414dda...a1a2 = that file's decoded image) | the stock image |

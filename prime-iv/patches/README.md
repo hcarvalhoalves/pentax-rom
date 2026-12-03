@@ -32,8 +32,8 @@ emulator:
 Give several patches to apply them together, in the order listed:
 
 ```sh
-./patch.py kp_v131.zip serial_shell custom_image_k1
-# -> kp_v131_serial_shell+kp_custom_image_k1.zip
+./patch.py kp_v131.zip serial_shell seasonal_custom_image
+# -> kp_v131_serial_shell+seasonal_custom_image.zip
 ```
 
 Each patch's original bytes are checked against the image as the earlier
@@ -60,14 +60,15 @@ body's own):
 | Folder | Body | Patches |
 |---|---|---|
 | [`k1/`](k1/) | K-1 Mark II 2.51 | `log_custom_image`, `noop_repack`, `seasonal_custom_image`, `serial_shell` |
-| [`kp/`](kp/) | KP 1.31 | `custom_image_k1`, `log_custom_image`, `noop_repack`, `serial_shell` |
+| [`kp/`](kp/) | KP 1.31 | `seasonal_custom_image`, `log_custom_image`, `noop_repack`, `serial_shell` |
 | [`common/`](common/) | (code both import; not patches) | `noop_repack` (the one module behind both bodies' `noop_repack`), `log_curve` (the Log curve, cave layout) |
 
 A name may carry its folder (`kp/serial_shell`). Renamed in the move to the
 folders: `kp_custom_image_k1` -> `kp/custom_image_k1`, `log_custom_image_kp` ->
-`kp/log_custom_image`, `serial_shell_kp` -> `kp/serial_shell` (the old names
-fail with a message giving the new one; every output is byte-identical, and
-the output zip names, made from each patch's `NAME`, are unchanged).
+`kp/log_custom_image`, `serial_shell_kp` -> `kp/serial_shell`; then
+`kp/custom_image_k1` -> `kp/seasonal_custom_image`, the K-1 II patch's name
+(the old names fail with a message giving the new one; every output is
+byte-identical; the KP port's output zip is now `kp_v131_seasonal_custom_image.zip`).
 
 Each patch is a small module: `NAME`, `MODEL` (guard), `DESCRIPTION`, and
 `EDITS` = `{flat_image_offset: (original_u32_le, patched_u32_le)}`. `apply.py`
@@ -92,7 +93,7 @@ for. Optional, for patches that add code or data:
   assembles it with the host clang (`--target=armv7-none-eabi`, refusing any
   relocation: firmware targets are cave-relative `.set`s, a `bl` is an
   encoded word); `armasm.py --check` reassembles every `k1/*.s` and `kp/*.s`
-  (or one: `armasm.py --check kp/custom_image_k1`) and compares with the
+  (or one: `armasm.py --check kp/seasonal_custom_image`) and compares with the
   `.hex`. After changing a `.s`: `armasm.py kp/X.s > kp/X.hex`.
 
 - **`noop_repack`** (both bodies: `k1/`, `kp/`) — no edit: the factory image
@@ -112,7 +113,7 @@ for. Optional, for patches that add code or data:
   unconditional "true" path satobi and gold already take. See the module
   docstring for the full reverse-engineering notes.
 
-- **`custom_image_k1`** (`kp/`) — the K-1 Mark
+- **`seasonal_custom_image`** (`kp/`) — the K-1 Mark
   II's SATOBI, HARUBENI, KATEN, KYUSHU, FUYUNO and Gold Custom Image looks on
   the KP: develop (look matrices, Gold's tone curves, HARUBENI's toning, the
   level offsets), the default parameters, the per-look user parameters in the
@@ -121,7 +122,7 @@ for. Optional, for patches that add code or data:
   editing, movie Custom Image (dial, screen, its own per-look parameters),
   RAW development (look grid and Parameter Adj.), HARUBENI's toning item,
   labels and icons. Stubs in
-  [`kp/custom_image_k1.s`](kp/custom_image_k1.s); the module docstring lists
+  [`kp/seasonal_custom_image.s`](kp/seasonal_custom_image.s); the module docstring lists
   every site. The maker note carries the looks in ImageTone, HARUBENI's
   toning tag and the RAW-development entry (tag 0x021A), as the K-1 II's.
 
@@ -137,15 +138,14 @@ for. Optional, for patches that add code or data:
   body (stubs: [`k1/log_custom_image.s`](k1/log_custom_image.s),
   [`kp/log_custom_image.s`](kp/log_custom_image.s); curve:
   [`common/log_curve.py`](common/log_curve.py)); Gold and every other look run stock code. Name, icon and maker note
-  stay Flat's (ImageTone 11). Composes with `seasonal_custom_image` and
-  `serial_shell` (K-1 II) and with `custom_image_k1` and `serial_shell`
-  (KP), in any order:
+  stay Flat's (ImageTone 11). Composes with each body's
+  `seasonal_custom_image` and `serial_shell`, in any order:
 
   ```sh
   ./patch.py k1II_v251.zip log_custom_image
   ./patch.py k1II_v251.zip seasonal_custom_image serial_shell log_custom_image
   ./patch.py kp_v131.zip log_custom_image
-  ./patch.py kp_v131.zip custom_image_k1 log_custom_image
+  ./patch.py kp_v131.zip seasonal_custom_image log_custom_image
   ```
 
   Limits: 8-bit 4:2:0 H.264 (bands under strong grading); the LCD shows the
@@ -218,8 +218,8 @@ decoder itself is unseen, so there may be others.
 
 Proved on the emulated KP 1.31 ([EMULATION.md](../emulator/EMULATION.md#firmware-update-kp)),
 with the update file on the card and the firmware's own update screen:
-- the stock file, `noop_repack`, `custom_image_k1` and the set
-  `serial_shell custom_image_k1` all pass the load and the validity
+- the stock file, `noop_repack`, `seasonal_custom_image` and the set
+  `serial_shell seasonal_custom_image` all pass the load and the validity
   check, and the camera flashes them: the image read back from the NAND
   decodes to exactly `apply.py`'s flat image (and the patched zip boots and
   takes a still in the emulator);
@@ -306,9 +306,9 @@ Staged order, each step only after the one before worked on the body:
    boots: a failed step 2 most likely means a service centre (see Recovery).
    Take it only if you accept that.
 3. **Small patch**: e.g. `serial_shell` (one word).
-4. **Full patch**: `custom_image_k1`, or the set.
+4. **Full patch**: `seasonal_custom_image`, or the set.
 
-**Before going back to stock (downgrade) after `custom_image_k1`:** select a
+**Before going back to stock (downgrade) after `seasonal_custom_image`:** select a
 stock Custom Image look for both stills and movies first. The stock firmware
 asserts if a new look (SATOBI, HARUBENI, KATEN, KYUSHU, FUYUNO, Gold) is saved as
 selected.

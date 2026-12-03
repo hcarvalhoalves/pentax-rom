@@ -1,5 +1,5 @@
-@ kp/custom_image_k1: stubs and look data in the KP 1.31 image-B cave.
-@ Assembled by armasm.py at BASE; custom_image_k1.py holds the result
+@ kp/seasonal_custom_image: stubs and look data in the KP 1.31 image-B cave.
+@ Assembled by armasm.py at BASE; seasonal_custom_image.py holds the result
 @ (CODE_HEX) and the jump-ins (EDITS) to the entry table below. See the module
 @ docstring for what each site is.
 @ Codes: preset/UI 0x2B..0x30 = SATOBI, HARUBENI, KATEN, KYUSHU, FUYUNO, Gold;
