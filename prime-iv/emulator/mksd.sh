@@ -2,7 +2,7 @@
 # Build a raw SD-card image (MBR + FAT32) for `-drive if=sd,format=raw,file=IMG`
 # and copy files (none for an empty card) to DCIM/<folder>/ (macOS: hdiutil +
 # diskutil, no root; elsewhere it runs mksd.py, a FAT32 writer in python).
-#   prime-iv/emulator/mksd.sh sd.img 256 101_0707 ~/Desktop/101_0707/IMK12675.DNG [...]
+#   prime-iv/emulator/mksd.sh sd.img 256 100_0101 /path/to/IMGP0001.DNG [...]
 # SIZE_MB must be a power of two (QEMU's SD card model requires it).
 # diskutil picks the FAT32 geometry (512-byte clusters at 256 MiB); mksd.py
 # writes the same layout.

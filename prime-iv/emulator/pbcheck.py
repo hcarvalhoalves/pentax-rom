@@ -2,7 +2,7 @@
 """Check a playback screendump against the DNG's own preview, or any 3:2
 picture against a plain JPEG reference.
 
-  python3 prime-iv/emulator/pbcheck.py lcd.png IMK12675.DNG
+  python3 prime-iv/emulator/pbcheck.py lcd.png IMGP0001.DNG
   python3 prime-iv/emulator/pbcheck.py pb.png IMGP0001.JPG        # playback of a capture vs the card file
 
 The first image is scaled to 720x480 (a screendump already is). Its image

@@ -51,17 +51,24 @@ f = d.split(None, 4)                 # P5, width, height, maxval, pixels
 w, h = int(f[1]), int(f[2])
 a = array.array("H", d[-w * h * 2:]); a.byteswap()
 open(sys.argv[1], "wb").write(a.tobytes())' "$D/sensor.raw"
-    set -- $(exiftool -n -s3 -ExifIFD:ExposureTime -ExifIFD:ISO -ExifIFD:FNumber "$DNG")
-    echo "$1:$2:${3:-8}" > "$D/exposure"
 fi
+# the raw's own exposure T:ISO:F, ISO = the gain the sensor was read at. With
+# D-Range Expansion applied (MakerNote 0x69, first value 1: "On; Enabled" or
+# "On; Auto") the camera reads it 1 EV under the EXIF ISO, so ISO / 2 (the
+# DNG's BaselineExposure is +0.5 then, -0.5 without it). Read at every launch:
+# no stale value in an old cache.
+EXPO=$(exiftool -n -s3 -f -ExifIFD:ExposureTime -ExifIFD:ISO -ExifIFD:FNumber \
+    -MakerNotes:DynamicRangeExpansion "$DNG" | awk 'NR == 1 { t = $1 }
+    NR == 2 { i = $1 } NR == 3 { f = $1 == "-" ? 8 : $1 } NR == 4 && $1 == 1 { i /= 2 }
+    END { print t ":" i ":" f }')
 # the file's black (128..1024 above ISO 800): the board rebases it to 64
 # Read it from the raw (CFA) image's IFD, the first SubIFD: some DNGs (an
 # original K-1's, for one) carry extra SubIFDs whose own BlackLevel a plain
 # lookup would return instead (10003 there, which blacked out the frame).
 BLACK=$(exiftool -n -s3 -SubIFD:BlackLevel "$DNG" | cut -d' ' -f1)
 [ -n "$BLACK" ] || BLACK=$(exiftool -n -s3 -BlackLevel "$DNG" | cut -d' ' -f1)
-SENS=",sensor-raw=$D/sensor.raw,sensor-raw-exposure=$(cat "$D/exposure"),sensor-raw-black=${BLACK:-64}"
-DESC="$(basename "$DNG") ($(cat "$D/exposure"))"
+SENS=",sensor-raw=$D/sensor.raw,sensor-raw-exposure=$EXPO,sensor-raw-black=${BLACK:-64}"
+DESC="$(basename "$DNG") ($EXPO)"
 fi
 
 # ---- per-body state: NAND (firmware, settings) and SD card ---------------

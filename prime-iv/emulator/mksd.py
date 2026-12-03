@@ -3,7 +3,7 @@
 runs it where there is no hdiutil/diskutil (Linux). Same arguments and layout
 as mksd.sh on macOS: partition at LBA 63 (type 0x0C), 512-byte clusters,
 32 reserved sectors, 2 FATs, label K1II, files in DCIM/<folder>/.
-  mksd.py sd.img 256 101_0707 IMK12675.DNG [...]
+  mksd.py sd.img 256 100_0101 IMGP0001.DNG [...]
 ponytail: 8.3 names only (no long-name entries), one cluster size; the
 camera's own files are all 8.3.
 """
