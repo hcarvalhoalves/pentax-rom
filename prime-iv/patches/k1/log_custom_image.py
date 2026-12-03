@@ -58,7 +58,7 @@ The patch
 - The maker note keeps ImageTone 11 (Flat), on purpose: the read-back
   switches (KP: ExtractImageTouchup 0x404F816C, the extractors 0x4031FA58 /
   0x405780A0, RAW development's file look 0x40337140) know only the stock
-  values, exiftool 13.59 names only 0..11, and the RAW data the tag goes
+  values, exiftool 13.59 names 0..11 but not 12..17, and the RAW data the tag goes
   with is linear, so a RAW converter's Flat is the right fallback.
 
 The curve: common/log_curve.py (`python3 common/log_curve.py` prints its

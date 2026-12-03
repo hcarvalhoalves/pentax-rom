@@ -187,7 +187,7 @@ for. Optional, for patches that add code or data:
   (4) take a JPEG the same way and compare; (5) select Gold or Natural and
   check they look as before; (6) sensor-direct full scale: with V. LOG and
   live view or a movie, point at a lamp or a sky well over the clip (EV +3):
-  the clipped area must read code 255 (a top near 229 would mean the LV /
+  the clipped area must read code 255 (a top near 223 would mean the LV /
   movie input reaches only half the 12-bit range); (7) K-1 II: the Custom
   Image screen and status screen show "LOG" for V. LOG.
 

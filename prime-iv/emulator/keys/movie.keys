@@ -1,4 +1,5 @@
-# K-1 Mark II or KP: movie live view, an 8 s recording, the stop; the run
+# K-1 Mark II or KP: movie live view, a short recording (2 s of video
+# under sleep=off), the stop; the run
 # then ends. Short (100 ms) Space presses: with 300 ms ones the recording
 # starts but does not stop (both bodies), and the MOV stays 0 bytes.
 #   MACHINE_OPTS=keys=prime-iv/emulator/keys/movie.keys ICOUNT=shift=3,sleep=off \
@@ -13,5 +14,6 @@ wait 60000 New Mode Id 1
 wait 30000 New Mode Id 3
 +3000 spc
 +8000 spc
-# the stop writes the MOV (no console line marks its end)
+# the stop writes the MOV (no console line marks its end); a longer clip
+# (more Space time, h264-fill) needs a later quit, or the MOV stays 0 bytes
 +20000 quit
