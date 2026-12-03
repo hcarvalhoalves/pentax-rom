@@ -1,0 +1,26 @@
+# K-1 Mark II or KP: a viewfinder still, live view (L), a live-view still,
+# back to the viewfinder (L) and another viewfinder still; the run then ends.
+# Catches state one capture path leaves for the other (a KP VF still once
+# kept LV entry in mode 2).
+#   MACHINE_OPTS=keys=prime-iv/emulator/keys/vf-lv-vf.keys ICOUNT=shift=3,sleep=off \
+#     DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip   (or kp_v131.zip)
+# QEMU exits 0 after the last review, 3 if a wait times out.
+wait 60000 New Mode Id 1
++500 spc down
++2000 spc up
+wait 30000 New Mode Id 4
+wait 30000 New Mode Id 1
++1500 l
+wait 30000 New Mode Id 3
++2000 spc down
+wait 30000 New Mode Id 2
++300 spc up
+wait 30000 New Mode Id 4
+wait 30000 New Mode Id 3
++1500 l
+wait 30000 New Mode Id 1
++1500 spc down
++3000 spc up
+wait 30000 New Mode Id 4
+wait 30000 New Mode Id 1
++500 quit
