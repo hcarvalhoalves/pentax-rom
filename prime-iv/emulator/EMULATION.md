@@ -1260,7 +1260,7 @@ Both bodies' Development Menu (nine pages of factory items) opens on the board a
 
 ```sh
 printf '[OPEN_DEBUG_MENU]\n' > 00078400.597          # KP: 00078380.581
-printf '\x07\x01\x2C\x1F\x10\x03\x1E\x16\x05\x2D' > DEVELOP.MOD
+printf '\x07\x01\x2C\x1F\x10\x03\x1E\x16\x05\x2D' > DEVELOP.MOD   # no LF: an 11-byte file is ignored (door-open shutdown)
 # a fresh card with both on its root (macOS): mksd.sh, then copy them in
 sh prime-iv/emulator/mksd.sh card.img 256 100_0101
 DEV=$(hdiutil attach -nobrowse -imagekey diskimage-class=CRawDiskImage card.img | awk 'NR==1{print $1}')
