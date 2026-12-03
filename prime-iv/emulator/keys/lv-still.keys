@@ -1,5 +1,5 @@
-# K-1 Mark II or KP: a live-view still; the run then ends. Needs af=0: with
-# af=1 contrast AF never confirms focus in LV and the release waits for it.
+# K-1 Mark II or KP: a live-view still; the run then ends. Needs af=0: its
+# 0.5 s full press ends before contrast AF focuses (af=1: lv-af.keys).
 #   MACHINE_OPTS=af=0,keys=prime-iv/emulator/keys/lv-still.keys ICOUNT=shift=3,sleep=off \
 #     DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip   (or kp_v131.zip)
 # QEMU exits 0 after the shot, 3 if a wait times out.

@@ -1,0 +1,42 @@
+# K-1 Mark II or KP: live-view contrast AF with af=1. Half-press on the
+# subject (scene-focus, 400 by default), N moves it 8 x 50 pulses nearer and
+# a second half-press refocuses, B moves it 10 x 50 farther and a full press
+# focuses and releases; the run then ends. Each focus ends with the AF beep
+# (a pentax-audio line) and a pentax-af "motor ran" line near the subject.
+#   MACHINE_OPTS=af=1,keys=prime-iv/emulator/keys/lv-af.keys ICOUNT=shift=3,sleep=off \
+#     DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip   (or kp_v131.zip)
+# QEMU exits 0 after the shot, 3 if a wait times out.
+wait 60000 New Mode Id 1
++500 s down
++700 s up
++1500 l
+wait 30000 New Mode Id 3
++3000 s down
++5000 s up
++5600 n
++6200 n
++6800 n
++7400 n
++8000 n
++8600 n
++9200 n
++9800 n
++10500 s down
++12500 s up
++13100 b
++13700 b
++14300 b
++14900 b
++15500 b
++16100 b
++16700 b
++17300 b
++17900 b
++18500 b
++19200 spc down
+# the capture (K-1 II mode 281, KP 259) starts once AF has focused
+wait 30000 New Mode Id 2
++300 spc up
+wait 30000 New Mode Id 4
+wait 30000 New Mode Id 3
++500 quit
