@@ -60,9 +60,9 @@ body's own):
 
 | Folder | Body | Patches |
 |---|---|---|
-| [`k1/`](k1/) | K-1 Mark II 2.51 | `log_custom_image`, `noop_repack`, `seasonal_custom_image` |
-| [`kp/`](kp/) | KP 1.31 | `seasonal_custom_image`, `log_custom_image`, `noop_repack` |
-| [`common/`](common/) | (code both import; not patches) | `noop_repack` (the one module behind both bodies' `noop_repack`), `log_curve` (the Log curve, cave layout) |
+| [`k1/`](k1/) | K-1 Mark II 2.51 | `log_custom_image`, `movie_bitrate`, `noop_repack`, `seasonal_custom_image` |
+| [`kp/`](kp/) | KP 1.31 | `seasonal_custom_image`, `log_custom_image`, `movie_bitrate`, `noop_repack` |
+| [`common/`](common/) | (code both import; not patches) | `noop_repack` (the one module behind both bodies' `noop_repack`), `movie_bitrate` (the design and the step both bodies' `movie_bitrate` use), `log_curve` (the Log curve, cave layout) |
 
 A name may carry its folder (`kp/log_custom_image`). Renamed in the move to the
 folders: `kp_custom_image_k1` -> `kp/custom_image_k1`, `log_custom_image_kp` ->
@@ -190,6 +190,40 @@ for. Optional, for patches that add code or data:
   the clipped area must read code 255 (a top near 229 would mean the LV /
   movie input reaches only half the 12-bit range); (7) K-1 II: the Custom
   Image screen and status screen show "LOG" for V. LOG.
+
+- **`movie_bitrate`** (`k1/`, `kp/`) — raises the movie bit rate by
+  x1.43: 1080p30, 60i and 720p60 record at 30 Mb/s average, 33.3 Mb/s peak
+  (stock 21 / 23.3); 24p, 25p, 50i and 720p50 scale the same way. One word
+  per body, the class-0 base `movw` of H264BitRateTranslator (K-1 II
+  0x406fc568, KP 0x409aaa2c: #21000 -> #30000, kb/s); the peak factor
+  (avg x 10/9) stays stock. The step and its reasons are in
+  [`common/movie_bitrate.py`](common/movie_bitrate.py): inside H.264 Level
+  4.1 for both High and Main (the camera's profile is not known), small
+  "(Movie)" units, a U1 card, no rate check anywhere on the ARM, and the
+  codec's own level select moves the SPS to Level 4.1 once the peak
+  passes 25 Mb/s. Change `BASE` there for another step (40000 / 50000;
+  50000 is above Main's Level 4.1 limit; the u16 rate fields cap it at
+  58981); `PEAK_DIV` must stay <= 10 (the codec rejects avg > peak).
+  Design and evidence: [ARCHITECTURE.md, Movie encoder: bit rate](../firmware/ARCHITECTURE.md#1-bit-rate-feasible-with-limits-patch-the-arm-table).
+  Verified in the emulator only, both bodies (EMULATION.md, [Movie](../emulator/EMULATION.md#movie)):
+  `fwtest.py --update-fw` PASS; composes with the other patches; the codec gets peak 33333 / average 30000 (stock 23333 / 21000); each
+  "(Movie)" unit is 3,499,427 bytes (stock 2,478,407) and every
+  allocation succeeds; the remaining time on the launcher's 256 MB card
+  reads `45"` (stock `1'03"`); with the board's encoder padded to the rate
+  (`h264-fill=`) a K-1 II clip measures 29,995 kb/s and the card-full stop
+  on a 64 MB card ends it with a clean MOV (`avmediainfo`: 0 error), and
+  at 160 % of the rate too. What the emulator cannot show is whether the
+  real encoder reaches the target: its rate control is encrypted microcode.
+  **Manual test (a body, after the staged flashing below):** (1) record
+  2 min of a high-detail scene (foliage, moving water) in 1080p30 on a
+  stock body and run `ffprobe -show_streams` on the MOV: note `bit_rate`,
+  `profile`, `level` (and `nb_frames`); (2) flash the patched file, record
+  the same scene on a U3 card; (3) the patched clip's rate should be
+  clearly above the stock one (towards 30 Mb/s) and `level` 41; if it
+  stays near the stock 21-25 Mb/s, the encoder's microcode clamps the
+  rate and a higher step gains nothing; (4) check no `[MS] DROP FRAME`
+  (stutter) and that the recording stops by itself at the 4 GB limit
+  (about 18 min) with a playable file; (5) 60i and 720p60 once each.
 
 ## Audit the effective change
 
