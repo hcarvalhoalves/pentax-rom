@@ -134,11 +134,13 @@ for. Optional, for patches that add code or data:
   (y = A + B log2(x + o): black 16, 18 % grey 102 at EV -2, 90 % white 170,
   clip 255, about 25-28 codes a stop around grey, rising to about 31 near
   the clip), and Flat's look matrix becomes the identity.
-  One branch word, a 640-byte cave (stub and curve) and 18 bytes of matrix per
-  body (stubs: [`k1/log_custom_image.s`](k1/log_custom_image.s),
+  One branch word, a 662-byte cave (stub, curve, label strings), 18 bytes of
+  matrix and Flat's 160-byte label block per body (stubs: [`k1/log_custom_image.s`](k1/log_custom_image.s),
   [`kp/log_custom_image.s`](kp/log_custom_image.s); curve:
-  [`common/log_curve.py`](common/log_curve.py)); Gold and every other look run stock code. Name, icon and maker note
-  stay Flat's (ImageTone 11). Composes with each body's
+  [`common/log_curve.py`](common/log_curve.py)); Gold and every other look run stock code. Flat's label
+  reads **V. LOG** in every language (Custom Image screen, control panel,
+  RAW development: its one label block, repointed); its icon still draws
+  FLAT and the maker note keeps Flat's ImageTone 11. Composes with each body's
   `seasonal_custom_image` and `serial_shell`, in any order:
 
   ```sh
@@ -164,7 +166,7 @@ for. Optional, for patches that add code or data:
   patching, record a stock clip and run `ffprobe -show_streams` on it: note
   `color_range` (pc = full; tv or unknown means players clip above 235: then
   set `CLIP = 235 / 255` in `common/log_curve.py` and rebuild); (2) flash,
-  select Flat (K-1 II: Right on the 4-way pad, Down, Left, OK; KP: INFO, OK
+  select V. LOG, Flat's place (K-1 II: Right on the 4-way pad, Down, Left, OK; KP: INFO, OK
   on Custom Image, Down, Left, OK; on the KP select it again in movie mode,
   which keeps its own look); the LCD turns flat and grey-lifted; (3) with
   EV -2.0, record a scene with a grey card, a white card and sky; check in

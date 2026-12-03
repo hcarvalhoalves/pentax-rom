@@ -20,6 +20,13 @@ type re-executes the word and returns. Flat's look matrix (its descriptor
 0x41055F88 +4) is 0x40B7668E, the K-1 II's Flat matrix; it becomes the
 identity. Cave: the zero run of image B at 0x40F80000, past
 seasonal_custom_image's data (which ends below 0x40F71000).
+
+Label (FACT): Flat's 20-language block is 0x40F3E784, pointed to by the
+{key, block} entries of the Custom Image screen (0x40A64A34, key 10), the
+control panel (0x40A68C2C, movie 0x40A6A33C, index 8) and RAW development
+(0x40A84B74, key 10); it reads "V. LOG" as on the K-1 II. seasonal_custom_image copies
+those lists, Flat's entry still pointing at the block, so both patches'
+labels show in either order. Icon and maker note (ImageTone 11) stay Flat's.
 """
 from pathlib import Path
 
@@ -32,6 +39,7 @@ DESCRIPTION = "Flat Custom Image -> a Log tone curve with a neutral matrix (KP)"
 SITE = 0x4032D6F8            # FUN_4032D510: the plain path's first word
 CAVE = 0x40F80000
 TABLE = CAVE + 0x80
+LABEL = 0x40F3E784          # Flat's 20-language label block ("Flat", "Flad", ...)
 FLAT_MATRIX = 0x40B7668E
 EDITS = {SITE - VA: (0xE5950C40, b_(SITE, CAVE))}
 
@@ -40,4 +48,4 @@ CODE_HEX = Path(__file__).with_suffix(".hex").read_text().strip()
 
 
 def build(factory):
-    return blobs(factory, CODE_HEX, CAVE, TABLE, FLAT_MATRIX), {}
+    return blobs(factory, CODE_HEX, CAVE, TABLE, FLAT_MATRIX, LABEL), {}

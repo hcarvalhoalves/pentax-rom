@@ -49,14 +49,29 @@ def b_(site, target, cond=0xE, link=0):
     return (cond << 28) | ((0xA | link) << 24) | (((target - site - 8) >> 2) & 0xFFFFFF)
 
 
-def blobs(factory, code_hex, cave, table, matrix):
+NAME = "V. LOG"    # Flat's new label, every language (romaji, as the seasonal looks)
+WIDE = (9, 10, 11, 12)    # the label languages stored as u16
+
+
+def blobs(factory, code_hex, cave, table, matrix, label):
     """BLOBS: the stub (CODE_HEX) at CAVE padded to TABLE, the Log curve at
-    TABLE, and the identity at the look matrix MATRIX."""
+    TABLE, the label strings right after it, the identity at the look matrix
+    MATRIX, and Flat's 20-language label block LABEL ({u32 0x100 | length;
+    u32 string}, strings stored as char - 0x1E) pointed at NAME."""
     code = bytes.fromhex(code_hex)
     assert len(code) <= table - cave
+    narrow = bytes(ord(c) - 0x1E for c in NAME) + b"\0"
+    wide = b"".join(struct.pack("<H", ord(c) - 0x1E) for c in NAME) + b"\0\0"
+    sn = table + 512                     # after the curve's 256 u16
+    sw = sn + (len(narrow) + 1 & ~1)
     out = {}
     for va, new in ((cave, code + bytes(table - cave - len(code))
-                     + struct.pack("<256H", *curve())), (matrix, IDENTITY)):
+                     + struct.pack("<256H", *curve()) + narrow
+                     + bytes(sw - sn - len(narrow)) + wide),
+                    (matrix, IDENTITY),
+                    (label, b"".join(struct.pack("<II", 0x100 | len(NAME) + 1,
+                                                 sw if lang in WIDE else sn)
+                                     for lang in range(20)))):
         o = va - VA
         out[o] = (bytes(factory.flat[o:o + len(new)]), new)
     return out

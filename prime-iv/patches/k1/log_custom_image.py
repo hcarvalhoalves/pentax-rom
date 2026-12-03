@@ -5,9 +5,9 @@ kp/log_custom_image.py (same curve, KP addresses).
 
     ./patch.py k1II_v251.zip log_custom_image
 
-The look keeps Flat's name, icon, place and maker note (ImageTone 11); select
-Flat. Gold and every other look stay stock. Design, evidence and limits:
-ARCHITECTURE.md, "Log encoding".
+The look takes Flat's place and reads "V. LOG" in every language; its icon
+and maker note stay Flat's (ImageTone 11). Gold and every other look stay
+stock. Design, evidence and limits: ARCHITECTURE.md, "Log encoding".
 
 How Flat gets its tone (FACT, K-1 II decompile and a run-time dump)
 -------------------------------------------------------------------
@@ -38,6 +38,14 @@ The patch
   and white-balance matrices. Saturation, hue and sharpness still act (Flat's
   defaults are 0, 0 and 0).
 
+- The label (FACT): Flat's name is one 20-language block at 0x40F12C14, 20 x
+  {u32 0x100 | length; u32 string}, strings stored as char - 0x1E (u16 for
+  languages 9..12); the {key, block} entries 0x40A0B050 (Custom Image
+  screen) and 0x40A2D0F0 (RAW development), key 10, point at it, and no
+  other string holds "Flat". Its 160 bytes are pointed at "V. LOG" (narrow and u16
+  copies in the cave after the curve), as kp/seasonal_custom_image labels its
+  looks: romaji in every language.
+
 The curve: common/log_curve.py (`python3 common/log_curve.py` prints its
 code values).
 
@@ -55,6 +63,7 @@ DESCRIPTION = "Flat Custom Image -> a Log tone curve with a neutral matrix (K-1 
 SITE = 0x40232F00            # FUN_40232D10: ldr r1, [r1, #0x44]; >cmp r1, #18<; beq Gold
 CAVE = 0x40F40000            # zero run 0x40F3BED5..0x40FFFFFF, before the .data load image
 TABLE = CAVE + 0x80          # the Log curve, 256 u16
+LABEL = 0x40F12C14          # Flat's 20-language label block ("Flat", "Flad", ...)
 FLAT_MATRIX = 0x40B1BA7A     # 3x3 s16 Q13 (Flat's descriptor +4)
 EDITS = {SITE - VA: (0xE3510012, b_(SITE, CAVE))}
 
@@ -63,4 +72,4 @@ CODE_HEX = Path(__file__).with_suffix(".hex").read_text().strip()
 
 
 def build(factory):
-    return blobs(factory, CODE_HEX, CAVE, TABLE, FLAT_MATRIX), {}
+    return blobs(factory, CODE_HEX, CAVE, TABLE, FLAT_MATRIX, LABEL), {}
