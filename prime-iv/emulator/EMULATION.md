@@ -237,6 +237,11 @@ MODEL=kp NAND=kp_nand.img QEMU=... prime-iv/emulator/run.sh 60 -plugin libk1hle.
 ### Serial console shell
 
 Image B runs a debug command shell (task `Shell`) on the console UART (ch5).
+On a real body this port has no external connector: using the shell means
+opening the camera and wiring a 3.3 V serial adapter to the board, so the
+project does not rely on it there. A body's practical host interface is
+USB (the vendor SCSI commands of Mass Storage mode, see TODO.md). In the
+emulator the shell stays useful for tracing.
 A stock camera keeps it output only: B turns the receiver on and off with
 the flag below. Two things are needed to type into it:
 
