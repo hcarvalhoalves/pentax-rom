@@ -1,0 +1,27 @@
+# KP: the Development Menu's nine pages (EMULATION.md, "Debug menu").
+# Needs C:\00078380.581 ([OPEN_DEBUG_MENU]) and the 10-byte C:\DEVELOP.MOD on
+# the card's root and the door open:
+#   MACHINE_OPTS=door-open=on,keys=prime-iv/emulator/keys/kp-debug-menu.keys \
+#     ICOUNT=shift=3,sleep=off QMP=qmp.sock ./launch.sh kp_v131.zip
+# Page 1 is up about 1.8 s after power-on; the rear e-dial (`,` here: the KP
+# steps the other way) steps a page
+# every 3 s, through page 9 back to 1, then the run ends.
+4000 comma down
+4300 comma up
+7000 comma down
+7300 comma up
+10000 comma down
+10300 comma up
+13000 comma down
+13300 comma up
+16000 comma down
+16300 comma up
+19000 comma down
+19300 comma up
+22000 comma down
+22300 comma up
+25000 comma down
+25300 comma up
+28000 comma down
+28300 comma up
+31000 quit

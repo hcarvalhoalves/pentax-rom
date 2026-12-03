@@ -1,0 +1,26 @@
+# K-1 Mark II: the Development Menu's nine pages (EMULATION.md, "Debug menu").
+# Needs C:\00078400.597 ([OPEN_DEBUG_MENU]) and the 10-byte C:\DEVELOP.MOD on
+# the card's root and the door open:
+#   MACHINE_OPTS=door-open=on,keys=prime-iv/emulator/keys/k1-debug-menu.keys \
+#     ICOUNT=shift=3,sleep=off QMP=qmp.sock ./launch.sh k1II_v251.zip
+# Page 1 is up about 1.1 s after power-on; the rear e-dial (.) steps a page
+# every 3 s, through page 9 back to 1, then the run ends.
+4000 dot down
+4300 dot up
+7000 dot down
+7300 dot up
+10000 dot down
+10300 dot up
+13000 dot down
+13300 dot up
+16000 dot down
+16300 dot up
+19000 dot down
+19300 dot up
+22000 dot down
+22300 dot up
+25000 dot down
+25300 dot up
+28000 dot down
+28300 dot up
+31000 quit
