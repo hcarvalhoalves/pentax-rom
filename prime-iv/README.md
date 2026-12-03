@@ -20,7 +20,7 @@ You need a firmware update zip from Ricoh's site and, optionally, any DNG shot o
 - an SD card, holding the DNG if one was given on that first run;
 - the DNG's raw frame as the image sensor, for live view and shots, and its EXIF exposure. Without a DNG, the board makes colour bars as a raw frame of the body, so live view and shots (JPEG and raw files) show them, developed by the firmware.
 
-Later runs start at once (after a `qemu/` change, ninja rebuilds only what changed). It needs python3, unzip, cc, pkg-config with glib, git and ninja, plus exiftool and dcraw for a DNG; the SD card step uses macOS's `hdiutil`, or a python FAT32 writer elsewhere. `QEMU_DIR=` reuses a tree of the fork you already built. `MACHINE_OPTS=` adds machine options, for example `MACHINE_OPTS=af=1,scene-focus=300 ./launch.sh k1II_v251.zip` (the options are listed in [EMULATION.md](emulator/EMULATION.md)). After `git pull`, run `git submodule update --depth 1 qemu` so the launcher's ninja step builds the new board. The guest runs on a deterministic clock by default (QEMU `-icount`: virtual time counts instructions instead of following the host), at about 0.85-0.9 of real time; `ICOUNT=off` runs it on the host clock ([Clock](emulator/EMULATION.md#clock-icount)).
+Later runs start at once (after a `qemu/` change, ninja rebuilds only what changed). It needs python3, unzip, cc, pkg-config with glib, git and ninja, plus exiftool and dcraw for a DNG; the SD card step uses macOS's `hdiutil`, or a python FAT32 writer elsewhere. `QEMU_DIR=` reuses a tree of the fork you already built. `MACHINE_OPTS=` adds machine options, for example `MACHINE_OPTS=scene-focus=300 ./launch.sh k1II_v251.zip` (the options are listed in [EMULATION.md](emulator/EMULATION.md)). After `git pull`, run `git submodule update --depth 1 qemu` so the launcher's ninja step builds the new board. The guest runs on a deterministic clock by default (QEMU `-icount`: virtual time counts instructions instead of following the host), at about 0.85-0.9 of real time; `ICOUNT=off` runs it on the host clock ([Clock](emulator/EMULATION.md#clock-icount)).
 
 Then use the keyboard as the camera's buttons:
 - M opens the menu, and the arrows and Enter move around it.
@@ -113,7 +113,7 @@ The host keyboard is the camera's buttons and dials; QMP `sendkey` works too.
 | S | Shutter half press |
 | Space | Shutter full press (also half) |
 | A | AF button |
-| J | AF/MF lever, a toggle (starts at AF); AF needs the `af=1` machine option |
+| J | AF/MF lever, a toggle (starts at AF) |
 | E / G | EV compensation / green button |
 | Backspace, Delete | Erase (delete in playback; on the KP also Fx2 when shooting) |
 | `[` `]` | Front e-dial, one detent down / up |
