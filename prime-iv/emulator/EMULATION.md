@@ -1260,12 +1260,12 @@ Both bodies' Development Menu (nine pages of factory items) opens on the board a
 | Next page (rear e-dial) | `.` | `,` |
 
 ```sh
-printf '[OPEN_DEBUG_MENU]\n' > 00078400.597          # KP: 00078380.581
-printf '\x07\x01\x2C\x1F\x10\x03\x1E\x16\x05\x2D' > DEVELOP.MOD   # no LF: an 11-byte file is ignored (door-open shutdown)
-# a fresh card with both on its root (macOS): mksd.sh, then copy them in
+# a fresh card with the files on its root (macOS): mksd.sh, then
+# devmenu_card.py (the same script prepares a real card; it writes both
+# bodies' mode-set files and the 10-byte DEVELOP.MOD)
 sh prime-iv/emulator/mksd.sh card.img 256 100_0101
 DEV=$(hdiutil attach -nobrowse -imagekey diskimage-class=CRawDiskImage card.img | awk 'NR==1{print $1}')
-cp -X 00078400.597 DEVELOP.MOD "$(diskutil info ${DEV}s1 | sed -n 's/^ *Mount Point: *//p')/"
+./devmenu_card.py "$(diskutil info ${DEV}s1 | sed -n 's/^ *Mount Point: *//p')"
 diskutil unmount ${DEV}s1; hdiutil detach $DEV
 # its own cache, so the usual card and NAND stay as they are (the launcher
 # makes sd.img only when there is none; KP: kp/ instead of k1/)

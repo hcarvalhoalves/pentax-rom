@@ -31,7 +31,7 @@ The work is split by processor generation, one directory each. Each directory's 
 The top level holds:
 - `prime-iv/`, `prime-iii/`, `prime-ii/`, `prime/`: one tree per generation, each with `firmware/` (tools and `ARCHITECTURE.md`) and, once emulated, `emulator/` and `docs/`;
 - [`launch.sh`](launch.sh): the launcher, one line from a firmware zip to the emulated body;
-- [`patch.py`](patch.py) and [`fwtest.py`](fwtest.py): patch a factory firmware zip and vet the result on the emulated camera, for every body ([PATCHING.md](PATCHING.md)); [`detect.py`](detect.py) recognises a firmware for all three;
+- [`patch.py`](patch.py) and [`fwtest.py`](fwtest.py): patch a factory firmware zip and vet the result on the emulated camera, for every body ([PATCHING.md](PATCHING.md)); [`detect.py`](detect.py) recognises a firmware for all three; [`devmenu_card.py`](devmenu_card.py) puts the Development Menu files on a mounted SD card (K-1 Mark II and KP; [Debug menu](prime-iv/firmware/ARCHITECTURE.md#debug-menu-development-menu));
 - `qemu/`: the QEMU fork, a submodule;
 - [TODO.md](TODO.md): the checklist of what is done and what is next, per generation.
 
