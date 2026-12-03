@@ -22,7 +22,7 @@
 # env: QEMU_DIR  an already built tree of the fork (or its build dir) to use instead of building
 #      DISPLAY_OPT  display (default: -display cocoa on macOS, -vnc :0 elsewhere)
 #      PENTAX_CACHE  cache directory
-#      MACHINE_OPTS  extra machine options, e.g. af=0,scene-ev=2
+#      MACHINE_OPTS  extra machine options, e.g. scene-ev=2,scene-focus=600
 #      QMP  a QMP socket path to open (short: macOS caps it at 104 bytes), for prime-iv/emulator/qmp.py
 #      NAND_KEEP  1 = boot the body's NAND as it is, without programming it
 #              (after a firmware update on the emulated camera, e.g. by fwtest.py);

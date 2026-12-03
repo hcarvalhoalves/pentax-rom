@@ -1,11 +1,10 @@
-# K-1 Mark II or KP: a live-view still; the run then ends. Needs af=0: its
-# 0.5 s full press ends before contrast AF focuses (af=1: lv-af.keys).
-#   MACHINE_OPTS=af=0,keys=prime-iv/emulator/keys/lv-still.keys ICOUNT=shift=3,sleep=off \
+# K-1 Mark II or KP: a live-view still; the run then ends. The full press
+# is held until the capture starts: contrast AF focuses first (focus
+# priority; lv-af.keys steps the subject too).
+#   MACHINE_OPTS=keys=prime-iv/emulator/keys/lv-still.keys ICOUNT=shift=3,sleep=off \
 #     DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip   (or kp_v131.zip)
 # QEMU exits 0 after the shot, 3 if a wait times out.
-# the status screen is up and takes keys; with af=0 and the first-boot
-# settings in the NAND it starts with the display off (K-1 II mode 126, KP
-# 120, which this wait also matches), and a half-press wakes it
+# the status screen is up and takes keys
 wait 60000 New Mode Id 1
 +500 s down
 +700 s up
@@ -14,8 +13,10 @@ wait 60000 New Mode Id 1
 # live view is up
 wait 30000 New Mode Id 3
 +2000 spc down
-+2500 spc up
-# capture, the instant review, back to live view: the JPEG is on the card
+# the capture (K-1 II mode 281, KP 259) starts once AF has focused
+wait 30000 New Mode Id 2
++300 spc up
+# the instant review, back to live view: the JPEG is on the card
 wait 30000 New Mode Id 4
 wait 30000 New Mode Id 3
 +500 quit
