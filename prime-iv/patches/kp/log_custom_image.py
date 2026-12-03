@@ -26,7 +26,10 @@ Label (FACT): Flat's 20-language block is 0x40F3E784, pointed to by the
 control panel (0x40A68C2C, movie 0x40A6A33C, index 8) and RAW development
 (0x40A84B74, key 10); it reads "V. LOG" as on the K-1 II. seasonal_custom_image copies
 those lists, Flat's entry still pointing at the block, so both patches'
-labels show in either order. Icon and maker note (ImageTone 11) stay Flat's.
+labels show in either order. Icon and maker note (ImageTone 11) stay Flat's:
+the KP's Icon.bin has no LOG icon (the K-1 II patch reuses its GPS log's) and
+a new one would replace Icon.bin, as seasonal_custom_image does; see
+k1/log_custom_image.py for the maker-note reasons.
 """
 from pathlib import Path
 

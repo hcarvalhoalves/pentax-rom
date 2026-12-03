@@ -133,12 +133,19 @@ for. Optional, for patches that add code or data:
   clip 255, about 25-28 codes a stop around grey, rising to about 31 near
   the clip), and Flat's look matrix becomes the identity.
   One branch word, a 662-byte cave (stub, curve, label strings), 18 bytes of
-  matrix and Flat's 160-byte label block per body (stubs: [`k1/log_custom_image.s`](k1/log_custom_image.s),
+  matrix and Flat's 160-byte label block per body (K-1 II: plus 8 bytes of
+  the icon directory) (stubs: [`k1/log_custom_image.s`](k1/log_custom_image.s),
   [`kp/log_custom_image.s`](kp/log_custom_image.s); curve:
   [`common/log_curve.py`](common/log_curve.py)); Gold and every other look run stock code. Flat's label
   reads **V. LOG** in every language (Custom Image screen, control panel,
-  RAW development: its one label block, repointed); its icon still draws
-  FLAT and the maker note keeps Flat's ImageTone 11. Composes with each body's
+  RAW development: its one label block, repointed). On the K-1 II its icon
+  draws the firmware's own "LOG" (the GPS log icon, id 539: Flat's directory
+  entry 399 points at its bytes); the KP has no such icon and keeps FLAT
+  (adding one would replace Icon.bin, which `kp/seasonal_custom_image` also
+  replaces). The maker note keeps Flat's ImageTone 11 on purpose (the
+  camera's read-back switches and exiftool know only the stock values; the
+  RAW data is linear, so a converter's Flat is the right fallback).
+  Composes with each body's
   `seasonal_custom_image`, in either order:
 
   ```sh
@@ -153,7 +160,14 @@ for. Optional, for patches that add code or data:
   curve part of highlight/shadow correction, ISO and D-Range, while
   saturation, hue and sharpness still act (Flat's defaults are 0); in-camera
   RAW development with Flat gives Log too. Use Highlight Correction Off,
-  Shadow Correction Off, sharpness minimum, EV -2.0, a fixed white balance.
+  Shadow Correction Off, sharpness minimum, EV -2.0, a fixed white balance,
+  Color Space sRGB (Adobe RGB remaps the curve and matrix after the stub,
+  see ARCHITECTURE.md).
+  Grading: [`common/vlog_to_rec709.cube`](common/vlog_to_rec709.cube), a 1D
+  LUT from the curve's own formula (grey at EV -2 -> 18 %, Rec.709 OETF,
+  clip at 2.47 stops over grey; full-range input); `python3
+  common/log_to_rec709.py [OUT.cube] [--3d N]` rebuilds it (or a 3D LUT for
+  editors without 1D .cube) and self-checks it against the patch's table.
   Design and evidence: [ARCHITECTURE.md, Log encoding](../firmware/ARCHITECTURE.md#log-encoding).
   Verified in the emulator only, both bodies (`fwtest.py --update-fw` PASS
   alone and in the sets; with Flat selected the gamma RAM written in movie
@@ -171,7 +185,11 @@ for. Optional, for patches that add code or data:
   a scope that the grey card sits near code 102 (40 %), the white near 170,
   black near 16 and the sky not clipped where a stock Natural clip clips;
   (4) take a JPEG the same way and compare; (5) select Gold or Natural and
-  check they look as before.
+  check they look as before; (6) sensor-direct full scale: with V. LOG and
+  live view or a movie, point at a lamp or a sky well over the clip (EV +3):
+  the clipped area must read code 255 (a top near 229 would mean the LV /
+  movie input reaches only half the 12-bit range); (7) K-1 II: the Custom
+  Image screen and status screen show "LOG" for V. LOG.
 
 ## Audit the effective change
 

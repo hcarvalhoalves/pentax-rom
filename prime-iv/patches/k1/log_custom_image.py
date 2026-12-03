@@ -5,8 +5,9 @@ kp/log_custom_image.py (same curve, KP addresses).
 
     ./patch.py k1II_v251.zip log_custom_image
 
-The look takes Flat's place and reads "V. LOG" in every language; its icon
-and maker note stay Flat's (ImageTone 11). Gold and every other look stay
+The look takes Flat's place, reads "V. LOG" in every language and draws the
+firmware's own "LOG" icon (the GPS log's, Icon.bin id 539) where Flat's was;
+the maker note stays Flat's (ImageTone 11). Gold and every other look stay
 stock. Design, evidence and limits: ARCHITECTURE.md, "Log encoding".
 
 How Flat gets its tone (FACT, K-1 II decompile and a run-time dump)
@@ -46,6 +47,20 @@ The patch
   copies in the cave after the curve), as kp/seasonal_custom_image labels its
   looks: romaji in every language.
 
+- The icon (FACT): Flat's icon is Icon.bin id 399 (64x48, "FLAT"); the
+  directory (0x40D101E4, 20-byte entries {src, rlen, dsize, dst, w, h}) entry
+  399 takes id 539's src and rlen (the GPS log's "LOG", also 64x48), so every
+  place that shows Flat's icon decodes LOG's bytes into Flat's own cache slot
+  (dsize, dst kept); Icon.bin is not changed. The KP has no LOG icon (no GPS
+  log screens) and adding one would replace Icon.bin, which
+  kp/seasonal_custom_image also replaces (apply.py refuses the pair), so the
+  KP keeps FLAT.
+- The maker note keeps ImageTone 11 (Flat), on purpose: the read-back
+  switches (KP: ExtractImageTouchup 0x404F816C, the extractors 0x4031FA58 /
+  0x405780A0, RAW development's file look 0x40337140) know only the stock
+  values, exiftool 13.59 names only 0..11, and the RAW data the tag goes
+  with is linear, so a RAW converter's Flat is the right fallback.
+
 The curve: common/log_curve.py (`python3 common/log_curve.py` prints its
 code values).
 
@@ -65,6 +80,8 @@ CAVE = 0x40F40000            # zero run 0x40F3BED5..0x40FFFFFF, before the .data
 TABLE = CAVE + 0x80          # the Log curve, 256 u16
 LABEL = 0x40F12C14          # Flat's 20-language label block ("Flat", "Flad", ...)
 FLAT_MATRIX = 0x40B1BA7A     # 3x3 s16 Q13 (Flat's descriptor +4)
+ICON_DIR = 0x40D101E4        # Icon.bin directory, 20-byte entries by id
+FLAT_ICON, LOG_ICON = 399, 539   # "FLAT" -> the GPS log's "LOG" (both 64x48)
 EDITS = {SITE - VA: (0xE3510012, b_(SITE, CAVE))}
 
 # the assembled stub (armasm.py k1/log_custom_image.s > k1/log_custom_image.hex)
@@ -72,4 +89,9 @@ CODE_HEX = Path(__file__).with_suffix(".hex").read_text().strip()
 
 
 def build(factory):
-    return blobs(factory, CODE_HEX, CAVE, TABLE, FLAT_MATRIX, LABEL), {}
+    out = blobs(factory, CODE_HEX, CAVE, TABLE, FLAT_MATRIX, LABEL)
+    o = ICON_DIR - VA + 20 * FLAT_ICON           # src, rlen of LOG's entry
+    src = ICON_DIR - VA + 20 * LOG_ICON
+    assert factory.flat[o + 16:o + 20] == factory.flat[src + 16:src + 20]   # same w, h
+    out[o] = (bytes(factory.flat[o:o + 8]), bytes(factory.flat[src:src + 8]))
+    return out, {}
