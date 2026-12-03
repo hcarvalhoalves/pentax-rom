@@ -16,7 +16,9 @@ The rules (the stream starts at file 0x200, NAND logical block 0):
      bytes, 0 ends the stream; an LZ block's tokens decode (no offset 0, no
      reference before the image start) and end on its 00 00 terminator
   E2 block sizes, decoded: the first 0x8000, every later one 0x6000, the
-     last at most that (KP 0x1FE8, K-1 II 0x6000)
+     last at most that and not empty (KP 0x1FE8, K-1 II 0x6000); the first
+     and the last block are LZ blocks (stored ones sit between: factory
+     indices 478..627)
   E3 an LZ block's length is < 0x6000 (factory 0x67..0x55F1)
   E4 an LZ block's 00 00 terminator sits under a copy-map bit of 1 and every
      map bit after it is 0
@@ -114,7 +116,7 @@ def check(s, body=None):
     """The first envelope rule the stream S (file bytes from 0x200 on, as far
     as known) breaks, as "En: detail", or None. BODY (detect.py's name) adds
     E7; without it the image length is not checked."""
-    sizes = []
+    sizes, kinds = [], []
     for p, n, size, bad in walk(s):
         if bad:
             return bad
@@ -128,6 +130,12 @@ def check(s, body=None):
         if size > want:
             return "E2: block %d decodes to 0x%x bytes, over 0x%x" % (i, size, want)
         sizes.append(size)
+        kinds.append(n == STORED)
+    if sizes and not sizes[-1]:
+        return "E2: the last block (%d) decodes to 0 bytes" % (len(sizes) - 1)
+    if kinds and (kinds[0] or kinds[-1]):
+        return "E2: block %d is stored; the first and last are LZ blocks" % (
+            0 if kinds[0] else len(kinds) - 1)
     if body is not None and sum(sizes) != BODY_IMAGE[body]:
         return "E7: image 0x%x bytes, the %s's is 0x%x" % (
             sum(sizes), body, BODY_IMAGE[body])
@@ -221,6 +229,8 @@ def mutations(s):
         ("E4", swap(lzi, block(toks, term=0))),
         ("E4", swap(lzi, block(toks, tail=1))),
         ("E5", swap(lzi, block(split))),
+        ("E2", pad(s[:cut[-1]] + b"\x00\x04\x80\x00\x00\x00\0\0")),
+        ("E2", pad(s[:cut[-1]] + b"\xe0\x00" + raw + b"\0\0")),
         ("E7", pad(s[:cut[-2]] + b"\0\0")),
         ("E8", pad(s[:end] + b"\0\0\x12\x34")),
     ]
