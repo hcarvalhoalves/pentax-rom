@@ -32,7 +32,8 @@ as nandfw.py walks it), the sub-MCU step is accepted (the board's
 `pentax-mcu: ... firmware update request` and done lines, a flash equal to
 the file's decoded sub-MCU image, no "cpu fwup ... com err", no block
 retry: B prints "complete!" even when a retry made its result ERROR), and
-the updated NAND boots the file's image, without E000, and takes a still.
+the updated NAND boots the file's image, without E000, and takes a still,
+with the sub-MCU flash the update wrote (mcu-flash.bin, kept next to the NAND).
 """
 import hashlib
 import os
@@ -251,6 +252,11 @@ def vet(fw, body, boot, launch, display=False, manual=False):
         fails.append("boot_after: %d assert/ERROR lines, first: %s" % (len(bad), bad[0]))
     if e000:
         fails.append("boot_after: E000 (ADJUST_GENERAL not adjusted after the update)")
+    # the board keeps the sub-MCU flash next to the NAND (mcu-flash.bin)
+    kept = re.findall(r"pentax-mcu: flash from .* sha256 ([0-9a-f]{64})", aerr)
+    if mcu_req and kept != [sha(cpu)]:
+        fails.append("boot_after: sub-MCU flash %s at power-on, the file's decoded "
+                     "image %s" % (kept or "not kept", sha(cpu)))
 
     flat = apply.pdecomp.decompress(fw)[0] if image_sha(fw) else b""
     facts = [
@@ -274,6 +280,8 @@ def vet(fw, body, boot, launch, display=False, manual=False):
          if nand_ok else "FAIL" + (" (unchanged: still --boot-fw's bytes)"
                                    if stream == bootfw[0x200:FLASHED] else "")),
         ("sub_mcu", submcu),
+        ("sub_mcu_kept", "the restart's sub-MCU flash (mcu-flash.bin) sha256 %s (%s)"
+         % (kept[0] if kept else "none", "the file's" if kept == [sha(cpu)] else "NOT the file's")),
         ("boot_after", "NAND as the update left it; booted image sha256 %s (%s); status "
          "screen at %s s virtual; still: %s; %d assert/ERROR lines; %s"
          % (after_sha, "the file's" if after_sha == image_sha(fw) else

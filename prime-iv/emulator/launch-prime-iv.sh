@@ -83,7 +83,7 @@ if [ "$NAND_KEEP" = 1 ]; then
     echo "launch: booting $B/nand.img as it is (NAND_KEEP=1)"
 else
     case $(python3 -I "$R/emulator/nandfw.py" write "$B/nand.img" "$1") in
-    *new) rm -f "$B/nand-setup" ;;
+    *new) rm -f "$B/nand-setup" "$B/mcu-flash.bin" ;;     # a factory body
     *reprogrammed) echo "launch: programmed $B/nand.img with this firmware (settings kept)" ;;
     *unchanged) ;;
     *) exit 1 ;;
