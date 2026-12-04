@@ -1787,6 +1787,83 @@ Peripheral differences seen at run time (each body is a machine, `pentax-k1ii` /
 - **Movie** (`sw_movie`, row 2 bit 6) also entered mode 2 before these fixes; it was not tried after them.
 - **User data:** the first-boot marker object is at 0x430ABCBC at run time (K-1 II 0x429AE0C0), same offsets +0x20/+0x24/+0x38.
 
+## USB vendor SCSI commands (Mass Storage mode)
+
+In Mass Storage (MSC) mode the camera is a USB bulk-only mass-storage device, and the host controls it through a **vendor SCSI command, CDB opcode `0xF0`**. The same mechanism is the basis of the open-source pktriggercord tether. Tags below are FACT (traced at the cited address in this firmware) or INF (inferred, or taken from pktriggercord and only cross-checked here). Public facts about the wire protocol come from pktriggercord's [`pentax_scsi_protocol.md`](https://github.com/asalamon74/pktriggercord/blob/master/pentax_scsi_protocol.md) (GPL-2.0); this section was written from the firmware and uses that document only to name and cross-check, clean-room.
+
+> ⚠️ **"writes" commands change persistent camera state** (NAND settings, factory adjust data, body-MCU adjust). Do not send them to a real body without understanding them: a bad adjust write can leave the camera mis-calibrated and is not undone by a settings reset. They are marked **writes** in the group table.
+
+### Transport (FACT, K-1 II; same strings in the KP, see below)
+
+The USB-storage stack registers one SCSI target operation per opcode in `ScsiTargetOperationFactory` (`FUN_404c8cf8`): the standard set (`0x12` INQUIRY, `0x28/0xA8` READ(10/12), `0x2A/0xAA` WRITE(10/12), `0x25` READ CAPACITY, `0x1A/0x5A` MODE SENSE(6/10), `0x1B` START/STOP, `0x1E` PREVENT/ALLOW, `0x2F` VERIFY, …) and, in the last slot (index 0x10, `ScsiTargetOperationFactory.cpp:0xfb`), the vendor operation for opcode **`0xF0`** (`pcPentax`, built by `FUN_406eb63c(buf, 2000)`, vtable `0x40ddc38c`). The vendor operation forwards to `CExternalCameraOperation` (`ExternalCameraOperation.cpp`, ctor `FUN_406e94f4`), which holds a `CameraCommand` object (`FUN_406343a8`, a 0xaf0-byte state/status block) and the command-dispatch service.
+
+An `0xF0` CDB is 8 bytes `[F0 TT X2 X3 X4 X5 X6 X7]`; `TT` selects the transfer type:
+
+| `TT` | Meaning | CDB layout | Handler | Notes |
+|------|---------|-----------|---------|-------|
+| `0x4F` | **Send Arguments** | `[F0 4F off_lo off_hi size_lo size_hi 00 00]` | `FUN_406e9728` → `CameraCommand::storeArgs` (`FUN_406343e4`) | `off` and `size` are byte offset/size into the camera-side argument buffer, each **rounded up to 4** (`FUN_4090dbb4(x,4,0)`). Not sent when a command has no arguments. |
+| `0x24` | **Send Command** | `[F0 24 group cmd len_lo len_hi 00 00]` | dispatch (below) | `group` = `CameraCommand+0xaf8`, `cmd` = `+0xaf9`. `len` (prior arg bytes) is parsed but, as on the K-S1, not required. |
+| `0x26` | **Get Command Status** | `[F0 26 00 00 00 00 00 00]`, bulk-IN | `FUN_406e9ad4` | Returns 8 bytes `[L0 L1 L2 L3 00 00 S0 S1]`: `L` = result length = (result word count × 4); `S0`=1 ready-to-read; `S1` = status code (below). |
+| `0x49` | **Read Result** | `[F0 49 off_lo off_hi size_lo size_hi 00 00]`, bulk-IN | `FUN_406e9828` → `CameraCommand::readResult` (`FUN_4063441c`) | `off`/`size` rounded up to 4; result is the camera's native little-endian memory (PRIME IV is little-endian). |
+
+**Status codes** (`S1`; FACT, set across the dispatch path and handlers):
+
+| Code | Meaning | Where |
+|------|---------|-------|
+| `0x01` | Completed OK | handler return |
+| `0x81` | Command **not available** (no handler registered for the group) | `FUN_406e6910` null-slot path |
+| `0x82` | Command **rejected** (group handler's availability gate returned false) | `FUN_406e6910` gate path; also `FUN_406e9a18` on 0x82 |
+| `0x83` | **Illegal parameter** | handlers, e.g. `FUN_408c2438`, `FUN_40910978`, `FUN_409122f0` |
+| `0x84` | **Not ready / wrong mode** — firmware-specific, not in pktriggercord; returned when the required session/mode state is absent (e.g. `FUN_408c25d0`, `FUN_408c61a8`: the connect-state read `FUN_406596dc(...,2)` must be 2 or 3) | several handlers |
+
+A high-level *Command* is therefore: optional `0x4F` (args) → `0x24` (group,cmd) → poll `0x26` until `S0`/`S1` → optional `0x49` (result). A command must usually be preceded by a connect (`[00 00]` Set Connect Mode, or `[10 0A]` Connect); the dispatcher's internal group 6 (`FUN_406e9a18`) is the connect/keepalive path.
+
+### Dispatch and the group table (FACT)
+
+`CExternalCameraOperation` routes Send Command to `FUN_406e6a40` → **`FUN_406e6910(dispatcher, group, …, cameraCmd)`**: it indexes a handler table at `dispatcher + 0x3c + group*4` (groups `0x00`–`0x25`). If the slot is null it returns `0x81`; otherwise it calls the handler's **availability gate** (vtable `+0x8`) and returns `0x82` if that is false, then the handler's **execute** (vtable `+0xc`), which reads `cmd` at `CameraCommand+0xaf9` and returns a status code. Handlers are registered in **`FUN_40899248`** (`VendorCommandFactory.cpp`) via `FUN_406e6850(dispatcher, group, handler)`.
+
+The complete registered set is below. Groups come in read/write pairs that share one handler object (e.g. 0x18/0x19). **Both bodies register the identical set** — every `VendorCommandFactory` member string (including the two new ones) is present in both images (FACT: K-1 II `FUN_40899248`; KP by string match, below). Addresses are K-1 II (there is no KP decompile).
+
+| Group(s) | Class (`VendorCommandFactory` member) | K-1 II ctor | pktriggercord name | New? | writes |
+|----------|---------------------------------------|-------------|--------------------|------|--------|
+| `0x00` `0x01` | `m_pcVendorCommandSystem` | `FUN_408c5b80` | System (status, identity, fw version) | | |
+| `0x02` `0x03` | `m_pcVendorCommandImage` | `FUN_408c3798` | Image buffer status/select/delete | | |
+| `0x04` `0x05` | `m_pcVendorCommandStorage` | `FUN_408c59f4` | Buffer segment info | | |
+| `0x09` | `m_pcVendorCommandPlay` | `FUN_408c39e8` | Play | | |
+| `0x0B` | `m_pcVendorCommandGui` | `FUN_408c3374` | GUI | | |
+| `0x0D` | `m_pcVendorCommandAeRgbSensor` | `FUN_408c8900` | — | **new** | |
+| `0x0F` | `m_pcVendorCommandWiFi` | `FUN_408c8a74` | — | **new** | writes* |
+| `0x10` `0x11` | `m_pcVendorCommandCpuSystem` | `FUN_40912a1c` | Action (shutter, bulb, dust) | | |
+| `0x13` | `m_pcVendorCommandSequence` | `FUN_408c3c70` | Sequence | | |
+| `0x14` `0x15` | `m_pcVendorCommandAf` | `FUN_409120e8` | Auto focus | | |
+| `0x16` `0x17` | `m_pcVendorCommandAe` | `FUN_409117a4` | Auto exposure | | |
+| `0x18` `0x19` | `m_pcVendorCommandUi` | `FUN_40914bc0` | Change camera settings | | |
+| `0x1A` `0x1B` | `m_pcVendorCommandAccessory` | `FUN_4090f8a4` | Accessory | | |
+| `0x1D` | `m_pcVendorCommandShakeReduction` | `FUN_408c41cc` | Shake reduction | | |
+| `0x20` `0x21` | (second `m_pcVendorCommandUi`) | `FUN_408c6cc8` | Settings read/write, date-time | | **writes** (`[20 08]` Write Setting → NAND) |
+| `0x23` | `m_pcVendorCommandAdjust` (tag `"VendorAdjust"`) | `FUN_408c1f64` | Adjustment | | **writes** (factory adjust data → NAND) |
+| `0x25` | `m_pcVendorCommandCpuAdjust` | `FUN_408c2904` | CPU adjustment | | **writes** (body-MCU adjust) |
+
+\* `0x0F` WiFi plausibly persists Wi-Fi/connection settings; not confirmed which commands write. Treat as a writes group until traced.
+
+**Groups with no handler → always `0x81`:** `0x06 0x07 0x08 0x0A 0x0C 0x0E 0x12 0x1C 0x1E 0x1F 0x22 0x24`. Notably **`0x06` (pktriggercord image download/upload) is NOT registered on PRIME IV**: image data is pulled with the standard SCSI `READ(10/12)` (`0x28/0xA8`) at the address the segment-info group (`0x04/0x05`) reports, not with an `0xF0` command. There is **no `0xF0` command that writes firmware** — a firmware update is the SD-card updater image (`fwdcXXXb.bin`), not a SCSI command (see [Firmware at rest and the update path](#firmware-at-rest-and-the-update-path)).
+
+### Commands within a group
+
+Command numbers (`cmd`, `CameraCommand+0xaf9`) and their arguments/results follow pktriggercord (INF) except where this firmware confirms the number (FACT). Confirmed here:
+
+- **`0x23` Adjustment** (`FUN_408c25d0`, execute): a switch over `cmd` `0x00`–`0x0F`+ (FACT). Matches pktriggercord `[23 00]` WriteAdjData, `[23 04]` SetAdjModeFlag, `[23 05]` GetAdjModeFlag, `[23 06]` SetAdjData, `[23 07]` GetAdjData, `[23 11]` GetAFTestData (INF for the exact names). The group's execute returns `0x84` unless the connect state is 2/3, and `[23 06] SetAdjData(mode=3, 1, 1, …)` turns the **adjust/debug mode flag on** (arg0=arg1=1), off with all-zero args (INF, pktriggercord).
+- **`0x13` Sequence** (`FUN_406e6c4c`): `cmd 0x06` with an argument sub-switch, and `cmd 0x0A` (FACT).
+- **`0x11` Action**: `cmd 0x45` has a dedicated path (`FUN_406e6c4c`, FACT), beyond the pktriggercord `[10 05]` ShutterRelease / `[10 0D]` Bulb / `[10 11]` DustRemoval list.
+- **Settings groups `0x18`/`0x20`** (`FUN_408c61a8`, `FUN_408c431c`): multi-command switches reading args via `FUN_40634460(cameraCmd, n)` and returning results via `FUN_40634454`; the pktriggercord `[18 xx]` exposure/WB/ISO/format table and `[20 06]` ReadDateTime / `[20 08]` WriteSetting / `[20 09]` ReadSetting apply (INF for exact numbers).
+
+For the full per-command argument/result/enum detail (exposure modes, WB modes, image tone, drive mode, buffer types, segment-info block types, etc.), use pktriggercord's document as the reference; those tables were not re-derived command-by-command from this firmware. Open per-group command enumeration is tracked in [TODO.md](../../TODO.md).
+
+### KP 1.31 (FACT via strings; no KP decompile)
+
+The KP image B contains the identical transport and dispatch strings — `ScsiTargetOperationFactory.cpp`, `MassStorageOperationFactory.cpp`, `ExternalCameraOperation.cpp`, `RegisterScsiOperations`, `RegisterCameraOperation`, four `pcPentax` references — and **every** `VendorCommandFactory` member string, including the two PRIME IV additions `m_pcVendorCommandAeRgbSensor` (0x0D) and `m_pcVendorCommandWiFi` (0x0F), plus the `"VendorAdjust"` tag. So the KP registers the same opcode `0xF0`, the same four `TT` types, the same status codes and the same 24-slot group set. KP-specific handler addresses and any per-model gating differences (ISO/e-dial/AF behaviour differ, see [KP v1.31 differences](#kp-v131-differences)) were not individually traced.
+
+
 ## Open questions
 
 **boot-cores**
