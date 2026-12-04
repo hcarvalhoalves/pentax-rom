@@ -1,0 +1,90 @@
+# K-1 Mark II: 40 presses of the GPS button (H), 300 ms each, 0.7 to 8.3 s
+# apart, then the run ends. Each press that reaches B logs
+#   pentax-gps: T s power 0|1
+# (QEMU's log, stderr), alternating 1, 0, 1, ... after the boot's two power 0.
+# Holds shorter than 250 ms can be missed by the firmware itself (SwitchService
+# samples every 125 or 250 ms; EMULATION.md, GPS). With or without gps=:
+#   MACHINE_OPTS=keys=prime-iv/emulator/keys/k1-gps-40.keys ICOUNT=shift=3,sleep=off \
+#     DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip 2>&1 | grep -c 'power'
+wait 60000 New Mode Id 1
++2000 h down
++2300 h up
++2700 h down
++3000 h up
++4200 h down
++4500 h up
++7200 h down
++7500 h up
++15500 h down
++15800 h up
++16600 h down
++16900 h up
++18800 h down
++19100 h up
++19500 h down
++19800 h up
++23500 h down
++23800 h up
++24400 h down
++24700 h up
++30400 h down
++30700 h up
++31100 h down
++31400 h up
++32600 h down
++32900 h up
++35600 h down
++35900 h up
++43900 h down
++44200 h up
++45000 h down
++45300 h up
++47200 h down
++47500 h up
++47900 h down
++48200 h up
++51900 h down
++52200 h up
++52800 h down
++53100 h up
++58800 h down
++59100 h up
++59500 h down
++59800 h up
++61000 h down
++61300 h up
++64000 h down
++64300 h up
++72300 h down
++72600 h up
++73400 h down
++73700 h up
++75600 h down
++75900 h up
++76300 h down
++76600 h up
++80300 h down
++80600 h up
++81200 h down
++81500 h up
++87200 h down
++87500 h up
++87900 h down
++88200 h up
++89400 h down
++89700 h up
++92400 h down
++92700 h up
++100700 h down
++101000 h up
++101800 h down
++102100 h up
++104000 h down
++104300 h up
++104700 h down
++105000 h up
++108700 h down
++109000 h up
++109600 h down
++109900 h up
++118600 quit

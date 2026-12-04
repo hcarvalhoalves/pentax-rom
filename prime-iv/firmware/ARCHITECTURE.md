@@ -1165,6 +1165,7 @@ The decompile is **not always right**. `FUN_403a29b4` is shown as an endless loo
   - Image B messages as CPU 12 to CPU 13: `FUN_4049d49c(0xc,0xd,…)` from `FUN_40467a28`.
   - Receive ISRs are `FUN_400d7f50` (A) and `FUN_4049d598` (B).
   - Each side claims its channel at init (`FUN_4000b80c` scans for SRC==0).
+- **CoreCommunicationService, channels 0-7** (B, K-1 II decompile; register helpers FUN_40468B40..FUN_40468ED4): B sends its reports on channel 0 (FUN_4032A534: SRC = 1 << 0 with an asserted read-back, `blRet`; DSET = 1 << 2; +0x24 = 1 << 2; MODE 0; 9 data words at +0x40, the report ids; SEND \|= 1), and on channels 4 and 6 (FUN_4032A3D4, FUN_4032A348); it receives on 1, 5 and 7 (FUN_40468ED4 reads the 9 words, then +0x14 = 1 << line, and +0x30 too on 5 and 7). Its IRQ handler FUN_40329F20 reads the line status: for an ack on channel 0 / 4 / 6 it writes +0x34, clears SEND and frees SRC, then signals the sender task. The send does not wait for the previous ack, and the claim reads back while B's own last message is untaken: the protocol relies on A taking each message before B's next one (B posts within microseconds of each other at times). The emulator keeps every message until it is acked ([EMULATION.md, GPS](../emulator/EMULATION.md#gps)).
 - **Channel 2 (0xFFF50200) is a cross-image spinlock**:
   - Acquire: wait until 0xFFF50900 bit2 == 0, then write SRC = 0x8000 (A, `FUN_400d8364`) or 0x4000 (B, `FUN_4022c538`), with WFE between tries.
   - Release: write 0, then SEV (`FUN_400d8298`, `FUN_402460f0`).
