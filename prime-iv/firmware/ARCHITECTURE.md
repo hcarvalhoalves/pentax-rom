@@ -1850,14 +1850,45 @@ The complete registered set is below. Groups come in read/write pairs that share
 
 ### Commands within a group
 
-Command numbers (`cmd`, `CameraCommand+0xaf9`) and their arguments/results follow pktriggercord (INF) except where this firmware confirms the number (FACT). Confirmed here:
+The command number is `cmd` = `CameraCommand+0xaf9`. Each group handler's **execute** (vtable `+0xc`; when that is the base trampoline `0x4094a4c8`, the per-group body is at vtable `+0x10` for the first group id and `+0x14` for the second, dispatched by `FUN_4094a47c`) is a `switch`/if-chain over `cmd`. The table below gives, per group, the K-1 II execute address and **every `cmd` the switch accepts** (FACT, read from the decompile; any other `cmd` falls through to `default` → `0x81`). Argument words are read with `FUN_40634460(cameraCmd, n)`, the result word count is set with `FUN_4063447c(cameraCmd, n)` and result words with `FUN_40634454`. Names in the last column are the pktriggercord mapping (INF) where the group is one it documents; blank means this firmware accepts the command but no public name is known. Most handlers first require the **connect state** (`FUN_406596dc(…,2)` ∈ {2,3}, Play also 5) or return `0x84`.
 
-- **`0x23` Adjustment** (`FUN_408c25d0`, execute): a switch over `cmd` `0x00`–`0x0F`+ (FACT). Matches pktriggercord `[23 00]` WriteAdjData, `[23 04]` SetAdjModeFlag, `[23 05]` GetAdjModeFlag, `[23 06]` SetAdjData, `[23 07]` GetAdjData, `[23 11]` GetAFTestData (INF for the exact names). The group's execute returns `0x84` unless the connect state is 2/3, and `[23 06] SetAdjData(mode=3, 1, 1, …)` turns the **adjust/debug mode flag on** (arg0=arg1=1), off with all-zero args (INF, pktriggercord).
-- **`0x13` Sequence** (`FUN_406e6c4c`): `cmd 0x06` with an argument sub-switch, and `cmd 0x0A` (FACT).
-- **`0x11` Action**: `cmd 0x45` has a dedicated path (`FUN_406e6c4c`, FACT), beyond the pktriggercord `[10 05]` ShutterRelease / `[10 0D]` Bulb / `[10 11]` DustRemoval list.
-- **Settings groups `0x18`/`0x20`** (`FUN_408c61a8`, `FUN_408c431c`): multi-command switches reading args via `FUN_40634460(cameraCmd, n)` and returning results via `FUN_40634454`; the pktriggercord `[18 xx]` exposure/WB/ISO/format table and `[20 06]` ReadDateTime / `[20 08]` WriteSetting / `[20 09]` ReadSetting apply (INF for exact numbers).
+| Group | K-1 II execute | Accepted `cmd` (FACT) | pktriggercord names (INF) |
+|-------|----------------|-----------------------|---------------------------|
+| `0x00` System | `FUN_408c61a8` | `0x00`–`0x0A` (nested switch on an arg at `0x03`) | 00 SetConnectMode, 01 GetStatus, 04 GetIdentity, 05 Connect, 08 GetFullStatus, 09 DSPTaskWUReq |
+| `0x01` System/DSP | `FUN_408c6874` | `0x00`–`0x16` (23) | 00 GetDSPInfo, 01 GetFirmwareVersion (+ 21 PRIME IV-only) |
+| `0x02` Image | `FUN_408c38a8` | forwards: `cmd 0x14`–`0x17` → capture-application listener (vtbl+0x18), else → capture-command listener (vtbl+0x1c) | 00 GetBufferStatus, 01 SelectBuffer, 03 DeleteBuffer |
+| `0x03` Image | `FUN_408c3948` | forwards → capture-command listener | |
+| `0x04` Storage/segment | `FUN_408c5a84` | forwards → storage service (vtbl+0xc) | 00 GetBufferSegInfo, 01 NextBufferSeg |
+| `0x05` Storage/segment | `FUN_408c5af4` | forwards → storage service | |
+| `0x09` Play | `FUN_408c3af8` | `0x00`–`0x01` | |
+| `0x0B` Gui | `FUN_408c3470` | `0x00`–`0x04` | |
+| `0x0D` AeRgbSensor **(new)** | `FUN_408c8a00` | forwards → RGB-sensor service (vtbl+0xc) | — |
+| `0x0F` WiFi **(new)** | `FUN_408c8cc0` | `0x00`–`0x11` (18) | — |
+| `0x10` Action/CpuSystem | `FUN_40912ef4` | `0x00`–`0x0B` (nested) | 05 ShutterRelease, 06 AELock, 07 Green, 08 AEUnlock, 0A Connect, 0C ContShoot, 0D Bulb (numbering differs; see note) |
+| `0x11` Action/CpuSystem | `FUN_409131fc` | `0x00`–`0x0A` (nested); plus `cmd 0x45` intercepted earlier by `FUN_406e6c4c` (CommandNotificationService) | |
+| `0x13` Sequence | `FUN_408c3dc0` | `0x00`–`0x0B`; plus `cmd 0x06` (arg sub-switch) and `0x0A` handled by `FUN_406e6c4c` | |
+| `0x14` Af | `FUN_409122f0` | `0x00` only | |
+| `0x15` Af | `FUN_409124a0` | `0x00`–`0x1F` (32) | |
+| `0x16` Ae | `FUN_40911d44` | `0x00` only | |
+| `0x17` Ae | `FUN_40911da8` | `0x00`–`0x07` | |
+| `0x18` Settings (Ui) | `FUN_40916f50` | `0x00`–`0x3E` (63) | 01 ExposureMode, 03 Metering, 04 Flash, 05 AFMode, 06 AFPointSel, 07 AFPoint, 10 WB, 11 WBAdj, 12 ImageFormat, 13 JpegStars, 14 JpegRes, 15 ISO, 16 Shutter, 17 Aperture, 18 ExpComp, 1A FlashExpComp, 1B ImageTone, 1C DriveMode, 1F RawFormat, 20 Saturation, 21 Sharpness, 22 Contrast, 23 ColorSpace, 25 Hue (+ PRIME IV-only) |
+| `0x19` Settings (Ui) | `FUN_40918548` | `0x05`–`0x27` (`0x00`–`0x04` → `0x81`) | |
+| `0x1A` Accessory | `0x4090fc90` (unnamed in the export) | reads `cmd`, forwards to accessory service | |
+| `0x1B` Accessory | `FUN_40910978` | `0x00`–`0x2A` (43) | |
+| `0x1D` ShakeReduction | `FUN_408c431c` | `0x00`–`0x41` (66) | |
+| `0x20` Settings **writes** | `FUN_408c75a0` | `0x00`–`0x0D` (nested) | 06 ReadDateTime, 08 WriteSetting, 09 ReadSetting |
+| `0x21` Settings **writes** | `FUN_408c7d48` | `0x00`–`0x29` (nested) | |
+| `0x23` Adjust **writes** | `FUN_408c25d0` | `0x00`–`0x0F` (16) | 00 WriteAdjData, 04 SetAdjModeFlag, 05 GetAdjModeFlag, 06 SetAdjData, 07 GetAdjData |
+| `0x25` CpuAdjust **writes** | `FUN_408c2b60` | `0x00`–`0x0C` (13) | 00 WriteAdjData (CPU) … |
 
-For the full per-command argument/result/enum detail (exposure modes, WB modes, image tone, drive mode, buffer types, segment-info block types, etc.), use pktriggercord's document as the reference; those tables were not re-derived command-by-command from this firmware. Open per-group command enumeration is tracked in [TODO.md](../../TODO.md).
+Notes and caveats:
+
+- **"Accepted `cmd`" is the switch coverage**, not that every number does something distinct — some cases share a body or only validate args. Nested-switch groups (`0x00`, `0x10`, `0x11`, `0x20`, `0x21`) branch again on an argument word, so the real command space is larger than the outer `cmd` count. Argument/result layouts and enum values (exposure modes, WB modes, image tone, drive mode, buffer types, segment-info block types, …) were **not** re-derived per command — use pktriggercord's document for those.
+- **`0x23` SetAdjData** `[23 06]`: `arg0=arg1=1` turns the **adjust/debug mode flag on**, all-zero args off (INF, pktriggercord); the group returns `0x84` unless the connect state is 2/3.
+- **GetAFTestData**: pktriggercord puts it at `[23 11]`, but K-1 II group `0x23` only reaches `cmd 0x0F`; AF test data is reached through the AF group (`0x15`, up to `0x1F`) or CPU-adjust here, not `[23 11]`.
+- **Action numbering**: pktriggercord lists `[10 11]` DustRemoval, but K-1 II group `0x10` tops out at `0x0B`; the pktriggercord action numbers do not map one-to-one to this firmware. Treat the `0x10`/`0x11` command numbers above as the authoritative PRIME IV set.
+- **Forwarding groups** (`0x02`–`0x05`, `0x0D`): the `0xF0` handler only gates on connect state and hands the `CameraCommand` to a capture / segment / RGB-sensor service through another vtable, so the command `switch` lives in that service, not inline; the pktriggercord numbers are the best available (INF).
+- **KP 1.31**: the command numbers above are from the K-1 II decompile. The KP registers the identical handler classes (next section), so the command sets are expected to match, but were not re-read from the KP (no decompile).
 
 ### KP 1.31 (FACT via strings; no KP decompile)
 
