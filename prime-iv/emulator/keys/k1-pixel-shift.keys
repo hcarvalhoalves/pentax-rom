@@ -1,6 +1,8 @@
 # K-1 Mark II: Rec menu 3 > Pixel Shift Resolution, first choice (motion
-# correction on), then a viewfinder still. Today it ends in a data abort
-# (TODO: Pixel Shift), so the run exits 3 at the "New Mode Id 4" wait.
+# correction on), then a viewfinder still: mode 13 (the four frames), 7,
+# 281, the review (4) and the status screen (1); IMGP0001.JPG, Pixel Shift
+# Resolution On. The shutter is held until mode 7: released earlier, the
+# GUI stays in mode 13 and takes no more keys (TODO: Pixel Shift).
 #   MACHINE_OPTS=keys=prime-iv/emulator/keys/k1-pixel-shift.keys \
 #     ICOUNT=shift=3,sleep=off DISPLAY_OPT="-display none" ./launch.sh k1II_v251.zip
 wait 60000 New Mode Id 1
@@ -21,8 +23,9 @@ wait 60000 New Mode Id 1
 +13000 s down
 +15000 spc down
 wait 30000 New Mode Id 13
-+800 spc up
-+1000 s up
-wait 120000 New Mode Id 4
+wait 30000 New Mode Id 7
++200 spc up
++400 s up
+wait 30000 New Mode Id 4
 wait 60000 New Mode Id 1
 +500 quit
