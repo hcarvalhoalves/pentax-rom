@@ -13,14 +13,17 @@ wait 30000 New Mode Id 1
 +1500 l
 wait 30000 New Mode Id 3
 +2000 spc down
+# the live-view still: the KP's mode 2; on the K-1 II this matches its
+# capture mode 281 (a substring: a wait has no exact match)
 wait 30000 New Mode Id 2
 +300 spc up
 wait 30000 New Mode Id 4
 wait 30000 New Mode Id 3
+# LV exit: no wait for mode 1 here; it can come while L is still held
+# (K-1 II, mode 1 on the key-down), before a wait would listen
 +1500 l
-wait 30000 New Mode Id 1
-+1500 spc down
-+3000 spc up
++3000 spc down
++4500 spc up
 wait 30000 New Mode Id 4
 wait 30000 New Mode Id 1
 +500 quit

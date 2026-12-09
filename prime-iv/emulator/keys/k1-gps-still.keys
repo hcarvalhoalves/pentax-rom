@@ -10,7 +10,10 @@ wait 60000 New Mode Id 1
 +8000 s down
 +10500 spc down
 +11000 spc up
-+11500 s up
+# S with Space: S and Space share the half-press line, so Space's release
+# already released it; the review can come before a later S up, and a wait
+# listens only after the last key of its block
++11000 s up
 wait 30000 New Mode Id 4
 wait 30000 New Mode Id 1
 +500 quit
