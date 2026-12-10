@@ -34,7 +34,8 @@ every factory stream block the patches do not reach byte for byte:
      stored 0xE000 blocks (the factory's own raw form, 0x6000 bytes) while
      the slack before the trailing sections lasts, else re-encoded by pcomp.
      No patch: the factory stream, so noop_repack writes the factory file
-  5. reassemble the update file: original 0x200 header, the new stream, zero
+  5. reassemble the update file: original 0x200 header (the KP summary words
+     +0x38, +0xA0..+0xB0 recomputed, header_words), the new stream, zero
      padding, then the trailing sections (a 2nd image + the resource package,
      which are stored uncompressed after the stream) copied unchanged, except
      the package files a patch replaces (RESOURCES; respkg.rebuild moves the
@@ -152,6 +153,20 @@ def splice(fw, cuts, stream_end, factory, flat, room):
     assert (b"".join(pieces[k] for k in keep) ==
             b"".join(fw[cuts[k][0]:cuts[k + 1][0]] for k in keep)), "splice"
     return b"".join(pieces), touched
+
+
+def header_words(f, flat, end):
+    """KP header words that summarise the stream and image, as the factory
+    computes them (prime-iv/firmware/ARCHITECTURE.md, "The user update"):
+    {offset: value} for update file F, its image FLAT, stream end END (incl.
+    the end marker). FACT on KP 1.11/1.30/1.31; the +0x38 constant is fitted
+    on those three (INF). The K-1 II's words do not follow them (0 at
+    +0xA0..+0xB0), so apply() rewrites a word only where the stock file's
+    value already matches. Nothing in the camera reads them."""
+    s = lambda b: sum(b) & 0xFFFFFFFF   # noqa: E731
+    return {0x38: (s(flat[0x300000:]) + 0xFF * 0x2FFFF8) & 0xFFFFFFFF,
+            0xA0: end - HDR, 0xA4: s(f[HDR:end]),
+            0xA8: HDR, 0xAC: 0x100B8, 0xB0: s(flat[:0x100B8])}
 
 
 def camera_checks(f):
@@ -348,6 +363,12 @@ def apply(zip_path, names, out_path=None):
     if resources:
         out = bytearray(respkg.rebuild(bytes(out), resources))
     assert len(out) == len(fw), (len(out), len(fw))
+    # keep the KP's summary header words consistent (reported by a user of
+    # the project); a word the stock file does not follow is left as it is
+    words = header_words(out, flat, HDR + len(stream))
+    for o, v in header_words(fw, factory, stream_end).items():
+        if struct.unpack_from("<I", fw, o)[0] == v:
+            struct.pack_into("<I", out, o, words[o])
 
     # restore the whole-file 32-bit LE sum to 0 in the last word, where the
     # factory's own correction sits (the camera skips the sum when it is
