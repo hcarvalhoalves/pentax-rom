@@ -18,7 +18,14 @@ with NANDs the updater wrote on the board, EMULATION.md):
 - block 0: the 128-entry map at main +0x1000 and the map of logical blocks
   0x3C..0x3F at +0x800 (pages 2 and 1 of the boot block: the "sdram code"
   and "sram code" LUTs, FACT from the KP's SD Writer); the rest of block 0
-  (page 0, the FUJITSU! header, erased on a new image) is kept as it was;
+  is kept as it was, except an erased page 0, which gets a factory header
+  (B reads it at boot, K-1 II FUN_4025BD00, and sets the NAND ECC_CORRECTION
+  register 0x328001B0 from +0x10C): "FUJITSU!", then 12 NAND.PAR words,
+  36 SDRAM.PAR, 4 zero, 16 NAND.PAR, zero to 0x7FF (FACT, layout,
+  ARCHITECTURE.md "The pre-loader"); the KP values are secondhand (a real
+  KP, sinu0/pentax-kp-fw, facts only), the K-1 II's entry 0x40200000 and
+  the withheld words (clock, Denali and SDRAM timings: 0, the board ignores
+  them) INF; a non-erased page 0 (a real factory one) is never changed;
 - drive A: holds the package's A: files (the updater's resource step); a new
   image is made by mknand.py (A:, B:, E: from the package, the ADJUST_GENERAL
   record and its backup E:Adjust.bin); in an existing one only A: is replaced, so settings (partition 0,
@@ -89,6 +96,21 @@ def tag(img, b):
     return None if sp == b"\xff" * 64 else struct.unpack_from(">H", sp, mknand.META)[0]
 
 
+ENTRY = {0x245: 0x40300000, 0x255: 0x40200000}   # +0x18 project: KP, K-1 II
+
+
+def page0(fw):
+    """The factory page 0 (main area) for FW's body."""
+    w = [0, 0x40000000, 0x80, 3, ENTRY[struct.unpack_from("<I", fw, 0x18)[0]],
+         4, 0, 0x34000000, 1, 0, 0, 0] + [0] * 52 + [1, 4, 1, 0]
+    return (b"FUJITSU!" + struct.pack("<68I", *w)).ljust(MAIN, b"\0")
+
+
+def erased0(path):
+    with open(path, "rb") as f:
+        return f.read(MAIN).translate(INV) == b"\xff" * MAIN
+
+
 def program(img, fw):
     """Lay FW's flashed part into IMG (bytearray, the whole chip, not
     inverted) as the user update does; -> the physical blocks used."""
@@ -103,6 +125,8 @@ def program(img, fw):
             o = b * BLK + p * PAGE
             img[o:o + PAGE] = data[(i * PPB + p) * MAIN:][:MAIN] + b"\xff" * 64
     b0 = bytearray(b"".join(img[p * PAGE:p * PAGE + MAIN] for p in range(PPB)))
+    if b0[:MAIN] == b"\xff" * MAIN:
+        b0[:MAIN] = page0(fw)
     struct.pack_into("<4H", b0, 0x800, *good[0x3C:0x40])
     struct.pack_into("<128H", b0, 0x1000, *good)
     for p in range(PPB):
@@ -115,7 +139,8 @@ def write(path, fw):
     'reprogrammed' or 'unchanged' (already holds FW's flashed bytes)."""
     if len(fw) < FLASHED:
         sys.exit("nandfw: %d bytes: not a PRIME IV update file" % len(fw))
-    if os.path.exists(path) and stream(path) == fw[0x200:FLASHED]:
+    if os.path.exists(path) and stream(path) == fw[0x200:FLASHED] and \
+            not erased0(path):
         return "unchanged"
     fresh = bytearray(mknand.build(package(fw))[0])
     fresh += b"\xff" * (NBLK * BLK - len(fresh))
@@ -144,6 +169,9 @@ def write(path, fw):
 def main(path, out=None):
     with open(path, "rb") as f:
         b0 = block(f, 0)
+    w = struct.unpack_from("<68I", b0, 8)
+    print("page 0: %r, words 0..5 %s, +0x108 %#x, +0x10C %#x" %
+          (b0[:8], " ".join("%#x" % x for x in w[:6]), w[64], w[65]))
     m4 = struct.unpack_from("<4H", b0, 0x800)
     m128 = struct.unpack_from("<128H", b0, 0x1000)
     print("block 0: map of logical 0x3C..0x3F %s, map of 128 %s .. %s" %
