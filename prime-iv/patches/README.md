@@ -62,8 +62,8 @@ body's own):
 
 | Folder | Body | Patches |
 |---|---|---|
-| [`k1/`](k1/) | K-1 Mark II 2.51 | `log_custom_image`, `movie_bitrate`, `noop_repack`, `seasonal_custom_image` |
-| [`kp/`](kp/) | KP 1.31 | `seasonal_custom_image`, `log_custom_image`, `movie_bitrate`, `noop_repack` |
+| [`k1/`](k1/) | K-1 Mark II 2.51 | `block0_read`, `block0_read_selftest`, `log_custom_image`, `movie_bitrate`, `noop_repack`, `seasonal_custom_image` |
+| [`kp/`](kp/) | KP 1.31 | `block0_read`, `block0_read_selftest`, `seasonal_custom_image`, `log_custom_image`, `movie_bitrate`, `noop_repack` |
 | [`common/`](common/) | (code both import; not patches) | `noop_repack` (the one module behind both bodies' `noop_repack`), `movie_bitrate` (the design and the step both bodies' `movie_bitrate` use), `log_curve` (the Log curve, cave layout) |
 
 A name may carry its folder (`kp/log_custom_image`). Renamed in the move to the
@@ -103,6 +103,23 @@ for. Optional, for patches that add code or data:
   pipeline: the output is the factory update file byte for byte (same
   sha256), which checks the pipeline (see
   [Flashing a real body](#flashing-a-real-body)).
+- **`block0_read`** (both bodies: `k1/`, `kp/`) — a read-only USB vendor SCSI
+  command (opcode `0xF0`, the spare group `0x06`) that returns NAND block 0,
+  which no stock command reads off a body (see
+  [Reading block 0 from a body](../firmware/ARCHITECTURE.md#the-pre-loader-boot-rom--ipl-what-is-known)).
+  `[F0 24 06 pg]` then `[F0 49 …]` returns block 0 page `pg` (0/1/2 = the
+  `FUJITSU!` header, the 4-entry sram-code LUT, the 128-entry sdram-code LUT),
+  0x800 bytes each. A cave stub spliced into `FUN_40439E1C` registers the
+  handler on the dispatcher; it takes the NAND lock through `FUN_4025bc50` and
+  reads page 0 through `FUN_4025bd00`'s ECC/skip dance. **Read-only — it never
+  writes NAND.** KP addresses were found by instruction-shape matching against
+  the K-1 II decompile.
+- **`block0_read_selftest`** (both bodies: `k1/`, `kp/`) — **emulator only**, do
+  not flash a body. The board has no USB device model (TODO.md), so this stub
+  drives the real vendor dispatcher directly and prints block 0 to the console;
+  [`test_block0_read.py`](../emulator/test_block0_read.py) applies the two
+  patches together, boots, and checks the returned pages against block 0 of the
+  booted NAND.
 - **`serial_shell`** — removed (`serial_shell` and `serial_shell_kp` now fail
   with a message): Development Menu page 6, SERIAL INPUT EN, turns the serial
   shell's input on without a patch; see
